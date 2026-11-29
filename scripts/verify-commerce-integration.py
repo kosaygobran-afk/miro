@@ -84,12 +84,16 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "ceo": {"id": "00000000-0000-0000-0000-000000009902", "email": "fixture-ceo@local.test", "name": "Fixture CEO", "token": "fixture-ceo-token"},
             "inactive": {"id": "00000000-0000-0000-0000-000000009903", "email": "fixture-inactive@local.test", "name": "Fixture Inactive Admin", "token": "fixture-inactive-token"},
         }
-        if os.getenv("THEME_REVIEW"):
+        if os.getenv("ACCESS_REVIEW"):
+            actors["worker"] = {"id": "00000000-0000-0000-0000-000000009905", "email": "fixture-worker@local.test", "name": "Fixture Worker", "token": "fixture-worker-token"}
+        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW"):
             actors["customer"] = {"id": "00000000-0000-0000-0000-000000009904", "email": "fixture-customer@local.test", "name": "Fixture Customer", "token": "fixture-customer-token"}
         seed = "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values " + ",".join(
             f"('{a['id']}','{a['email']}',now(),'{{\"full_name\":\"{a['name']}\"}}'::jsonb)" for a in actors.values()
         ) + ";"
         seed += " update public.user_roles set role='admin' where user_id='00000000-0000-0000-0000-000000009901'; update public.user_roles set role='ceo' where user_id='00000000-0000-0000-0000-000000009902'; update public.profiles set account_status='active' where id in ('00000000-0000-0000-0000-000000009901','00000000-0000-0000-0000-000000009902'); update public.user_roles set role='admin' where user_id='00000000-0000-0000-0000-000000009903'; update public.profiles set account_status='suspended' where id='00000000-0000-0000-0000-000000009903';"
+        if os.getenv("ACCESS_REVIEW"):
+            seed += " update public.user_roles set role='worker' where user_id='00000000-0000-0000-0000-000000009905';"
         run(psql, input=seed)
         if os.getenv("DOCUMENT_PREVIEW_REVIEW"):
             # Synthetic stored draft for preview readback; never linked business records.
@@ -152,6 +156,8 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             script = "verify-document-previews.mjs" if os.getenv("DOCUMENT_PREVIEW_REVIEW") else "verify-pos-workspace.mjs" if os.getenv("POS_REVIEW") else "verify-commerce-workspaces.mjs"
             if os.getenv("THEME_REVIEW"):
                 script = "verify-shared-themes.mjs"
+            if os.getenv("ACCESS_REVIEW"):
+                script = "verify-management-access.mjs"
             result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
             print(result)
         except Exception as error:

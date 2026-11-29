@@ -51,7 +51,7 @@ export async function GET(request: Request) {
     .order("sort_order");
 
   if (error) {
-    return errorResponse(error.message);
+    return errorResponse("Unable to load storefront rail items");
   }
 
   return NextResponse.json({ railItems: data ?? [] });

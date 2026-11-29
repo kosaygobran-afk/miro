@@ -47,7 +47,7 @@ export async function GET(request: Request) {
     .order("sort_order");
 
   if (error) {
-    return errorResponse(error.message);
+    return errorResponse("Unable to load badge types");
   }
 
   return NextResponse.json({ badgeTypes: data ?? [] });

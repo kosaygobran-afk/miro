@@ -4,6 +4,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
+    authInterrupts: true,
   },
   // Support the same loopback hosts as the Supabase recovery allowlist.
   allowedDevOrigins: ["127.0.0.1"],
@@ -37,6 +38,13 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
+        source: "/api/:area(management|ceo|account|auth)/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store" },
+          { key: "Referrer-Policy", value: "no-referrer" },
         ],
       },
       {

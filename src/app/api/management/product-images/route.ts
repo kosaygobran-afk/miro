@@ -81,7 +81,7 @@ export async function GET(request: Request) {
   const { data, error: imagesError } = await query;
 
   if (imagesError) {
-    return errorResponse(imagesError.message);
+    return errorResponse("Unable to load product images");
   }
 
   return NextResponse.json({ images: data ?? [] });

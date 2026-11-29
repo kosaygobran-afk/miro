@@ -52,11 +52,14 @@ function loadFetch(
 function trackRequest({
   body = { type: "product_view" },
   cookieNames = [],
-  sessionId = "session-1",
+  sessionId = "00000000-0000-4000-8000-000000000001",
+  clientIp = "198.51.100.10",
 } = {}) {
+  const headers = new Headers({ "x-vercel-forwarded-for": clientIp });
+  if (sessionId) headers.set("x-miro-sid", sessionId);
   return {
     json: async () => body,
-    headers: new Headers(sessionId ? { "x-miro-sid": sessionId } : undefined),
+    headers,
     cookies: {
       get: (name) =>
         cookieNames.includes(name) ? { value: "cookie-value" } : undefined,
@@ -301,7 +304,7 @@ test("tracking returns immediately when the breaker is open", async () => {
   assert.equal(calls.inserts.length, 0);
 });
 
-test("tracking evaluates both rate-limit buckets in parallel", async () => {
+test("tracking evaluates session and IP rate-limit windows in parallel", async () => {
   const { exports, calls } = loadTrack({
     rpcImpl: async (args) => ({
       data: !args.p_key.endsWith(":1m"),
@@ -313,9 +316,40 @@ test("tracking evaluates both rate-limit buckets in parallel", async () => {
   assert.deepEqual(jsonBody(response), { ok: true });
   assert.deepEqual(
     calls.rpc.map(({ args }) => args.p_key),
-    ["track:sid:session-1:1m", "track:sid:session-1:1h"],
+    [
+      "track:sid:00000000-0000-4000-8000-000000000001:1m",
+      "track:sid:00000000-0000-4000-8000-000000000001:1h",
+      "track:ip:198.51.100.10:1m",
+      "track:ip:198.51.100.10:1h",
+    ],
   );
   assert.equal(calls.inserts.length, 0, "a limited event is never inserted");
+});
+
+test("tracking enforces the IP budget even with a supplied session ID", async () => {
+  const { exports, calls } = loadTrack({
+    rpcImpl: async ({ p_key }) => ({
+      data: p_key !== "track:ip:198.51.100.10:1m",
+      error: null,
+    }),
+  });
+
+  const response = await exports.POST(trackRequest());
+  assert.deepEqual(jsonBody(response), { ok: true });
+  assert.equal(calls.rpc.length, 4);
+  assert.equal(calls.inserts.length, 0);
+});
+
+test("tracking ignores malformed session IDs and uses the IP budget", async () => {
+  const { exports, calls } = loadTrack();
+
+  const response = await exports.POST(trackRequest({ sessionId: "bad-id" }));
+  assert.deepEqual(jsonBody(response), { ok: true });
+  assert.deepEqual(
+    calls.rpc.map(({ args }) => args.p_key),
+    ["track:ip:198.51.100.10:1m", "track:ip:198.51.100.10:1h"],
+  );
+  assert.equal(calls.inserts[0].row.session_id, null);
 });
 
 test("tracking skips remote auth for anonymous sessions and keeps the fast client", async () => {

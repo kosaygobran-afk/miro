@@ -51,13 +51,19 @@ async function load(file, imports, globals = {}) {
 }
 
 async function authModule() {
-  const state = { role: "worker", status: "active", failure: false };
+  const state = {
+    role: "worker",
+    status: "active",
+    failure: false,
+    authError: null,
+  };
   const calls = { user: 0, profiles: 0, user_roles: 0, clients: 0 };
   const client = {
     auth: {
       async getUser() {
         calls.user++;
         return {
+          error: state.authError,
           data: {
             user: {
               id: "actor-1",
@@ -97,6 +103,9 @@ async function authModule() {
   const api = await load("../../src/lib/auth.ts", {
     react: serverReact,
     "next/navigation": {
+      forbidden() {
+        throw new Error("forbidden");
+      },
       redirect(url) {
         throw new Error(`redirect:${url}`);
       },
@@ -108,7 +117,6 @@ async function authModule() {
       },
     },
     "@/lib/i18n": { withLocale: (locale, path) => `/${locale}/${path}` },
-    "@/lib/roles": { roleHome: (role) => role },
   });
   return { api, state, calls, client };
 }
@@ -137,6 +145,25 @@ test("each new render observes fresh account status and failed profile reads den
   state.failure = true;
   assert.equal(await render(() => api.getAuthContext()), null);
   assert.equal(calls.user, 3);
+});
+
+test("management checks use the verified database role and fail closed on identity errors", async () => {
+  const { api, state, calls } = await authModule();
+  const management = () =>
+    render(() => api.requireRole("en", ["admin", "ceo"]));
+  for (const role of ["customer", "worker", "unknown"]) {
+    state.role = role;
+    await assert.rejects(management(), /forbidden/);
+  }
+  state.role = "admin";
+  assert.equal((await management()).role, "admin");
+  state.status = "unknown";
+  await assert.rejects(management(), /redirect:\/en\/login/);
+  state.status = "active";
+  state.authError = { message: "Verification failed" };
+  const reads = calls.user_roles;
+  await assert.rejects(management(), /redirect:\/en\/login/);
+  assert.equal(calls.user_roles, reads);
 });
 
 test("supplied mutation clients reverify auth even within the same render", async () => {

@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     .order("product_id");
 
   if (pricesError) {
-    return errorResponse(pricesError.message);
+    return errorResponse("Unable to load product prices");
   }
 
   return NextResponse.json({ prices: data ?? [] });

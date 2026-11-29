@@ -2,7 +2,7 @@
 // accounts in the configured Supabase project.
 import nextEnv from "@next/env";
 import { createClient } from "@supabase/supabase-js";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 nextEnv.loadEnvConfig(process.cwd());
@@ -80,12 +80,14 @@ async function checkRole(role, account) {
     if (inventory.status() !== 403) {
       throw new Error(`${role} inventory API returned ${inventory.status()}`);
     }
-    const admin = await page.goto(`${baseUrl}/en/admin`, {
-      waitUntil: "networkidle",
-    });
-    if (admin?.ok() && new URL(page.url()).pathname === "/en/admin") {
-      throw new Error(`${role} reached the Admin page`);
-    }
+    await page.goto(`${baseUrl}/en/admin`);
+    await expect(
+      page.getByRole("heading", { name: "Access restricted" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Back to my account" }),
+    ).toHaveAttribute("href", "/en/account");
+    await expect(page.locator(".mgmt-shell-root")).toHaveCount(0);
     console.log(`PASS: ${role} allowed page and Admin/API isolation`);
   } finally {
     await context.close();

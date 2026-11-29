@@ -153,6 +153,21 @@ function harness({
   };
 }
 
+test("product publish errors expose only known validation details", async () => {
+  const patch = { id: parentId, status: "active" };
+  const reason = "Missing Hebrew name";
+  const reject = (message) =>
+    harness({ rpcError: { code: "22023", message } }).patch(patch);
+  const known = await reject(reason);
+  assert.equal(known.status, 400);
+  assert.equal(known.body.details, reason);
+  const unexpected = await reject(reason + " (internal fixture detail)");
+  assert.deepEqual(unexpected.body, {
+    error: "Invalid input",
+    code: "invalid_input",
+  });
+});
+
 test("ordinary product PATCH preserves the original single user-context update_product RPC", async () => {
   const h = harness();
   const response = await h.patch({

@@ -57,6 +57,17 @@ async function revalidateServices() {
   revalidatePath("/en/services/[slug]", "page");
 }
 
+const serviceValidationMessages = new Set([
+  "Service payload must be a JSON object",
+  "Invalid service id",
+  "Slug is required",
+  "Invalid slug",
+  "Invalid visual kind",
+  "Content must be a JSON object",
+  "Invalid sort order",
+  "Hebrew and English names are required",
+]);
+
 function mapRpcError(rpcError: {
   code?: string;
   message?: string;
@@ -76,9 +87,13 @@ function mapRpcError(rpcError: {
     if (message.includes("Service not found")) {
       return NextResponse.json({ error: "Service not found" }, { status: 404 });
     }
-    // upsert_service raises only safe business messages for 22023.
     return NextResponse.json(
-      { error: message || "Invalid input", code: "invalid_input" },
+      {
+        error: serviceValidationMessages.has(message)
+          ? message
+          : "Invalid input",
+        code: "invalid_input",
+      },
       { status: 400 },
     );
   }
@@ -97,7 +112,7 @@ export async function GET(request: Request) {
     .order("slug");
 
   if (servicesError) {
-    return errorResponse(servicesError.message);
+    return errorResponse("Unable to load services");
   }
 
   // Full rows: this GET shapes serve the public Services pages in wave 4 too.

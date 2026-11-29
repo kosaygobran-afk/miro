@@ -1,9 +1,9 @@
-import { redirect } from "next/navigation";
+import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { withLocale, type Locale } from "@/lib/i18n";
-import { roleHome, type AppRole, type AccountStatus } from "@/lib/roles";
+import type { AppRole, AccountStatus } from "@/lib/roles";
 
 export type { AppRole, AccountStatus } from "@/lib/roles";
 
@@ -38,9 +38,10 @@ async function readAuthContext(
 ): Promise<AuthContext | null> {
   const {
     data: { user },
+    error: authError,
   } = await client.auth.getUser();
 
-  if (!user) return null;
+  if (authError || !user) return null;
 
   const [
     { data: profile, error: profileError },
@@ -69,16 +70,12 @@ async function readAuthContext(
   return {
     user,
     role: isAppRole(roleRow?.role) ? roleRow.role : "customer",
-    status: isAccountStatus(profile?.account_status)
-      ? profile.account_status
-      : "active",
-    profile: profile
-      ? {
-          id: profile.id,
-          full_name: profile.full_name,
-          phone: profile.phone,
-        }
-      : null,
+    status: profile.account_status,
+    profile: {
+      id: profile.id,
+      full_name: profile.full_name,
+      phone: profile.phone,
+    },
   };
 }
 
@@ -113,7 +110,7 @@ export async function requireAuth(locale: Locale) {
 export async function requireRole(locale: Locale, roles: AppRole[]) {
   const context = await requireAuth(locale);
   if (!roles.includes(context.role)) {
-    redirect(withLocale(locale, roleHome(context.role)));
+    forbidden();
   }
   return context;
 }

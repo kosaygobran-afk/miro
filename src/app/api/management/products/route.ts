@@ -147,7 +147,7 @@ const PUBLISH_INCOMPLETE_REASONS = [
   "Missing category",
   "Category is not active",
   "Internal category is not active",
-  "at least one active variant",
+  "Product must have at least one active variant with SKU and barcode",
 ];
 
 async function revalidateCatalog() {
@@ -419,9 +419,7 @@ export async function PATCH(request: Request) {
           { status: 404 },
         );
       }
-      if (
-        PUBLISH_INCOMPLETE_REASONS.some((reason) => message.includes(reason))
-      ) {
+      if (PUBLISH_INCOMPLETE_REASONS.includes(message)) {
         return NextResponse.json(
           {
             error: "Publish validation failed",

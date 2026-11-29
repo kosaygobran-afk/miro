@@ -6,6 +6,7 @@ import path from "node:path";
 import { chromium, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
+import { fixtureCookie } from "./commerce-fixture-cookie.mjs";
 
 const base = process.env.COMMERCE_NEXT_URL;
 const actors = JSON.parse(process.env.COMMERCE_TEST_ACTORS || "{}");
@@ -66,31 +67,6 @@ const paletteRoles = [
   "info-bg",
 ];
 
-function fixtureCookie(actor) {
-  const session = {
-    access_token: actor.token,
-    refresh_token: "fixture-refresh",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: Math.floor(Date.now() / 1000) + 3600,
-    user: {
-      id: actor.id,
-      aud: "authenticated",
-      role: "authenticated",
-      email: actor.email,
-      app_metadata: {},
-      user_metadata: { full_name: actor.name },
-    },
-  };
-  return {
-    name: "sb-127-auth-token",
-    value:
-      "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url"),
-    url: base,
-    httpOnly: true,
-  };
-}
-
 function luminance([red, green, blue]) {
   const linear = (channel) => {
     const s = channel / 255;
@@ -141,7 +117,8 @@ try {
       reducedMotion: "reduce",
       viewport: { width: 1440, height: 950 },
     });
-    if (surface.actor) await context.addCookies([fixtureCookie(surface.actor)]);
+    if (surface.actor)
+      await context.addCookies([fixtureCookie(surface.actor, base)]);
     const page = await context.newPage();
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
     for (const locale of ["en", "he"]) {

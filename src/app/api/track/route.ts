@@ -31,12 +31,20 @@ const trackSchema = z.object({
 // Per-session/IP rate limiting for analytics tracking (tiered: 100/min, 500/hour)
 async function checkTrackingRateLimit(
   supabase: SupabaseClient,
-  key: string,
+  sessionId: string | null,
+  clientIp: string,
 ): Promise<"ok" | "limited" | "error"> {
-  const buckets = [
-    { key: `track:${key}:1m`, limit: 100, window: "1 minute" },
-    { key: `track:${key}:1h`, limit: 500, window: "1 hour" },
-  ] as const;
+  const buckets = sessionId
+    ? [
+        { key: `track:sid:${sessionId}:1m`, limit: 100, window: "1 minute" },
+        { key: `track:sid:${sessionId}:1h`, limit: 500, window: "1 hour" },
+        { key: `track:ip:${clientIp}:1m`, limit: 500, window: "1 minute" },
+        { key: `track:ip:${clientIp}:1h`, limit: 2500, window: "1 hour" },
+      ]
+    : [
+        { key: `track:ip:${clientIp}:1m`, limit: 100, window: "1 minute" },
+        { key: `track:ip:${clientIp}:1h`, limit: 500, window: "1 hour" },
+      ];
 
   // Evaluate both windows together. The previous sequential loop doubled the
   // outage penalty and skipped the hourly budget whenever the minute denied.
@@ -65,18 +73,15 @@ async function checkTrackingRateLimit(
   return checks.some((check) => check.status === "limited") ? "limited" : "ok";
 }
 
-function getTrackingKey(
-  request: NextRequest,
-  sessionId: string | null,
-): string {
-  // Prefer session ID for tracking rate limits; fall back to IP
-  if (sessionId) return `sid:${sessionId}`;
-  const forwarded = request.headers.get("x-forwarded-for");
+function getClientIp(request: NextRequest): string {
+  const forwarded =
+    request.headers.get("x-vercel-forwarded-for") ||
+    request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
-    if (first) return `ip:${first}`;
+    if (first) return first;
   }
-  return `ip:${request.headers.get("x-real-ip")?.trim() || "unknown"}`;
+  return request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 export async function POST(request: NextRequest) {
@@ -109,13 +114,17 @@ export async function POST(request: NextRequest) {
   }
 
   // Get session ID from header or cookie
-  const sessionId =
+  const candidateSessionId =
     request.headers.get("x-miro-sid") ??
     request.cookies.get("miro-sid")?.value ??
     null;
+  const sessionId =
+    candidateSessionId && z.string().uuid().safeParse(candidateSessionId).success
+      ? candidateSessionId
+      : null;
 
   const supabase = await createFastServerSupabaseClient();
-  const trackingKey = getTrackingKey(request, sessionId);
+  const clientIp = getClientIp(request);
   const hasAuthCookie = request.cookies
     .getAll()
     .some(({ name }) => name.startsWith("sb-"));
@@ -123,7 +132,7 @@ export async function POST(request: NextRequest) {
   // Auth attribution and rate limiting are independent. Resolve them together
   // and only verify the session when the browser actually sent one.
   const [rateLimit, userId] = await Promise.all([
-    checkTrackingRateLimit(supabase, trackingKey),
+    checkTrackingRateLimit(supabase, sessionId, clientIp),
     hasAuthCookie
       ? getAuthContext(supabase)
           .then((actor) => actor?.user.id ?? null)

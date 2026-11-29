@@ -62,7 +62,7 @@ export async function GET(request: Request) {
   const { data, error } = await query;
 
   if (error) {
-    return errorResponse(error.message);
+    return errorResponse("Unable to load product badges");
   }
 
   return NextResponse.json({ productBadges: data ?? [] });

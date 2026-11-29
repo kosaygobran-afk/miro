@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     .order("sort_order");
 
   if (categoriesError) {
-    return errorResponse(categoriesError.message);
+    return errorResponse("Unable to load categories");
   }
 
   // Flatten the bounded count embed into a plain product_count per row so the

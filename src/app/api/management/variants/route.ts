@@ -123,7 +123,7 @@ export async function GET(request: Request) {
   const { data, error: variantsError } = await query;
 
   if (variantsError) {
-    return errorResponse(variantsError.message);
+    return errorResponse("Unable to load product variants");
   }
 
   return NextResponse.json({ variants: data ?? [] });

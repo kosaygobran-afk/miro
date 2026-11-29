@@ -1,3 +1,29 @@
+## Security review and analytics rate limiting — 2026-11-29
+
+- Closed a public tracking abuse gap: `/api/track` now enforces independent per-IP windows even when a caller supplies a session ID, and accepts only UUID session IDs. Existing per-session limits, parallel checks, outage behavior and the server-trusted Vercel IP header remain in place. Regression tests cover rotated IDs and malformed values.
+- Verification passed: the focused auth/management/commerce/tracking unit set (99/99), `npm run lint`, `npm run typecheck`, `git diff --check`, and `python3 scripts/verify-database.py` (74 migrations, SQL suites and concurrency checks in disposable local PostgreSQL). `npm audit --omit=dev` found zero vulnerabilities. The full audit still reports seven moderate development-tool advisories through `@typescript-eslint` / `minimatch`. A local page returned 200 with CSP/security headers; anonymous management API access returned 403 with `private, no-store`.
+- No linked Supabase data or credentials were accessed. The additional tracking IP buckets use the existing protected `rate_limit_events` table, so the owner/privacy reviewer must confirm IP-key retention and notice. Release operations must deploy and verify these local changes.
+- Open security owners: engineering and the database/security owner should refresh and review the last recorded 91 privileged-function grant warnings against the authoritative hosted schema before changing grants; the owner and engineering still need to complete privileged-account MFA; the account owner must confirm Supabase leaked-password protection and plan availability. Engineering should update the development dependency chain when the owner's dev server can be safely stopped. This review does not certify hosted configuration or production deployment.
+
+## Product detail description key warning — 2026-11-29
+
+- Added the product ID as a stable React key to the optional short-description node passed from `ProductDetailPage` into `ProductDetailInteractive`, resolving the reported missing-key console warning.
+- The targeted ESLint check and `npm run typecheck` passed. The local Hebrew product detail route returned HTTP 200, rendered the short description and emitted no console errors or warnings during navigation. No data, permissions or personal-data handling changed.
+- Existing business/legal/privacy approvals and manual bilingual accessibility review remain unchanged; release operations owns deployment.
+
+## Admin URL access and private responses — 2026-11-29
+
+- Signed-in customers and workers opening the admin area now see a Hebrew or English permission message and a link to their account. The server verifies the session, account status and database role. Added page-level guards to POS and Accounts alongside the management layout guard. Signed-out visitors and inactive accounts are directed to sign in.
+- Account, auth, CEO and management API responses now carry private no-store and no-referrer headers. Nine management reads return fixed errors on database failure. Product and service validation only forward recognized database messages. The access screen introduces no collection of personal information.
+- `ACCESS_REVIEW=1 COMMERCE_PRODUCTION=1 python3 scripts/verify-commerce-integration.py` passed a local production build and Chromium checks for six access states. These included bare and localized admin links, POS and Accounts deep links, bilingual return navigation, management reads and writes, rejection of CEO actions, response caching and database-error redaction. Denied documents contained none of the three privileged fixture accounts’ IDs or emails. All 81 compiled browser JavaScript files were free of the synthetic server key.
+- `npm run lint`, `npm run typecheck`, scoped Prettier and Git whitespace checks passed. `python3 scripts/verify-database.py` passed 74 migrations, 37 SQL suites and nine concurrency checks. `npm audit --omit=dev` reported zero known production dependency vulnerabilities. A local scan of 1,025 tracked paths found no matching private-key, Supabase secret-key, GitHub-token or AWS access-key patterns. The full Node unit run passed 499 of 501 checks, including the new authorization and error-redaction tests. The two previously recorded public-cache lifetime mismatches remain with engineering.
+- Release operations owns deployment and verification with the hosted access policies. The owner and engineering retain the existing privileged-account MFA action. QA owns manual Hebrew and English screen-reader review of the new denial screen.
+
+## Shared themes verification follow-up — 2026-11-29
+
+- A disposable local Next.js/PostgreSQL fixture opened the POS tool and Commerce reports with a synthetic CEO account. All six Chromium color-contrast scans passed across Light, Medium and Dark. Fresh mobile WebKit sessions also passed the Hebrew Contact page contrast scan in Light and Dark.
+- A serial Playwright rerun of `glass-appearance.spec.ts` and `customer-evolution.spec.ts` against the existing development server timed out on navigation. The run was stopped after repeat timeouts. The isolated production checks for Services, Account and CEO Overview passed as recorded below. QA owns the remaining full browser-suite rerun and physical-device and screen-reader review.
+
 ## 0.1.7 shared theme consolidation — 2026-11-28
 
 - Consolidated the storefront, customer/worker, management console, POS and overlay palettes around the shared Light, Medium and Dark tokens. Light uses warm white, Medium uses dove gray and pale panels, and Dark uses neutral near-black and charcoal. Gold actions retain dark labels, reading accents remain high-contrast, and semantic status colors stay distinct.

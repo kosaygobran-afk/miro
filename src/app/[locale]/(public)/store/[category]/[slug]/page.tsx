@@ -311,7 +311,11 @@ export default async function ProductDetailPage({
               stockQty={product.stockQty}
               description={
                 product.shortDescription ? (
-                  <p className="sf-product-short-description" dir="auto">
+                  <p
+                    key={product.id}
+                    className="sf-product-short-description"
+                    dir="auto"
+                  >
                     {product.shortDescription}
                   </p>
                 ) : null

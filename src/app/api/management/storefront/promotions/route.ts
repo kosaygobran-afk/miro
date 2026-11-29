@@ -72,7 +72,7 @@ export async function GET(request: Request) {
   const { data, error } = await query;
 
   if (error) {
-    return errorResponse(error.message);
+    return errorResponse("Unable to load promotions");
   }
 
   return NextResponse.json({ promotions: data ?? [] });
