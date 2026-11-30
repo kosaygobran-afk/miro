@@ -1,3 +1,10 @@
+> **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
+
+## Catalog hover-cancellation test stabilization — 2026-11-30
+
+- `tests/catalog-load-more.spec.ts` now dispatches the passing-pointer enter and leave in one page task. A real mouse move could take longer than the feature's 200 ms hover intent under load, request the batch and misreport cancellation. The pointer cancellation and keyboard activation assertions are unchanged.
+- `npm run lint`, `npm run typecheck`, the full 504-test Node unit suite and the 24 focused Chromium `catalog-load-more`, `store-cart` and `store-shopping-preview` cases passed. This changes test timing only; storefront behavior is unchanged.
+
 ## Security Cameras banner artwork refinement — 2026-11-30
 
 - Replaced the boxed camera icon with a frameless, detailed 240×160 product illustration. The brushed-metal housing, layered lens glass, gold lens ring and mounting bracket now read as security equipment rather than a small UI icon.
