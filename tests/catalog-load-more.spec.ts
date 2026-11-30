@@ -91,9 +91,38 @@ for (const locale of ["he", "en"] as const) {
     page,
   }) => {
     const { cards, button, revealed, total } = await ready(page, locale);
-    await button.hover();
-    await page.mouse.move(0, 0);
-    await page.waitForTimeout(350);
+    // Dispatch the whole pass in one task so the pointer leaves before the
+    // 200 ms hover intent can fire. A real mouse move can exceed that window
+    // under load and request the batch, which is not a passing pointer.
+    const afterPass = await page.evaluate(() => {
+      const button = document.querySelector<HTMLElement>(
+        '.sf-catalog[data-catalog-scope="all"] .sf-load-more button',
+      );
+      if (!button) return null;
+      button.dispatchEvent(
+        new PointerEvent("pointerover", {
+          bubbles: true,
+          pointerType: "mouse",
+        }),
+      );
+      button.dispatchEvent(
+        new PointerEvent("pointerout", {
+          bubbles: true,
+          pointerType: "mouse",
+          relatedTarget: document.body,
+        }),
+      );
+      return {
+        pending: document.querySelectorAll(
+          '.sf-catalog[data-catalog-scope="all"] [data-catalog-batch="pending"]',
+        ).length,
+        cards: document.querySelectorAll(
+          '.sf-catalog[data-catalog-scope="all"] .sf-catalog-grid > .sf-product-card',
+        ).length,
+      };
+    });
+    expect(afterPass).toEqual({ pending: 0, cards: 12 });
+    await page.waitForTimeout(450);
     await expect(cards).toHaveCount(12);
     await button.focus();
     await page.waitForTimeout(250);
