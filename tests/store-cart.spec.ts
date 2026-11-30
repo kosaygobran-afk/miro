@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { DEFAULT_ANIMATION_SETTINGS } from "../src/lib/animation-settings";
 
 async function waitForSettledContent(page: import("@playwright/test").Page) {
   await expect(page.locator('[data-route-loading="true"]')).toHaveCount(0);
@@ -17,6 +18,92 @@ async function waitForSettledContent(page: import("@playwright/test").Page) {
     );
   });
 }
+
+test("enriches legacy cart rows with their exact selected variants", async ({
+  page,
+}) => {
+  const productId = "10000000-0000-4000-8000-000000000011";
+  const whiteId = "10000000-0000-4000-8000-000000000021";
+  const graphiteId = "10000000-0000-4000-8000-000000000022";
+  const item = {
+    productId,
+    slug: "turret-4mp",
+    name: "Turret network camera",
+    category: "cameras",
+    imageUrl: null,
+    unitPrice: 385,
+    quantity: 1,
+  };
+  await page.addInitScript(
+    (cart) => {
+      localStorage.setItem("miro-cart-v1", JSON.stringify(cart));
+    },
+    [
+      { ...item, variantId: whiteId },
+      { ...item, variantId: graphiteId },
+      { ...item, variantId: null },
+    ],
+  );
+
+  const lookups: unknown[] = [];
+  await page.route("**/api/catalog/cart-variants", (route) => {
+    lookups.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        variants: [
+          {
+            productId,
+            variantId: graphiteId,
+            sku: "CAM-GRAPHITE",
+            barcode: "0098765432111",
+            colorHe: "גרפיט",
+            colorEn: "Graphite",
+            isDefault: false,
+          },
+          {
+            productId,
+            variantId: whiteId,
+            sku: "CAM-WHITE",
+            barcode: "0012345678911",
+            colorHe: "לבן חם",
+            colorEn: "Warm white",
+            isDefault: true,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/he/cart");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-motion-ready",
+    "true",
+  );
+  await page.evaluate((detail) => {
+    window.dispatchEvent(
+      new CustomEvent("miro-animation-settings-change", { detail }),
+    );
+  }, DEFAULT_ANIMATION_SETTINGS);
+
+  const lines = page.locator(".sf-cart-item");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0).getByText("לבן חם")).toBeVisible();
+  await expect(lines.nth(0).getByText("CAM-WHITE")).toBeVisible();
+  await expect(lines.nth(1).getByText("גרפיט")).toBeVisible();
+  const barcode = lines.nth(1).getByText("0098765432111");
+  await expect(barcode).toBeVisible();
+  await expect(barcode).toHaveAttribute("dir", "ltr");
+  await expect(lines.nth(2).locator(".sf-cart-configuration")).toHaveCount(0);
+
+  await lines.nth(1).getByRole("button", { name: "הגדלת כמות" }).click();
+  await expect(lines.nth(1).locator("output")).toHaveText("2");
+  await expect(barcode).toBeVisible();
+  expect(lookups).toEqual([
+    [
+      [productId, whiteId],
+      [productId, graphiteId],
+    ],
+  ]);
+});
 
 test.describe("customer cart and checkout", () => {
   test.beforeEach(async ({ page }) => {
@@ -111,7 +198,9 @@ test.describe("customer cart and checkout", () => {
       .getAttribute("href");
     expect(productHref).toBeTruthy();
     await page.goto(productHref!);
-    const mainImage = page.locator(".sf-product-main-image");
+    const mainImage = page.locator(
+      '[data-gallery-frame]:not([aria-hidden="true"]) .sf-product-main-image',
+    );
     await expect(mainImage).toBeVisible();
     await expect
       .poll(() =>

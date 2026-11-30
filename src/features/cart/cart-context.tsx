@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useState,
   useSyncExternalStore,
 } from "react";
 import {
@@ -35,6 +36,7 @@ type CartContextValue = {
   setWishlisted: (id: string, saved: boolean) => void;
   items: CartItem[];
   itemCount: number;
+  cartIncreaseRevision: number;
   subtotal: number;
   hydrated: boolean;
   addItem: (item: Omit<CartItem, "quantity">, quantity?: number) => boolean;
@@ -60,6 +62,8 @@ export function CartProvider({
   children: React.ReactNode;
   syncAccount?: boolean;
 }) {
+  // A local interaction signal stays independent of hydration and account sync.
+  const [cartIncreaseRevision, setCartIncreaseRevision] = useState(0);
   const subscribe = useCallback(
     (listener: () => void) => subscribeShopping(listener, syncAccount),
     [syncAccount],
@@ -83,30 +87,37 @@ export function CartProvider({
         1,
         Math.min(Math.floor(quantity), MAX_CART_QUANTITY),
       );
-      return changeCart((current) => {
+      let increased = false;
+      const changed = changeCart((current) => {
         const key = cartConfigurationKey(item);
-        const existing = current.find(
+        const existing = current.some(
           (entry) => cartConfigurationKey(entry) === key,
         );
-        if (!existing)
+        if (!existing) {
+          increased = safeQuantity > 0;
           return [
             ...current,
             { ...item, lineId: crypto.randomUUID(), quantity: safeQuantity },
           ];
-        return current.map((entry) =>
-          cartConfigurationKey(entry) === key
-            ? {
-                ...entry,
-                ...item,
-                lineId: entry.lineId,
-                quantity: Math.min(
-                  entry.quantity + safeQuantity,
-                  MAX_CART_QUANTITY,
-                ),
-              }
-            : entry,
-        );
+        }
+        return current.map((entry) => {
+          if (cartConfigurationKey(entry) !== key) return entry;
+          const nextQuantity = Math.min(
+            entry.quantity + safeQuantity,
+            MAX_CART_QUANTITY,
+          );
+          if (nextQuantity > entry.quantity) increased = true;
+          return {
+            ...entry,
+            ...item,
+            lineId: entry.lineId,
+            quantity: nextQuantity,
+          };
+        });
       });
+      if (changed && increased)
+        setCartIncreaseRevision((revision) => revision + 1);
+      return changed;
     },
     [],
   );
@@ -131,11 +142,16 @@ export function CartProvider({
         Math.max(1, Math.floor(quantity)),
         MAX_CART_QUANTITY,
       );
-      changeCart((current) =>
-        current.map((item) =>
-          matches(item) ? { ...item, quantity: safeQuantity } : item,
-        ),
+      let increased = false;
+      const changed = changeCart((current) =>
+        current.map((item) => {
+          if (!matches(item)) return item;
+          if (safeQuantity > item.quantity) increased = true;
+          return { ...item, quantity: safeQuantity };
+        }),
       );
+      if (changed && increased)
+        setCartIncreaseRevision((revision) => revision + 1);
     },
     [],
   );
@@ -198,6 +214,7 @@ export function CartProvider({
       retryShopping,
       setWishlisted,
       itemCount,
+      cartIncreaseRevision,
       subtotal,
       hydrated,
       addItem,
@@ -212,6 +229,7 @@ export function CartProvider({
       saving,
       syncIssue,
       itemCount,
+      cartIncreaseRevision,
       subtotal,
       hydrated,
       addItem,

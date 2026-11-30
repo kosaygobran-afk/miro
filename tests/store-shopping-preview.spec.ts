@@ -63,10 +63,14 @@ test("cart quantities and unique wishlist selections update their own badges", a
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/account/shopping", (route) =>
+    route.fulfill({ json: { account: null } }),
+  );
+  await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
   await page.goto("/en", { waitUntil: "domcontentloaded" });
   const card = page
     .locator(".sf-catalog-grid .sf-product-card")
-    .filter({ has: page.locator(".sf-add-cart-button") })
+    .filter({ has: page.locator(".sf-add-cart-button:enabled") })
     .first();
   const save = card.locator(".sf-save-button");
   const add = card.locator(".sf-add-cart-button");
@@ -86,11 +90,22 @@ test("cart quantities and unique wishlist selections update their own badges", a
   await expect(add).toBeEnabled();
   const started = page.evaluate(
     () =>
-      new Promise<string>((resolve) => {
+      new Promise<string[]>((resolve) => {
+        const surfaces = new Set<string>();
         const onStart = (event: AnimationEvent) => {
-          if (event.animationName !== "motion-icon-beat") return;
-          document.removeEventListener("animationstart", onStart);
-          resolve(event.animationName);
+          if (
+            event.animationName !== "motion-icon-beat" ||
+            !(event.target instanceof Element)
+          )
+            return;
+          if (event.target.closest(".premium-cart-link"))
+            surfaces.add("navbar");
+          if (event.target.closest(".sf-add-cart-button"))
+            surfaces.add("product");
+          if (surfaces.size === 2) {
+            document.removeEventListener("animationstart", onStart);
+            resolve([...surfaces].sort());
+          }
         };
         document.addEventListener("animationstart", onStart);
       }),
@@ -160,7 +175,7 @@ test("cart quantities and unique wishlist selections update their own badges", a
   await expect(cart).toHaveAccessibleName("Shopping cart: 2");
   await expect(cart.locator(".premium-shopping-count")).toHaveText("2");
   await expect(wishlist.locator(".premium-shopping-count")).toHaveText("1");
-  expect(await started).toBe("motion-icon-beat");
+  expect(await started).toEqual(["navbar", "product"]);
   const { navbar, product } = await savePulsePaint;
   for (const heart of [navbar, product]) {
     expect(heart.fill).toMatch(/^url\(/);
@@ -192,6 +207,88 @@ test("cart quantities and unique wishlist selections update their own badges", a
   await expect(wishlist.locator("svg")).toHaveCSS("fill", "none");
   await expect(wishlist.locator(".premium-shopping-count")).toHaveCount(0);
   await expect(cart.locator(".premium-shopping-count")).toHaveText("2");
+});
+
+test("cart quantity increases pulse the navbar icon when motion is enabled", async ({
+  page,
+}) => {
+  await page.route("**/api/account/shopping", (route) =>
+    route.fulfill({ json: { account: null } }),
+  );
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "miro-cart-v1",
+      JSON.stringify([
+        {
+          productId: "10000000-0000-4000-8000-000000000002",
+          variantId: null,
+          slug: "motion-fixture",
+          category: "tools-workwear",
+          name: "Motion fixture",
+          imageUrl: null,
+          unitPrice: 49,
+          quantity: 2,
+        },
+      ]),
+    );
+  });
+  await page.goto("/en/cart", { waitUntil: "domcontentloaded" });
+  const root = page.locator("html");
+  const icon = page.locator(`${cartLink} svg`);
+  const quantity = page.locator(".sf-cart-stepper output");
+  const plus = page.getByRole("button", { name: "Increase quantity" });
+  const minus = page.getByRole("button", { name: "Decrease quantity" });
+  await expect(root).toHaveAttribute("data-motion-ready", "true");
+  const setMotion = (settings: typeof DEFAULT_ANIMATION_SETTINGS) =>
+    page.evaluate(
+      (detail) =>
+        window.dispatchEvent(
+          new CustomEvent("miro-animation-settings-change", { detail }),
+        ),
+      settings,
+    );
+  await setMotion(DEFAULT_ANIMATION_SETTINGS);
+  await expect(root).toHaveAttribute("data-appearance-version", "2");
+  await expect(root).toHaveAttribute("data-motion-button-feedback", "true");
+  await expect(quantity).toHaveText("2");
+  await expect(icon).toHaveCSS("animation-name", "none");
+
+  await icon.evaluate((element) => {
+    element.addEventListener("animationstart", (event) => {
+      if ((event as AnimationEvent).animationName !== "motion-icon-beat")
+        return;
+      const current = Number(element.getAttribute("data-test-pulses") ?? 0);
+      element.setAttribute("data-test-pulses", String(current + 1));
+    });
+  });
+  await plus.press("Enter");
+  await expect(quantity).toHaveText("3");
+  await expect(page.locator(cartLink)).toHaveAccessibleName("Shopping cart: 3");
+  await expect(icon).toHaveAttribute("data-test-pulses", "1");
+  await expect(icon).not.toHaveAttribute("data-button-effect");
+
+  await minus.press("Enter");
+  await expect(quantity).toHaveText("2");
+  await expect(icon).toHaveCSS("animation-name", "none");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await plus.press("Enter");
+  await expect(quantity).toHaveText("3");
+  await expect(icon).toHaveCSS("animation-name", "none");
+
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await setMotion({ ...DEFAULT_ANIMATION_SETTINGS, enabled: false });
+  await expect(root).toHaveAttribute("data-motion-button-feedback", "false");
+  await plus.press("Enter");
+  await expect(quantity).toHaveText("4");
+  await expect(icon).toHaveCSS("animation-name", "none");
+
+  await setMotion({ ...DEFAULT_ANIMATION_SETTINGS, appearanceVersion: "1" });
+  await expect(root).toHaveAttribute("data-appearance-version", "1");
+  await plus.press("Enter");
+  await expect(quantity).toHaveText("5");
+  await expect(icon).toHaveCSS("animation-name", "none");
+  await expect(icon).toHaveAttribute("data-test-pulses", "1");
 });
 
 test("guest pickup sends contact details without a shipping address", async ({

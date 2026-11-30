@@ -15,8 +15,11 @@ import {
 } from "lucide-react";
 import { useCart } from "@/features/cart/cart-context";
 import { cartCopy } from "@/features/cart/cart-copy";
+import { ProductIdentifiers } from "@/features/catalog/product-identifiers";
 import { withLocale } from "@/lib/i18n";
 import { ShoppingEmptyState, ShoppingPageHeading } from "./shopping-page";
+import { cartVariantKey } from "./cart-variant-details";
+import { useCartVariantDetails } from "./use-cart-variant-details";
 import {
   cartLineId,
   cartUnitTotal,
@@ -37,6 +40,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
   } = useCart();
   const copy = cartCopy[locale];
   const heading = useRef<HTMLHeadingElement>(null);
+  const variantDetails = useCartVariantDetails(items, hydrated);
   const lineLimitExceeded =
     checkoutCartLines(items).length > MAX_CHECKOUT_LINES;
 
@@ -45,7 +49,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
   }
 
   return (
-    <div className="sf-cart-page">
+    <div className="sf-cart-page sf-cart-page--cart">
       <div className="miro-container sf-shopping-container">
         <ShoppingPageHeading
           locale={locale}
@@ -58,7 +62,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
         {items.length === 0 ? (
           <ShoppingEmptyState
             locale={locale}
-            icon={<ShoppingBag size={34} />}
+            page="cart"
             title={copy.emptyTitle}
           >
             {copy.emptyText}
@@ -68,6 +72,16 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
             <section className="sf-cart-items" aria-label={copy.cartTitle}>
               {items.map((item) => {
                 const key = cartLineId(item);
+                const details = item.variantId
+                  ? variantDetails.get(
+                      cartVariantKey(item.productId, item.variantId),
+                    )
+                  : undefined;
+                const variantLabel =
+                  details &&
+                  (locale === "he"
+                    ? details.colorHe?.trim() || details.colorEn?.trim()
+                    : details.colorEn?.trim() || details.colorHe?.trim());
                 const productHref = withLocale(
                   locale,
                   `store/${item.category}/${item.slug}`,
@@ -108,6 +122,26 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                         <bdi>{formatPrice(item.unitPrice, locale, "—")}</bdi>
                         <span>{copy.unitPrice}</span>
                       </p>
+                      {details ? (
+                        <div className="sf-cart-configuration">
+                          <p className="sf-cart-variant">
+                            <span>{copy.variant}</span>
+                            <bdi>
+                              {variantLabel ||
+                                (details.isDefault
+                                  ? copy.defaultVariant
+                                  : copy.selectedVariant)}
+                            </bdi>
+                          </p>
+                          <ProductIdentifiers
+                            locale={locale}
+                            compact
+                            sku={details.sku}
+                            barcode={details.barcode}
+                            className="sf-cart-identifiers"
+                          />
+                        </div>
+                      ) : null}
                       {!!item.optionalOffers?.length && (
                         <ul className="sf-cart-optional-offers">
                           {item.optionalOffers.map((offer) => (
@@ -202,8 +236,11 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
               })}
             </section>
 
-            <aside className="sf-cart-summary">
-              <h2>
+            <aside
+              className="sf-cart-summary"
+              aria-labelledby="cart-summary-title"
+            >
+              <h2 id="cart-summary-title">
                 <ReceiptText size={20} aria-hidden="true" />
                 {copy.summary}
               </h2>

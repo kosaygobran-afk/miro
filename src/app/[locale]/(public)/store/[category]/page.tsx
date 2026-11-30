@@ -1,5 +1,6 @@
 import Link from "@/components/motion/motion-link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { CategoryClient } from "@/components/products/CategoryClient";
@@ -52,6 +53,7 @@ export default async function CategoryPage({
     await Promise.all([params, searchParams]);
   const locale = rawLocale === "en" ? "en" : "he";
   const category = getCategoryKeyFromSlug(rawCategory);
+  const isCameraCategory = category === "cameras";
   const { viewer, catalog } = await getStorePageData(locale);
   if (catalog.error) return <CatalogUnavailable locale={locale} />;
   const selected = catalog.categories.find((item) => item.key === category);
@@ -87,10 +89,23 @@ export default async function CategoryPage({
             <p>{copy.categoryIntro}</p>
           </div>
           <ProductVisual
+            className={
+              isCameraCategory ? "sf-category-camera-legacy" : undefined
+            }
             kind={getProductVisualKind(
               products[0] ?? { id: category, name: selected.label, category },
             )}
           />
+          {isCameraCategory ? (
+            <Image
+              className="sf-category-camera-visual"
+              src="/images/category-artwork/security-camera-hero.svg"
+              alt=""
+              width={144}
+              height={96}
+              unoptimized
+            />
+          ) : null}
         </div>
       </section>
       <ProductSubNav

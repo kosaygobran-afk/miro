@@ -2,6 +2,7 @@
    content and actions, organized within equal desktop panels. */
 .sf-detail-heading,
 .sf-detail-purchase,
+.sf-detail-selection,
 .sf-detail-footer {
   display: contents;
 }
@@ -11,6 +12,19 @@
 }
 
 :root[data-appearance-version="2"] .sf-product-detail {
+  :is(
+    .sf-product-detail-layout,
+    .sf-product-breadcrumb.miro-container,
+    .sf-product-breadcrumb > .miro-container,
+    .sf-product-description-section > .miro-container
+  ) {
+    max-inline-size: 84rem;
+  }
+
+  .sf-product-main {
+    padding-block: clamp(1.15rem, 2.4vw, 2rem) clamp(1.75rem, 3vw, 2.75rem);
+  }
+
   .sf-product-detail-layout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: stretch;
@@ -88,14 +102,14 @@
   .sf-product-info {
     min-inline-size: 0;
     align-self: stretch;
-    gap: 1.25rem;
-    padding: 2rem;
+    gap: 1rem;
+    padding: clamp(1rem, 2vw, 1.5rem);
     overflow-wrap: anywhere;
   }
 
   .sf-detail-heading {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.35rem;
   }
 
   .sf-product-category {
@@ -125,9 +139,9 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
-    gap: 0.75rem 1rem;
+    gap: 0.55rem 0.85rem;
     margin: 0;
-    padding: 1.25rem;
+    padding: 0.85rem 1rem;
     border: 1px solid var(--border-subtle);
     border-radius: 1rem;
     background: var(--surface-muted);
@@ -135,7 +149,8 @@
 
   .sf-detail-section-label {
     display: block;
-    grid-column: 1 / -1;
+    grid-area: 1 / 1;
+    align-self: center;
     margin: 0;
     font-size: 0.75rem;
     line-height: 1.5;
@@ -144,6 +159,7 @@
   }
 
   .sf-price-display {
+    grid-column: 1 / -1;
     min-inline-size: 0;
     flex-wrap: wrap;
     align-items: baseline;
@@ -151,8 +167,9 @@
   }
 
   .sf-price-display__amount {
-    align-items: start;
-    gap: 0.3rem;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.55rem;
   }
 
   .sf-price-display__amount strong {
@@ -181,9 +198,28 @@
 
   .sf-product-price-block > .sf-stock-indicator,
   .sf-product-price-block > .sf-availability-pending {
-    align-self: start;
+    grid-area: 1 / 2;
+    justify-self: end;
+    align-self: center;
     margin: 0;
     font-size: 0.75rem;
+  }
+
+  .sf-product-price-block .sf-detail-identifiers {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.3rem;
+    padding-block-start: 0.65rem;
+  }
+
+  .sf-detail-identifiers .product-identifier {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+    max-inline-size: 100%;
+  }
+
+  .sf-detail-identifiers .product-identifier-value {
+    font-size: 0.875rem;
   }
 
   .sf-product-sku {
@@ -248,65 +284,97 @@
 
   .sf-detail-purchase {
     display: grid;
-    gap: 0.85rem;
-    margin-block-start: auto;
+    gap: 0.6rem;
     padding-block-start: 0.25rem;
   }
 
+  .sf-detail-selection,
   .sf-product-actions-detail {
-    gap: 0.75rem;
+    display: flex;
+    flex-flow: row wrap;
+    gap: 0.5rem;
   }
 
-  .sf-action-contact,
-  .sf-detail-purchase > .sf-add-cart-button {
-    inline-size: 100%;
+  .sf-detail-selection > :is(.sf-add-cart-button, .sf-cart-quantity) {
+    inline-size: min(100%, 11rem);
     min-block-size: 3.25rem;
+  }
+
+  .sf-detail-selection > .sf-add-cart-button {
+    display: grid;
+    grid-template-columns: 1.125rem minmax(0, max-content) 1.125rem;
+    align-items: center;
     justify-content: center;
-    padding: 0.85rem 1.25rem;
-    border-radius: 0.9rem;
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    font-weight: 650;
+    justify-items: center;
+    gap: 0.5rem;
+    padding: 0.55rem 0.8rem;
+    font-size: 0.875rem;
+    line-height: 1.35;
     text-align: center;
   }
 
-  .sf-action-contact svg,
-  .sf-action-link svg {
-    flex: 0 0 auto;
+  .sf-detail-selection > .sf-cart-quantity {
+    display: grid;
+    grid-template-columns:
+      1.125rem 2.75rem minmax(1.25rem, 1fr)
+      2.75rem 1.125rem;
+    align-items: center;
+    justify-items: center;
+    gap: 0.15rem;
+    padding: 0.15rem 0.35rem;
+  }
+
+  .sf-detail-selection .sf-cart-quantity button {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+
+  .sf-detail-selection .sf-cart-quantity-icon {
+    inline-size: auto;
   }
 
   .sf-action-secondary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+    display: contents;
   }
 
-  .sf-action-secondary > :only-child {
-    grid-column: 1 / -1;
-  }
-
+  .sf-detail-selection > .sf-wishlist-button,
+  .sf-action-contact,
   .sf-action-link {
+    inline-size: auto;
     min-inline-size: 0;
-    min-block-size: 3rem;
+    max-inline-size: 100%;
+    min-block-size: 2.75rem;
     justify-content: center;
-    gap: 0.55rem;
-    padding: 0.75rem;
-    border-radius: 0.85rem;
+    gap: 0.45rem;
+    padding: 0.55rem 0.8rem;
+    border-radius: var(--public-control-radius);
     font-size: 0.8125rem;
-    line-height: 1.5;
+    line-height: 1.4;
     text-align: center;
   }
 
-  .sf-action-link span {
-    min-inline-size: 0;
-    overflow-wrap: normal;
-    word-break: normal;
+  .sf-detail-purchase[data-cart-available="true"] .sf-action-contact {
+    border-color: var(--border-control);
+    background: var(--surface);
+    color: var(--foreground);
+    box-shadow: none;
+  }
+
+  .sf-detail-purchase[data-cart-available="true"] .sf-action-contact:hover {
+    border-color: var(--accent-text);
+    color: var(--accent-text);
+  }
+
+  .sf-detail-selection .sf-wishlist-button svg,
+  .sf-action-contact svg,
+  .sf-action-link svg {
+    flex: none;
   }
 
   .sf-detail-footer {
     display: grid;
-    gap: 1rem;
-    padding-block-start: 1.25rem;
+    gap: 0.75rem;
+    padding-block-start: 0.85rem;
     border-block-start: 1px solid var(--border-subtle);
   }
 
@@ -327,6 +395,11 @@
   .sf-product-specs summary {
     min-block-size: 2.75rem;
     align-items: center;
+    padding: 0.55rem 0.9rem;
+  }
+
+  .sf-product-specs summary:focus-visible {
+    outline-offset: -3px;
   }
 
   .sf-specs-list {
@@ -340,13 +413,26 @@
     font-size: 0.8125rem;
     line-height: 1.65;
   }
+
+  .sf-product-description-section {
+    padding-block: clamp(1.75rem, 3vw, 2.5rem);
+  }
 }
 
 @media (max-width: 1100px) {
   :root[data-appearance-version="2"] .sf-product-detail {
+    :is(
+      .sf-product-detail-layout,
+      .sf-product-breadcrumb.miro-container,
+      .sf-product-breadcrumb > .miro-container,
+      .sf-product-description-section > .miro-container
+    ) {
+      max-inline-size: 48rem;
+    }
+
     .sf-product-detail-layout {
       grid-template-columns: minmax(0, 1fr);
-      gap: 1.5rem;
+      gap: 1rem;
     }
 
     .sf-product-gallery {
@@ -374,8 +460,7 @@
 @media (max-width: 600px) {
   :root[data-appearance-version="2"] .sf-product-detail {
     .sf-product-info {
-      padding: 1.25rem;
-      gap: 1.1rem;
+      gap: 0.85rem;
     }
 
     .sf-product-main-image {
@@ -391,21 +476,11 @@
     }
 
     .sf-product-price-block {
-      grid-template-columns: minmax(0, 1fr);
-      padding: 1rem;
-    }
-
-    .sf-product-price-block > .sf-stock-indicator,
-    .sf-product-price-block > .sf-availability-pending {
-      justify-self: start;
-    }
-
-    .sf-action-secondary {
-      grid-template-columns: minmax(0, 1fr);
+      padding: 0.7rem 0.75rem;
     }
 
     .sf-action-link {
-      font-size: 0.875rem;
+      flex: 0 1 min(100%, 9rem);
     }
   }
 }
@@ -414,6 +489,13 @@
   .sf-product-detail
   .sf-product-stock {
   border-radius: 0.6rem 0 0 0.6rem;
+}
+
+:root[data-appearance-version="2"][dir="rtl"]
+  .sf-product-detail
+  .sf-detail-identifiers
+  .product-identifier-value {
+  text-align: right;
 }
 
 /* Wide product workspaces — 2026-10-23. Compact layouts retain their geometry. */
@@ -435,9 +517,6 @@
       gap: 1rem;
       align-self: start;
     }
-    .sf-detail-purchase {
-      margin-block-start: 0;
-    }
     .sf-product-description-section > .miro-container {
       display: grid;
       grid-template-columns: minmax(12rem, 0.3fr) minmax(0, 1fr);
@@ -448,7 +527,7 @@
       margin: 0;
     }
     .sf-description-content {
-      max-inline-size: none;
+      max-inline-size: 74ch;
     }
     .sf-description-content p:first-child {
       margin-block-start: 0;

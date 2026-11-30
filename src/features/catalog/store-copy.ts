@@ -20,6 +20,8 @@ export const storeCopy = {
     name: "Name: A–Z",
     reset: "Reset filters",
     results: "products",
+    loadMore: "Load more products",
+    loadingMore: "Preparing products…",
     noResults: "No products match your search",
     noResultsText: "Try a different keyword or explore another category.",
     catalogUnavailable: "The collection is temporarily unavailable",
@@ -39,6 +41,7 @@ export const storeCopy = {
     scrollToEnd: "Scroll toward the end",
     preview: "Collection preview",
     demo: "Preview collection · Products, illustrations and prices are examples. Final specifications, availability and quotes require confirmation.",
+    quickEyebrow: "PURPOSE BEFORE TECHNOLOGY",
     quickTitle: "A considered choice, from the start.",
     quickText:
       "Choose equipment as part of a complete system, with the space, the people and the future in mind.",
@@ -64,6 +67,8 @@ export const storeCopy = {
     bundleText:
       "Video, access and connectivity. Bring the essentials of your business into one thoughtfully planned solution.",
     bundleAction: "Explore services",
+    bundleDiagramLabel:
+      "A surveillance camera, a door reader and a wireless access point connect to a shared network switch.",
     bundleTags: ["Video security", "Access control", "Business networks"],
     assurance: [
       {
@@ -146,6 +151,8 @@ export const storeCopy = {
     name: "שם: א׳–ת׳",
     reset: "איפוס סינון",
     results: "מוצרים",
+    loadMore: "הצגת מוצרים נוספים",
+    loadingMore: "מכינים מוצרים להצגה…",
     noResults: "לא נמצאו מוצרים שמתאימים לחיפוש",
     noResultsText: "אפשר לנסות מילה אחרת או לגלות קטגוריה נוספת.",
     catalogUnavailable: "הקטלוג אינו זמין כרגע",
@@ -165,6 +172,7 @@ export const storeCopy = {
     scrollToEnd: "גלילה לכיוון הסוף",
     preview: "תצוגת הקולקציה",
     demo: "קטלוג להמחשה · המוצרים, האיורים והמחירים הם דוגמאות. המפרט הסופי, הזמינות והצעת המחיר כפופים לאישור.",
+    quickEyebrow: "מחשבה לפני הטכנולוגיה",
     quickTitle: "בחירה נכונה מתחילה בתכנון.",
     quickText:
       "בוחרים ציוד כחלק ממערכת שלמה, עם מחשבה על המרחב, האנשים והיום שאחרי.",
@@ -190,6 +198,8 @@ export const storeCopy = {
     bundleText:
       "צילום, כניסה ותקשורת. החלקים החשובים של העסק שלכם, בפתרון אחד שמתוכנן נכון.",
     bundleAction: "לשירותים שלנו",
+    bundleDiagramLabel:
+      "מצלמת אבטחה, קורא לבקרת כניסה ונקודת גישה אלחוטית מחוברים למתג רשת משותף.",
     bundleTags: ["מערכות צילום", "בקרת כניסה", "רשתות לעסקים"],
     assurance: [
       { title: "מותאם למרחב שלכם", text: "מתחילים מהצרכים ומתכנון המקום" },

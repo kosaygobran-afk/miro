@@ -4,7 +4,7 @@ import { playButtonFeedback } from "@/components/motion/button-feedback";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "@/components/motion/motion-link";
 import { OverflowLabel } from "./overflow-label";
-import { ProductMedia } from "./product-media";
+import { ProductMedia, type ProductImageStatus } from "./product-media";
 import { ProductBadgeRail } from "./product-badge-rail";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import {
@@ -60,6 +60,9 @@ export function ProductCard({
   isSaved = false,
   variant = "grid",
   isDuplicate = false,
+  mediaSizes = "(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 25vw",
+  catalogBatch,
+  onPendingImageSettled,
   onPreviewVisibilityChange,
   onWishlistRemove,
 }: {
@@ -70,6 +73,9 @@ export function ProductCard({
   isSaved?: boolean;
   variant?: "grid" | "rail";
   isDuplicate?: boolean;
+  mediaSizes?: string;
+  catalogBatch?: "pending" | "revealed";
+  onPendingImageSettled?: (id: string) => void;
   onPreviewVisibilityChange?: (open: boolean) => void;
   onWishlistRemove?: () => void;
 }) {
@@ -103,6 +109,12 @@ export function ProductCard({
   const Arrow = locale === "he" ? ArrowLeft : ArrowRight;
   const primaryImage = getPrimaryImage(product);
   const identifierVariant = getProductIdentifierVariant(product.variants);
+  const handlePendingMedia = useCallback(
+    (status: ProductImageStatus) => {
+      if (status !== "loading") onPendingImageSettled?.(product.id);
+    },
+    [onPendingImageSettled, product.id],
+  );
 
   // Use pre-computed prices from server (already includes role prices and promotions)
   // Do NOT call resolvePrice() again - server already computed final display price
@@ -345,6 +357,10 @@ export function ProductCard({
     <article
       ref={cardRef}
       dir={locale === "he" ? "rtl" : "ltr"}
+      hidden={catalogBatch === "pending"}
+      data-catalog-batch={catalogBatch}
+      tabIndex={catalogBatch === "revealed" ? -1 : undefined}
+      aria-label={catalogBatch === "revealed" ? product.name : undefined}
       className={`${variant === "rail" ? "sf-moving-rail-card-shell sf-reference-rail" : "sf-product-card"}${enhancedBadges ? " sf-reference-card" : ""}`}
       data-product-name={product.name}
       data-product-price={product.priceIls ?? undefined}
@@ -444,7 +460,11 @@ export function ProductCard({
               product={product}
               src={primaryImage?.url}
               alt={altText}
-              sizes="(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 25vw"
+              sizes={mediaSizes}
+              loading={catalogBatch ? "eager" : undefined}
+              onImageStatusChange={
+                catalogBatch === "pending" ? handlePendingMedia : undefined
+              }
               className={`sf-product-visual${variant === "rail" ? " sf-moving-rail-image" : ""}`}
             />
 

@@ -112,6 +112,7 @@ function loadPages(
       },
     },
     "next/headers": { headers: async () => new Headers() },
+    "next/image": placeholder,
     "next-intl/server": { getTranslations: async () => (key) => key },
     "@/lib/seo": { pageMetadata: (input) => input },
     "@/lib/store-data": {

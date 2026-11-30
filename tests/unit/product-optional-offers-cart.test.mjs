@@ -79,11 +79,21 @@ function cartHarness(initial = []) {
     },
     { window, queueMicrotask: (fn) => fn() },
   );
+  let state;
   const react = {
     createContext: () => ({ Provider: "provider" }),
     useContext: () => null,
     useCallback: (fn) => fn,
     useMemo: (fn) => fn(),
+    useState(initial) {
+      state ??= initial;
+      return [
+        state,
+        (update) => {
+          state = typeof update === "function" ? update(state) : update;
+        },
+      ];
+    },
     useSyncExternalStore: (subscribe, snapshot) => {
       subscribe(() => {});
       return snapshot();
@@ -100,6 +110,26 @@ function cartHarness(initial = []) {
     stored: () => JSON.parse(storage.get("miro-cart-v1")),
   };
 }
+
+test("cart feedback revision tracks only local quantity increases", () => {
+  const cart = cartHarness([{ ...parent, quantity: 97 }]);
+  assert.equal(cart.read().cartIncreaseRevision, 0);
+
+  cart.read().addItem(parent);
+  assert.equal(cart.read().cartIncreaseRevision, 1);
+  cart.read().updateQuantity(parent.productId, parent.variantId, 99);
+  assert.equal(cart.read().cartIncreaseRevision, 2);
+
+  cart.read().addItem(parent);
+  cart.read().updateQuantity(parent.productId, parent.variantId, 100);
+  assert.equal(cart.read().itemCount, 99);
+  assert.equal(cart.read().cartIncreaseRevision, 2);
+
+  cart.read().updateQuantity(parent.productId, parent.variantId, 98);
+  cart.read().removeItem(parent.productId, parent.variantId);
+  assert.equal(cart.read().itemCount, 0);
+  assert.equal(cart.read().cartIncreaseRevision, 2);
+});
 
 test("configured and standalone versions of the same variant remain independent and persist", () => {
   const cart = cartHarness();

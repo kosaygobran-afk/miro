@@ -49,6 +49,12 @@
     user-select: text;
   }
 
+  .product-identifier-mark {
+    display: inline-block;
+    margin-inline-end: 0.35rem;
+    vertical-align: -0.2em;
+  }
+
   .sf-product-facts dd {
     min-inline-size: 0;
     margin: 0;

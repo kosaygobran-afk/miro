@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CircleAlert,
-  Heart,
-  RefreshCw,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { useCart } from "@/features/cart/cart-context";
 import {
   ShoppingEmptyState,
@@ -21,6 +16,7 @@ const PAGE_SIZE = 24;
 
 export function WishlistPageClient({ locale }: { locale: Locale }) {
   const { wishlist, hydrated, syncIssue, account } = useCart();
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const he = locale === "he";
   const title = he ? "רשימת משאלות" : "Wishlist";
   const heading = useRef<HTMLHeadingElement>(null);
@@ -74,7 +70,7 @@ export function WishlistPageClient({ locale }: { locale: Locale }) {
 
   return (
     <div className="sf-cart-page">
-      <div className="miro-container sf-shopping-container">
+      <div className="miro-container sf-shopping-container sf-wishlist-container">
         <ShoppingPageHeading
           locale={locale}
           page="wishlist"
@@ -93,7 +89,7 @@ export function WishlistPageClient({ locale }: { locale: Locale }) {
         ) : ids.length === 0 ? (
           <ShoppingEmptyState
             locale={locale}
-            icon={<Heart size={34} />}
+            page="wishlist"
             title={he ? "רשימת המשאלות ריקה" : "Your wishlist is empty"}
           >
             {he
@@ -138,20 +134,35 @@ export function WishlistPageClient({ locale }: { locale: Locale }) {
                     : "Some saved items are currently unavailable."}
               </p>
             ) : null}
-            <div className="sf-catalog-grid">
-              {ids.map((id) => {
-                const product = products.find((item) => item.id === id);
-                return product ? (
-                  <ProductCard
-                    key={id}
-                    product={product}
-                    locale={locale}
-                    isSaved
-                    onWishlistRemove={() => heading.current?.focus()}
-                  />
-                ) : null;
-              })}
-            </div>
+            {products.length > 0 ? (
+              <section
+                className="sf-wishlist-cards"
+                aria-labelledby="wishlist-products-title"
+              >
+                <h2 id="wishlist-products-title" className="sr-only">
+                  {he ? "מוצרים שמורים" : "Saved products"}
+                </h2>
+                <div className="sf-catalog-grid">
+                  {ids.map((id) => {
+                    const product = products.find((item) => item.id === id);
+                    return product ? (
+                      <ProductCard
+                        key={id}
+                        product={product}
+                        locale={locale}
+                        isSaved
+                        mediaSizes={
+                          enhanced
+                            ? "(min-width: 29rem) 12rem, calc(100vw - 2rem)"
+                            : undefined
+                        }
+                        onWishlistRemove={() => heading.current?.focus()}
+                      />
+                    ) : null;
+                  })}
+                </div>
+              </section>
+            ) : null}
           </>
         )}
 

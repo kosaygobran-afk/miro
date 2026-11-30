@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useState, useEffect, useRef, useCallback } from "react";
+import {
+  useMemo,
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { Search, SlidersHorizontal, X, LayoutGrid, List } from "lucide-react";
 import { ProductGrid } from "@/components/products/ProductGrid";
 import { SubcategoryBar } from "@/components/products/subcategory-bar";
@@ -9,8 +16,15 @@ import type { Product } from "@/features/catalog/product-data";
 import { trackProductSearch } from "@/components/analytics/track";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
+import { useCatalogPagination } from "@/features/catalog/use-catalog-pagination";
+import { shouldHideFromPublic } from "@/lib/catalog/pricing";
 
 type CatalogCategory = { key: string; label: string };
+// Match the Version 2 tracks so eager batches reuse appropriately sized images.
+const gridMediaSizes =
+  "(min-width: 100rem) min(17vw, 18rem), (min-width: 82rem) 20vw, (min-width: 66rem) 25vw, (min-width: 50.1rem) 34vw, (min-width: 32.5rem) 50vw, 100vw";
+const listMediaSizes = "(min-width: 30rem) 12rem, calc(100vw - 2rem)";
+
 export type SubcategoryNavigation = {
   items: Array<{ id: string; label: string; href: string }>;
   activeId?: string;
@@ -39,13 +53,20 @@ export function ProductsClient({
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(fixedCategory ?? "all");
   const [sort, setSort] = useState("featured");
-  const [limit, setLimit] = useState(12);
   const [view, setView] = useState<"grid" | "list">("grid");
+  const mediaSizes = enhanced
+    ? view === "list"
+      ? listMediaSizes
+      : gridMediaSizes
+    : undefined;
   const normalized = query.toLocaleLowerCase(locale).trim();
   const activeSubcategoryId = subcategoryNavigation?.activeId;
   const searchTrackedRef = useRef<string>("");
   const loadMoreHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const loadMoreHoverActivated = useRef(false);
+  const pressedWhileLoading = useRef(false);
+  const catalogRef = useRef<HTMLDivElement>(null);
+  const loadMoreButtonRef = useRef<HTMLButtonElement>(null);
+  const focusNewProducts = useRef(false);
   const cancelLoadMoreHover = useCallback(() => {
     if (loadMoreHoverTimer.current !== null) {
       clearTimeout(loadMoreHoverTimer.current);
@@ -105,6 +126,8 @@ export function ProductsClient({
     () =>
       products
         .filter((product) => {
+          if (shouldHideFromPublic(product.outOfStockPolicy, product.stockQty))
+            return false;
           const matchCategory =
             category === "all" || product.category === category;
           const matchSubcategory =
@@ -154,6 +177,17 @@ export function ProductsClient({
     [products, category, normalized, sort, locale, activeSubcategoryId],
   );
 
+  const {
+    products: renderedProducts,
+    limit,
+    loading,
+    revealedFrom,
+    prepare,
+    settleImage,
+    cancelPreparation,
+    reset: resetPagination,
+  } = useCatalogPagination(filtered);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       if (normalized) {
@@ -164,27 +198,34 @@ export function ProductsClient({
   }, [normalized, filtered.length, trackSearch]);
 
   useEffect(() => {
-    cancelLoadMoreHover();
-    loadMoreHoverActivated.current = false;
+    pressedWhileLoading.current = false;
+    focusNewProducts.current = false;
     return cancelLoadMoreHover;
-  }, [
-    normalized,
-    category,
-    sort,
-    activeSubcategoryId,
-    filtered.length,
-    cancelLoadMoreHover,
-  ]);
+  }, [filtered, cancelLoadMoreHover]);
 
-  function loadMoreProducts() {
-    setLimit((value) => Math.min(value + 12, filtered.length));
+  useLayoutEffect(() => {
+    if (revealedFrom === null || !focusNewProducts.current) return;
+    focusNewProducts.current = false;
+    const active = document.activeElement;
+    if (active === loadMoreButtonRef.current || active === document.body) {
+      catalogRef.current
+        ?.querySelector<HTMLElement>('[data-catalog-batch="revealed"]')
+        ?.focus();
+    }
+  }, [revealedFrom]);
+
+  function resetPaging() {
+    cancelLoadMoreHover();
+    pressedWhileLoading.current = false;
+    focusNewProducts.current = false;
+    resetPagination();
   }
 
   function resetFilters() {
     setQuery("");
     setCategory(fixedCategory ?? "all");
     setSort("featured");
-    setLimit(12);
+    resetPaging();
   }
   const isFiltered = Boolean(
     query || category !== (fixedCategory ?? "all") || sort !== "featured",
@@ -206,7 +247,7 @@ export function ProductsClient({
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);
-            setLimit(12);
+            resetPaging();
           }}
         />
         {query && (
@@ -215,7 +256,7 @@ export function ProductsClient({
             aria-label={copy.clear}
             onClick={() => {
               setQuery("");
-              setLimit(12);
+              resetPaging();
             }}
           >
             <X size={17} aria-hidden="true" />
@@ -229,7 +270,7 @@ export function ProductsClient({
           value={sort}
           onChange={(event) => {
             setSort(event.target.value);
-            setLimit(12);
+            resetPaging();
           }}
         >
           <option value="featured">{copy.featured}</option>
@@ -276,7 +317,7 @@ export function ProductsClient({
         aria-pressed={category === "all"}
         onClick={() => {
           setCategory("all");
-          setLimit(12);
+          resetPaging();
         }}
       >
         <span className="miro-control-label">{copy.all}</span>
@@ -292,7 +333,7 @@ export function ProductsClient({
           aria-pressed={category === item.key}
           onClick={() => {
             setCategory(item.key);
-            setLimit(12);
+            resetPaging();
           }}
         >
           <span className="miro-control-label">{item.label}</span>
@@ -322,6 +363,7 @@ export function ProductsClient({
 
   return (
     <div
+      ref={catalogRef}
       className="sf-catalog"
       data-testid="store-catalog"
       data-catalog-scope={fixedCategory ? "category" : "all"}
@@ -358,9 +400,13 @@ export function ProductsClient({
       )}
       {filtered.length ? (
         <ProductGrid
-          products={filtered.slice(0, limit)}
+          products={renderedProducts}
           locale={locale}
           savedProductIds={savedProductIds}
+          mediaSizes={mediaSizes}
+          visibleCount={limit}
+          revealedFrom={revealedFrom}
+          onPendingImageSettled={settleImage}
         />
       ) : (
         <div className="sf-empty">
@@ -379,8 +425,10 @@ export function ProductsClient({
       {filtered.length > limit && (
         <div className="sf-load-more">
           <button
+            ref={loadMoreButtonRef}
             type="button"
             className="miro-button miro-button-secondary"
+            aria-disabled={loading || undefined}
             onPointerEnter={(event) => {
               if (
                 event.pointerType !== "mouse" ||
@@ -389,33 +437,59 @@ export function ProductsClient({
               )
                 return;
               cancelLoadMoreHover();
-              loadMoreHoverActivated.current = false;
+              if (loading) return;
+              prepare(false);
               loadMoreHoverTimer.current = setTimeout(() => {
                 loadMoreHoverTimer.current = null;
-                loadMoreHoverActivated.current = true;
-                loadMoreProducts();
+                prepare(true);
               }, 200);
             }}
-            onPointerLeave={() => {
+            onPointerLeave={(event) => {
+              if (event.pointerType !== "mouse") return;
               cancelLoadMoreHover();
-              loadMoreHoverActivated.current = false;
+              if (!event.currentTarget.matches(":focus-visible"))
+                cancelPreparation();
+            }}
+            onPointerDown={() => {
+              cancelLoadMoreHover();
+              pressedWhileLoading.current = loading;
             }}
             onPointerCancel={() => {
               cancelLoadMoreHover();
-              loadMoreHoverActivated.current = false;
+              pressedWhileLoading.current = false;
+              cancelPreparation();
+            }}
+            onFocus={(event) => {
+              if (event.currentTarget.matches(":focus-visible")) prepare(false);
+            }}
+            onBlur={() => {
+              focusNewProducts.current = false;
+              if (loadMoreHoverTimer.current === null) cancelPreparation();
             }}
             onClick={(event) => {
               cancelLoadMoreHover();
-              // A mouse click after this hover already loaded its one batch.
-              if (event.detail > 0 && loadMoreHoverActivated.current) return;
-              loadMoreProducts();
+              // A press that began during loading can finish after the cards appear.
+              const wasLoading = pressedWhileLoading.current;
+              pressedWhileLoading.current = false;
+              if (loading || (event.detail > 0 && wasLoading)) return;
+              focusNewProducts.current = event.detail === 0;
+              prepare(true);
             }}
           >
-            {locale === "he" ? "הצגת מוצרים נוספים" : "Load more products"}
+            {loading ? copy.loadingMore : copy.loadMore}
             <span>({filtered.length - limit})</span>
           </button>
         </div>
       )}
+      <p className="sr-only" role="status">
+        {loading
+          ? copy.loadingMore
+          : revealedFrom === null
+            ? ""
+            : locale === "he"
+              ? `מוצגים ${limit} מתוך ${filtered.length} מוצרים`
+              : `Showing ${limit} of ${filtered.length} products`}
+      </p>
     </div>
   );
 }

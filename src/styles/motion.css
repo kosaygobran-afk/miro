@@ -124,6 +124,27 @@ html:has(.mgmt-shell) .motion-navigation-progress {
 :root[data-motion-content-reveal="false"] .motion-content-reveal {
   animation: none;
 }
+.sf-catalog-grid > .sf-product-card[data-catalog-batch] .motion-image {
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-appearance-version="2"][data-motion-content-reveal="true"]
+    .sf-catalog-grid
+    > .sf-product-card[data-catalog-batch="revealed"] {
+    animation: catalog-batch-in calc(var(--motion-content-duration) * 1.4)
+      var(--motion-easing);
+  }
+}
+@keyframes catalog-batch-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
 @keyframes motion-skeleton-pulse {
   50% {
     opacity: 0.55;

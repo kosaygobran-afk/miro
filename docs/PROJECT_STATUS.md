@@ -1,3 +1,30 @@
+## Security Cameras banner artwork refinement — 2026-11-30
+
+- Replaced the boxed camera icon with a frameless, detailed 240×160 product illustration. The brushed-metal housing, layered lens glass, gold lens ring and mounting bracket now read as security equipment rather than a small UI icon.
+- Version 2 uses a wider camera-specific hero track: `clamp(7rem, 10vw, 10rem)` on larger screens and 5rem at 320px, without changing other category banners or Version 1. The decorative image keeps empty alternative text and the localized category heading remains the accessible title.
+- `npm run lint`, `npm run typecheck`, scoped Prettier, Git whitespace checks and the full 504-test Node unit suite pass. Chromium and WebKit each passed 18 responsive layouts, four scoped axe scans, the camera route alias and child filter, Version 1 fallback and another category. One focused gallery-thumbnail Playwright case was transiently strict-locator ambiguous during a serial run and passed three consecutive retries. QA still owns physical-device and bilingual screen-reader review.
+
+## Security Cameras category banner — 2026-11-29
+
+- Replaced the first-product illustration on the Version 2 Security Cameras banner with a dedicated SVG. The silver housing, gold lens ring and themed frame make the camera visible at the existing banner size. The canonical route, legacy alias and subcategory filters share the banner.
+- Passed `npm run lint`, `npm run typecheck`, scoped Prettier, Git whitespace checks and three category-artwork unit tests. Chromium and WebKit each passed 18 local browser layouts and four scoped axe scans across both languages, all three themes and 320px, 768px and 1676px. Also checked the alias, a live child filter, Version 1 and another active category. Captures are in `test-results/camera-category-hero`.
+- The decorative SVG has empty alternative text and uses no external resources. QA transmitted no analytics or catalog writes. Release operations owns publication.
+
+## Cart, wishlist and product detail refinement — 2026-11-29
+
+- Compacted the Version 2 cart and wishlist headings, empty states and content widths. Cart rows show the chosen variant, actual SKU and barcode when available, pricing and quantity. The same-origin catalog read enriches existing browser and account carts by exact product and variant ID. It uses active public rows and leaves saved carts, prices and checkout logic unchanged.
+- Wishlist uses the compact catalog list layout and removes empty promo strips. Product details group price, stock and identifiers and use matching-width centered add and quantity controls. Added decorative shopping and code SVGs. Successful local quantity increases animate the navbar cart through the existing motion settings. Version 1 and reduced-motion behavior remain available.
+- Passed `npm run lint`, `npm run typecheck`, scoped Prettier, Git whitespace checks, a full isolated Next.js 16.4.6 production build, 40 focused Node tests and all 16 Chromium Playwright cases in `store-cart.spec.ts` and `store-shopping-preview.spec.ts`. Chromium and WebKit each passed 48 cart/wishlist layouts and eight scoped axe scans. Each engine also checked 42 product detail layouts, gallery keyboard interaction, purchase control centering and Version 1. WebKit used local HTTPS and a simulated Realtime socket for product-detail checks. Real public Supabase reads confirmed exact variant metadata and rejected mismatched pairs.
+- The variant lookup reads existing public identifiers. QA owns the manual bilingual screen-reader and physical-device review, and release operations owns publication. No catalog, account or checkout records were written during QA.
+- Playwright's initial output reset removed earlier ignored QA artifacts. Eight storefront captures were recreated with the isolated fixture under `test-results/storefront-sections/recreated`. The original run files could not be recovered. New shopping captures are under `test-results/shopping-refinement`.
+
+## Storefront planning sections and catalog loading — 2026-11-29
+
+- Rebuilt Version 2's Complete Picture panel with a gold camera, blue door reader and teal access point wired to a shared switch. The diagram and legend explain how the equipment fits together. Refined the four benefit panels and three ordered buying steps and enlarged the shared gold storefront labels to 18.9–22.4px. Both languages use the shared themes and logical alignment. Version 1 retains its historical artwork and layout.
+- Load more stages at most 12 cards on mouse entry or keyboard focus. Hover intent and explicit activation reveal the batch after the primary photos decode or settle to the existing illustration fallback. The localized loading state, keyboard focus handoff and short reveal follow the existing motion controls. Responsive media sizing reduced the grid request from the previous 640px candidate to 384px at a 1080px viewport with 1× density.
+- Passed `npm run lint`, `npm run typecheck`, scoped Prettier, `git diff --check` and an isolated Next.js 16.4.6 production build. The focused Node unit run passed 20 tests. Chromium and WebKit passed 26 Playwright checks for pagination, list layout and rounded card media. Controlled decoding covered a single slow image, sort cancellation, a stalled image, reduced motion and click deduplication after hover. Real storefront browser checks covered 48 layout cases and 18 scoped axe scans across the three themes, both locales, 320–1440px widths, the historical appearance and the Dark glass setting.
+- The new loading flow uses the existing public image sources. QA owns manual Hebrew and English screen-reader and physical-device review. Release operations owns publication.
+
 ## Security review and analytics rate limiting — 2026-11-29
 
 - Closed a public tracking abuse gap: `/api/track` now enforces independent per-IP windows even when a caller supplies a session ID, and accepts only UUID session IDs. Existing per-session limits, parallel checks, outage behavior and the server-trusted Vercel IP header remain in place. Regression tests cover rotated IDs and malformed values.

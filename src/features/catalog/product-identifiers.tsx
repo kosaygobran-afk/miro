@@ -68,7 +68,27 @@ export function ProductIdentifiers({
           className={`product-identifier product-identifier--${kind}`}
           data-product-identifier={kind}
         >
-          <dt className="product-identifier-label">{label}</dt>
+          <dt className="product-identifier-label">
+            {kind === "barcode" ? (
+              <svg
+                className="product-identifier-mark"
+                width="16"
+                height="16"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 7V5a2 2 0 0 1 2-2h2m6 0h2a2 2 0 0 1 2 2v2m0 6v2a2 2 0 0 1-2 2h-2m-6 0H5a2 2 0 0 1-2-2v-2"
+                  strokeWidth="1.25"
+                />
+                <path d="M6.5 7v6m4-6v6m3-6v6" strokeWidth="1.5" />
+              </svg>
+            ) : null}
+            {label}
+          </dt>
           <dd
             className="product-identifier-value"
             title={value}

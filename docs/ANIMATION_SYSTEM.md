@@ -1,10 +1,18 @@
 # MIRO animation, loading and appearance system
 
+## Catalog batch loading — 2026-11-29
+
+The storefront prepares up to the next 12 cards as soon as a fine mouse pointer enters Load more or the control receives keyboard focus. Only those cards request their primary images eagerly. A 200ms mouse hover, click, Enter, Space or tap requests the batch. A passing pointer cancels unrequested preparation, and sorting, filtering or a replaced catalog invalidates the staged cards. Once requested, one batch waits for its actual card images to decode or reach the existing illustration fallback. Stalled eager images use the existing eight-second deadline. Pending cards stay out of layout and the accessibility tree. Keep the prepared card instances mounted through reveal so the browser can paint the decoded images on the same update.
+
+The control shows localized preparation feedback and announces the displayed count. A press that begins during loading cannot queue a second batch when it ends. Keyboard activation moves focus to the first new card if focus stayed on the control. Version 2 reveals the new cards with a short coordinated lift and fade using Loaded content reveal. The master switch and reduced motion keep the reveal instant after readiness. Earlier cards and lazy-loading behavior on first paint retain their existing rendering paths.
+
 ## Home and Services photography and wishlist feedback — 2026-11-27
 
 The public photo galleries retain the displayed image until the requested image decodes. The 1.05-second dissolve uses complementary opacity inside a fixed, isolated frame. The existing `flip-up` and `swipe-left` setting values select subtle zoom and reading-direction drift. The other options provide a plain dissolve or an instant swap. Preserve these stored IDs and the CEO's published interval. Bundled galleries dwell for 12 seconds after each image settles. Slideshow playback waits for the gallery to be in view and pauses on hover, focus, explicit pause and hidden tabs. Pending and outgoing layers stay out of the accessibility tree. Image failures retain the localized fallback. Ambient Motion and reduced motion govern public transitions and autoplay, with manual navigation always available.
 
 Version 2 control icons and service heading icons pulse once on hover and keyboard interaction. The product and navbar wishlist hearts use the same Lucide glyph, with a 760ms default two-beat pulse that peaks at 1.26×. Hover and focus follow Micro-interactions. Saving or removing a product triggers the product and navbar pulses in the same render through Button Feedback. A filled heart flashes a red-to-pink gradient during the first beat and settles to the theme's gold accent. Unsaved hearts retain their outline. Both effects follow the master switch and reduced motion, and the settled fill follows the saved state in both appearance versions.
+
+The Version 2 navbar cart uses the shared cart feedback pulse after an accepted increase from a product card, product page or cart quantity control. Its local interaction signal stays separate from the stored shopping snapshot. Hydration, imports, removals and capped quantities leave the icon at rest. Button Feedback, the master switch and reduced motion govern the pulse.
 
 ## Product gallery crossfade — 2026-11-27
 

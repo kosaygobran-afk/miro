@@ -14,7 +14,9 @@ export function CartSkeleton({
   const copy = cartCopy[locale];
   return (
     <div
-      className={checkout ? "sf-checkout-page" : "sf-cart-page"}
+      className={
+        checkout ? "sf-checkout-page" : "sf-cart-page sf-cart-page--cart"
+      }
       aria-busy="true"
       data-route-loading="true"
     >
@@ -58,10 +60,7 @@ export function CartSkeleton({
                   <div className="sf-cart-item-media">
                     <Skeleton width="full" height="100%" />
                   </div>
-                  <div
-                    className="sf-cart-item-copy"
-                    style={{ display: "grid", gap: "0.8rem" }}
-                  >
+                  <div className="sf-cart-item-copy sf-cart-skeleton-copy">
                     <Skeleton width="full" />
                     <Skeleton width="md" />
                     <Skeleton width="8rem" height="2rem" />

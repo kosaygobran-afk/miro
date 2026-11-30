@@ -1,10 +1,23 @@
 # Design System
 
+## Security Cameras banner artwork — 2026-11-30
+
+- Version 2's Security Cameras hero uses the frameless `security-camera-hero.svg` as a product illustration, not a boxed icon. Keep its 3:2 composition, layered metal/glass rendering, restrained gold lens ring and mounting bracket recognizable at the smallest size. Do not add a background tile, border, shadow or lettering around the artwork.
+- The camera-only hero track is `clamp(7rem, 10vw, 10rem)` and 5rem below 480px. Other category banners retain their existing grid and illustration. Keep the image decorative with empty alternative text and the localized `h1` as the accessible title.
+
 ## Shared website palettes — 2026-11-28
 
 Public pages, customer and worker accounts, the management console and its detached tools share the theme selected in the header. Light uses a warm white page with white panels. Medium uses a dove-gray page with pale gray cards and near-white raised surfaces. Dark uses a neutral near-black page with progressively lighter charcoal layers to distinguish menus, panels and inputs. Gold marks primary actions throughout. Prefer the reading accent for links, icons on neutral surfaces and section labels, and use the separate focus color for keyboard outlines. Use the short shadow on cards and the deeper shadow on floating menus and dialogs.
 
 The role and tone definitions live in `src/app/globals.css`. Both appearance versions inherit them. Reports, statuses, availability badges and alerts retain distinct colors alongside their labels. The full palette, its contrast checks and the optional glass finish are documented in [Themes and glass](THEME_GLASS.md).
+
+## Storefront planning sections — 2026-11-29
+
+Version 2 storefront gold section labels scale from 18.9 to 22.4px. Keep the trailing rule, localized reading alignment and compact hierarchy. The Complete Picture panel pairs a gold camera, blue entry reader and teal wireless access point with a common network switch. The inline SVG uses the shared palette and has a localized accessible description. The legend follows the same colors and keeps the three system names visible.
+
+The four benefits use individual panels with floor-plan, connection, checklist and signpost icons. The guide presents the three numbered steps in order with a distinct expansion icon for future capacity. Both sets stack on phones. The historical artwork and layout stay available in Version 1. The optional Dark finish remains governed by the shared glass setting.
+
+Version 2 catalog grid and list photos use responsive `sizes` based on the card tracks and list media width. Keep these values aligned when resizing the catalog or list image columns. The 200ms hover target and batch image readiness follow the [animation and loading contract](ANIMATION_SYSTEM.md#catalog-batch-loading--2026-11-29).
 
 ## Storefront section headings — 2026-11-27
 
@@ -654,6 +667,13 @@ This entry supersedes the earlier admin table wrapping and cosmetic-control note
 - The owner-selected name is `מירו גרופ.` with the י and dot in deep yellow `#e5b526`. Use the shared path-based `BrandArtwork` / `BrandMark`; the complete source/export map and font attribution are in `docs/BRANDING.md`.
 - Keep natural subtitle proportions and balanced tracking. Navbar centering follows the visible vector ink, with equal view-box margins and a flex link that removes the inline baseline gap. Never mirror lettering in RTL layouts. At narrow 320px headers use the matching compact mark to preserve reachable controls.
 - This explicit branding update applies to both appearance versions and all themes. It includes public/customer/worker/management/POS/payment chrome and the two owner-approved PNG campaign replacements. Preserve other uploaded media, theme colors, permissions and financial document identity.
+
+## Cart, Wishlist and product detail layout — 2026-11-29
+
+- Version 2 shopping headings use compact icon frames and shorter page insets. Cart uses a width-bound frame with a separate summary. Wide items align the image, product information and quantity with line total in three groups. Narrow items put the quantity and total beneath the product information.
+- Cart configuration reads the exact product and variant pair from the public catalog projection. Keep the localized variant label and actual SKU and barcode with their leading zeros. A missing identifier is omitted. The decorative code mark never represents the barcode data. Quantity changes use the existing local cart state and leave the identifier request alone.
+- Saved products reuse the compact catalog list cards. They use at most two columns, place the image beside the information when the card is wide enough and omit the promo strip when there are no badges. Keep all four actions, real prices and stock, native focus behavior, the narrow stacked card and the related shopping links.
+- Product details use shorter content insets and group the price, stock and codes near the available purchase actions. The Add to cart label and subsequent quantity are centered within matching-width controls. Keep 44px quantity targets, a prominent enquiry action when purchase is unavailable, and the existing gallery, options, and role-aware price logic. The compact treatments are gated to Version 2 and use the three shared palettes.
 
 ## Cart and Wishlist page layout — 2026-11-23
 

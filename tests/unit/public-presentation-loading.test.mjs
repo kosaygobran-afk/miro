@@ -70,7 +70,7 @@ test("public presentation reuses successful reads across requests with bounded t
     "public-animation-settings",
     "https://public.test",
   ]);
-  assert.equal(dataCache.registrations[0].options.revalidate, 60);
+  assert.equal(dataCache.registrations[0].options.revalidate, 120);
   assert.deepEqual(dataCache.registrations[0].options.tags, [
     "public-animation-settings",
   ]);

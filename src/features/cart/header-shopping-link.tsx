@@ -22,7 +22,7 @@ export function HeaderShoppingLink({
   inMenu?: boolean;
   onNavigate?: () => void;
 }) {
-  const { itemCount, wishlist, hydrated } = useCart();
+  const { itemCount, cartIncreaseRevision, wishlist, hydrated } = useCart();
   const cart = destination === "cart";
   const label = cart
     ? locale === "he"
@@ -32,8 +32,18 @@ export function HeaderShoppingLink({
       ? "רשימת משאלות"
       : "Wishlist";
   const count = cart ? itemCount : wishlist.length;
+  const cartIcon = useRef<SVGSVGElement>(null);
+  const previousCartIncrease = useRef(cartIncreaseRevision);
   const heart = useRef<SVGSVGElement>(null);
   const previousCount = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousCartIncrease.current;
+    previousCartIncrease.current = cartIncreaseRevision;
+    if (cart && hydrated && previous !== cartIncreaseRevision) {
+      playButtonFeedback(cartIcon.current, "cart");
+    }
+  }, [cart, cartIncreaseRevision, hydrated]);
+
   useLayoutEffect(() => {
     if (!hydrated || cart) return;
     const previous = previousCount.current;
@@ -46,7 +56,11 @@ export function HeaderShoppingLink({
   const icon = (
     <>
       {cart ? (
-        <ShoppingCart size={inMenu ? 16 : 20} aria-hidden="true" />
+        <ShoppingCart
+          ref={cartIcon}
+          size={inMenu ? 16 : 20}
+          aria-hidden="true"
+        />
       ) : (
         <WishlistHeart
           ref={heart}

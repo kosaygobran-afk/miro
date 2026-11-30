@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 160" fill="none">
+  <defs>
+    <linearGradient id="body-metal" x1="118" y1="38" x2="126" y2="113" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fcfdfb"/>
+      <stop offset=".22" stop-color="#e7ebeb"/>
+      <stop offset=".55" stop-color="#bcc6cc"/>
+      <stop offset=".82" stop-color="#8998a3"/>
+      <stop offset="1" stop-color="#657580"/>
+    </linearGradient>
+    <linearGradient id="hood-metal" x1="112" y1="27" x2="126" y2="61" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/>
+      <stop offset=".48" stop-color="#e7ebea"/>
+      <stop offset="1" stop-color="#9eabb3"/>
+    </linearGradient>
+    <linearGradient id="side-satin" x1="125" y1="50" x2="133" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f7f9f7" stop-opacity=".82"/>
+      <stop offset=".5" stop-color="#d9e0e2" stop-opacity=".38"/>
+      <stop offset="1" stop-color="#637580" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="rear-metal" x1="174" y1="44" x2="188" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#b7c2c8"/>
+      <stop offset=".5" stop-color="#71818c"/>
+      <stop offset="1" stop-color="#44535e"/>
+    </linearGradient>
+    <linearGradient id="mount-metal" x1="196" y1="30" x2="217" y2="78" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#dce3e5"/>
+      <stop offset=".42" stop-color="#9caab3"/>
+      <stop offset="1" stop-color="#53636e"/>
+    </linearGradient>
+    <linearGradient id="front-metal" x1="35" y1="43" x2="75" y2="111" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#f4f6f3"/>
+      <stop offset=".32" stop-color="#b9c4ca"/>
+      <stop offset=".68" stop-color="#697b87"/>
+      <stop offset="1" stop-color="#d4dbdd"/>
+    </linearGradient>
+    <linearGradient id="front-face" x1="34" y1="48" x2="65" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3e4c57"/>
+      <stop offset=".38" stop-color="#1b2731"/>
+      <stop offset="1" stop-color="#090f15"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="38" y1="58" x2="61" y2="96" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#fff0ad"/>
+      <stop offset=".36" stop-color="#e5b526"/>
+      <stop offset=".72" stop-color="#a97418"/>
+      <stop offset="1" stop-color="#f2cf68"/>
+    </linearGradient>
+    <radialGradient id="lens-glass" cx=".34" cy=".27" r=".78">
+      <stop stop-color="#b7e2e2"/>
+      <stop offset=".16" stop-color="#6296a8"/>
+      <stop offset=".43" stop-color="#285068"/>
+      <stop offset=".7" stop-color="#122b41"/>
+      <stop offset="1" stop-color="#050c16"/>
+    </radialGradient>
+    <radialGradient id="lens-core" cx=".4" cy=".35" r=".72">
+      <stop stop-color="#497e98"/>
+      <stop offset=".4" stop-color="#152f49"/>
+      <stop offset="1" stop-color="#020711"/>
+    </radialGradient>
+  </defs>
+
+  <ellipse cx="120" cy="133" rx="96" ry="10" fill="#080b0e" opacity=".08"/>
+  <ellipse cx="120" cy="132" rx="79" ry="7" fill="#080b0e" opacity=".12"/>
+  <ellipse cx="112" cy="131" rx="57" ry="4" fill="#080b0e" opacity=".13"/>
+
+  <g transform="rotate(-11 120 80)" stroke-linejoin="round">
+    <ellipse cx="211" cy="53" rx="15" ry="28" fill="#43535f" stroke="#71828d" stroke-width="1"/>
+    <ellipse cx="207" cy="52" rx="13" ry="26" fill="url(#mount-metal)" stroke="#a8b4ba" stroke-width="1"/>
+    <ellipse cx="204" cy="50" rx="8" ry="20" fill="#788893" stroke="#d7ddde" stroke-opacity=".65"/>
+    <path d="M202 34c4 3 6 9 6 16" stroke="#f4f6f3" stroke-width="1.4" stroke-linecap="round" opacity=".65"/>
+    <path d="m201 70-18 20-17-8" stroke="#3e4e5a" stroke-width="15" stroke-linecap="round"/>
+    <path d="m200 67-18 19-16-7" stroke="url(#mount-metal)" stroke-width="9" stroke-linecap="round"/>
+    <path d="m197 66-15 15" stroke="#e2e7e7" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+    <circle cx="168" cy="83" r="10" fill="url(#rear-metal)" stroke="#9aa8b0"/>
+
+    <path d="M60 39h105c16 0 25 10 25 24v25c0 14-9 24-25 24H60Z" fill="url(#body-metal)" stroke="#647681" stroke-width="1.2"/>
+    <path d="M169 41c13 2 19 10 19 22v24c0 12-6 20-19 23 5-9 7-19 7-31V66c0-10-2-18-7-25Z" fill="url(#rear-metal)" opacity=".88"/>
+    <path d="M78 51h85c12 0 18 7 18 17v20c0 10-6 16-18 16H78Z" fill="url(#side-satin)"/>
+    <path d="M86 46h76c11 0 18 3 22 10" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
+    <path d="M84 105h78c10 0 16-3 20-9" stroke="#52636e" stroke-width="1.2" stroke-linecap="round" opacity=".65"/>
+
+    <path d="m45 37 116-9c18-1 32 7 38 21l2 7-14 5c-3-10-11-15-23-15L51 54Z" fill="url(#hood-metal)" stroke="#7e8e98" stroke-width="1.1"/>
+    <path d="m51 39 109-8c16-1 28 5 34 16" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" opacity=".82"/>
+    <path d="m51 54 113-8c12 0 20 5 23 15l14-5-2 7-15 5c-5-7-12-10-22-10l-109 8Z" fill="#596a76" opacity=".34"/>
+
+    <path d="M97 62h43" stroke="#735619" stroke-width="3.2" stroke-linecap="round" opacity=".5"/>
+    <path d="M97 60.8h43" stroke="url(#gold)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M157 69h12m-12 5h12m-12 5h12" stroke="#657883" stroke-width="1.3" stroke-linecap="round" opacity=".72"/>
+    <circle cx="172" cy="94" r="2.2" fill="#52636e"/>
+    <circle cx="171.4" cy="93.3" r=".8" fill="#e9edec" opacity=".8"/>
+
+    <ellipse cx="62" cy="78" rx="31" ry="40" fill="url(#front-metal)" stroke="#72838e" stroke-width="1.2"/>
+    <path d="M62 40c14 4 23 19 23 38S76 112 62 116c8-10 12-23 12-38s-4-28-12-38Z" fill="#526671" opacity=".52"/>
+    <ellipse cx="53" cy="77" rx="29" ry="38" fill="url(#front-metal)" stroke="#d6ddde" stroke-width="1.1"/>
+    <ellipse cx="49" cy="77" rx="25" ry="33" fill="url(#front-face)" stroke="#273843" stroke-width="1.4"/>
+    <ellipse cx="49" cy="77" rx="21" ry="28" fill="#0c151e" stroke="#758892" stroke-width="1.1"/>
+    <ellipse cx="49" cy="77" rx="17" ry="22.5" fill="#111d28" stroke="url(#gold)" stroke-width="2.2"/>
+    <ellipse cx="49" cy="77" rx="13.5" ry="18.5" fill="url(#lens-glass)" stroke="#668494" stroke-width=".9"/>
+    <ellipse cx="50" cy="78" rx="8.5" ry="12" fill="url(#lens-core)" opacity=".92"/>
+    <path d="M41 68c2-6 7-9 12-7" stroke="#d4f1ed" stroke-width="2" stroke-linecap="round" opacity=".82"/>
+    <path d="M43 64c2-2 4-3 6-3" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".88"/>
+    <path d="M54 88c3-2 5-5 5-8" stroke="#6395ac" stroke-width="1.3" stroke-linecap="round" opacity=".58"/>
+    <ellipse cx="43" cy="65" rx="2.2" ry="3.2" fill="#e6f6ef" opacity=".72"/>
+    <circle cx="36" cy="57" r="2" fill="#d7e2e2" opacity=".82"/>
+    <circle cx="62" cy="98" r="1.8" fill="#d7e2e2" opacity=".65"/>
+    <circle cx="67" cy="77" r="1.7" fill="#e5b526"/>
+  </g>
+</svg>

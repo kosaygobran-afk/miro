@@ -10,6 +10,9 @@ export const cartCopy = {
     increaseQuantity: "Increase quantity",
     remove: "Remove",
     unitPrice: "Per unit",
+    variant: "Variant",
+    defaultVariant: "Default",
+    selectedVariant: "Selected",
     lineTotal: "Item total",
     subtotal: "Estimated subtotal",
     estimateNote:
@@ -57,6 +60,9 @@ export const cartCopy = {
     increaseQuantity: "הגדלת כמות",
     remove: "הסרה",
     unitPrice: "ליחידה",
+    variant: "גרסה",
+    defaultVariant: "ברירת מחדל",
+    selectedVariant: "נבחרה",
     lineTotal: "סך הכול לפריט",
     subtotal: "סכום ביניים משוער",
     estimateNote:

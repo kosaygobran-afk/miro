@@ -35,6 +35,7 @@ import "@/styles/product-preview-refinement.css";
 import "@/styles/navigation-refinements.css";
 import "@/styles/category-hierarchy.css";
 import "@/styles/card-refinement.css";
+import "@/styles/cart-refinement.css";
 import "@/styles/deep-glass.css";
 import "@/styles/public-refinement.css";
 import {

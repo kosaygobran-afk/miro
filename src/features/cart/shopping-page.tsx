@@ -4,6 +4,56 @@ import Link from "@/components/motion/motion-link";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { cartCopy } from "./cart-copy";
 
+type ShoppingPage = "cart" | "wishlist";
+
+function ShoppingPageIcon({
+  page,
+  size,
+}: {
+  page: ShoppingPage;
+  size: number;
+}) {
+  const LegacyIcon = page === "cart" ? ShoppingBag : Heart;
+  return (
+    <>
+      <LegacyIcon className="sf-shopping-icon-legacy" size={size} />
+      <svg
+        className="sf-shopping-icon-refined"
+        width={size}
+        height={size}
+        viewBox="0 0 28 28"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        {page === "cart" ? (
+          <>
+            <path
+              d="M7 9h12l1.35 12.2a2.15 2.15 0 0 1-2.14 2.4H7.79a2.15 2.15 0 0 1-2.14-2.4L7 9Z"
+              fill="currentColor"
+              fillOpacity=".08"
+            />
+            <path d="M10.25 11.2v-4a2.75 2.75 0 0 1 5.5 0v4M9 20.1h8" />
+          </>
+        ) : (
+          <>
+            <path
+              d="M13 23.25 5.15 15.4a4.65 4.65 0 0 1 6.57-6.58L13 10.1l1.28-1.28a4.65 4.65 0 0 1 6.57 6.58L13 23.25Z"
+              fill="currentColor"
+              fillOpacity=".08"
+            />
+            <path d="M7.35 13.3a1.55 1.55 0 0 1 1.55-1.55" />
+          </>
+        )}
+        <path d="M23 3.1v5.4m-2.7-2.7h5.4" />
+      </svg>
+    </>
+  );
+}
+
 export function ShoppingPageHeading({
   locale,
   page,
@@ -13,14 +63,13 @@ export function ShoppingPageHeading({
   headingRef,
 }: {
   locale: Locale;
-  page: "cart" | "wishlist";
+  page: ShoppingPage;
   title: string;
   description?: string;
   itemCount?: number;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const he = locale === "he";
-  const Icon = page === "cart" ? ShoppingBag : Heart;
   const RelatedIcon = page === "cart" ? Heart : ShoppingBag;
   const relatedLabel =
     page === "cart"
@@ -47,7 +96,7 @@ export function ShoppingPageHeading({
           aria-hidden="true"
           data-headline-icon
         >
-          <Icon size={26} />
+          <ShoppingPageIcon page={page} size={26} />
         </span>
         <div className="sf-shopping-heading-copy">
           <h1 ref={headingRef} tabIndex={headingRef ? -1 : undefined}>
@@ -83,12 +132,12 @@ export function ShoppingPageHeading({
 
 export function ShoppingEmptyState({
   locale,
-  icon,
+  page,
   title,
   children,
 }: {
   locale: Locale;
-  icon: ReactNode;
+  page: ShoppingPage;
   title: string;
   children: ReactNode;
 }) {
@@ -103,7 +152,7 @@ export function ShoppingEmptyState({
         aria-hidden="true"
         data-headline-icon
       >
-        {icon}
+        <ShoppingPageIcon page={page} size={34} />
       </span>
       <h2 id="shopping-empty-title">{title}</h2>
       <p>{children}</p>

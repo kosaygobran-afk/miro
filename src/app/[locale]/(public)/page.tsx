@@ -8,7 +8,10 @@ import {
   ChevronDown,
   CircuitBoard,
   ClipboardCheck,
+  Grid2X2Plus,
   ScanLine,
+  Signpost,
+  Waypoints,
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { ProductsClient } from "@/components/products/ProductsClient";
@@ -25,7 +28,24 @@ import type { Locale } from "@/lib/i18n";
 import { getStorePageData } from "@/lib/store-data";
 import { getStorefrontCategoryArtwork } from "@/lib/catalog/storefront-category-artwork-server";
 import { StoreLiveRefresh } from "@/features/catalog/store-live-refresh";
+import {
+  StoreFloorPlanIcon,
+  StoreSystemDiagram,
+} from "@/features/catalog/store-system-diagram";
 import { headers } from "next/headers";
+
+const systemTones = ["gold", "blue", "teal"] as const;
+const assuranceArt = [
+  { Icon: StoreFloorPlanIcon, LegacyIcon: ScanLine, tone: "gold" },
+  { Icon: Waypoints, LegacyIcon: CircuitBoard, tone: "teal" },
+  { Icon: ClipboardCheck, LegacyIcon: ClipboardCheck, tone: "blue" },
+  { Icon: Signpost, LegacyIcon: Building2, tone: "violet" },
+] as const;
+const guideArt = [
+  { Icon: StoreFloorPlanIcon, tone: "gold" },
+  { Icon: Waypoints, tone: "teal" },
+  { Icon: Grid2X2Plus, tone: "violet" },
+] as const;
 
 interface ProductsPageProps {
   params: Promise<{ locale: string }>;
@@ -67,7 +87,6 @@ export default async function ProductsPage({
     ...category,
     href: `/${locale}${category.href}`,
   }));
-  const assuranceIcons = [ScanLine, CircuitBoard, ClipboardCheck, Building2];
   const initialQuery = typeof query.q === "string" ? query.q.slice(0, 200) : "";
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -125,16 +144,18 @@ export default async function ProductsPage({
         </div>
       </section>
 
-      <section className="sf-bundle-section">
+      <section className="sf-bundle-section" aria-labelledby="bundle-title">
         <div className="miro-container">
           <div className="sf-bundle">
             <div className="sf-bundle-copy">
               <p className="sf-eyebrow">{copy.bundleEyebrow}</p>
-              <h2>{copy.bundleTitle}</h2>
+              <h2 id="bundle-title">{copy.bundleTitle}</h2>
               <p>{copy.bundleText}</p>
               <div className="sf-bundle-tags">
-                {copy.bundleTags.map((tag) => (
-                  <span key={tag}>{tag}</span>
+                {copy.bundleTags.map((tag, index) => (
+                  <span key={tag} data-feature-tone={systemTones[index]}>
+                    {tag}
+                  </span>
                 ))}
               </div>
               <Link
@@ -146,50 +167,66 @@ export default async function ProductsPage({
               </Link>
             </div>
             <SecurityComposition />
+            <StoreSystemDiagram label={copy.bundleDiagramLabel} />
             <span className="sf-bundle-watermark" aria-hidden="true">
               <BrandArtwork locale={locale} compact />
             </span>
           </div>
-          <div className="sf-assurance-grid">
+          <ul className="sf-assurance-grid" role="list">
             {copy.assurance.map((item, index) => {
-              const Icon = assuranceIcons[index];
+              const { Icon, LegacyIcon, tone } = assuranceArt[index];
               return (
-                <div className="sf-assurance" key={item.title}>
-                  <Icon size={25} strokeWidth={1.5} aria-hidden="true" />
+                <li
+                  className="sf-assurance"
+                  key={item.title}
+                  data-feature-tone={tone}
+                >
+                  <LegacyIcon size={25} strokeWidth={1.5} aria-hidden="true" />
+                  <span className="sf-feature-icon" aria-hidden="true">
+                    <Icon size={24} strokeWidth={1.7} />
+                  </span>
                   <div>
                     <h3>{item.title}</h3>
                     <p>{item.text}</p>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
         </div>
       </section>
 
-      <section className="sf-guide-section">
+      <section className="sf-guide-section" aria-labelledby="store-guide-title">
         <div className="miro-container">
           <div className="sf-section-heading">
             <div>
-              <p className="sf-eyebrow">
-                {locale === "he"
-                  ? "מחשבה לפני הטכנולוגיה"
-                  : "PURPOSE BEFORE TECHNOLOGY"}
-              </p>
-              <h2>{copy.quickTitle}</h2>
+              <p className="sf-eyebrow">{copy.quickEyebrow}</p>
+              <h2 id="store-guide-title">{copy.quickTitle}</h2>
             </div>
             <p>{copy.quickText}</p>
           </div>
-          <div className="sf-guide-grid">
-            {copy.buying.map((item) => (
-              <article className="sf-guide-card" key={item.number}>
-                <span>{item.number}</span>
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-                <div className="sf-guide-rule" aria-hidden="true" />
-              </article>
-            ))}
-          </div>
+          <ol className="sf-guide-grid" role="list">
+            {copy.buying.map((item, index) => {
+              const { Icon, tone } = guideArt[index];
+              return (
+                <li
+                  className="sf-guide-card"
+                  key={item.number}
+                  data-feature-tone={tone}
+                >
+                  <span className="sf-guide-number" aria-hidden="true">
+                    {item.number}
+                  </span>
+                  <div className="sf-feature-icon" aria-hidden="true">
+                    <Icon size={24} strokeWidth={1.7} />
+                  </div>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                  <div className="sf-guide-rule" aria-hidden="true" />
+                </li>
+              );
+            })}
+          </ol>
         </div>
       </section>
 

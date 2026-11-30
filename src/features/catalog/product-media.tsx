@@ -44,8 +44,8 @@ export function ProductMedia({
     onImageStatusChange?.(status);
   }, [status, onImageStatusChange]);
   useEffect(() => {
-    // Visible popup media must settle even if the image request/decode never
-    // emits load or error. Lazy catalog images keep their normal loading policy.
+    // Eager media must settle even if the image request or decode stalls.
+    // Lazy catalog images keep their normal loading policy.
     if (!src || loading !== "eager" || loadedSrc === src || failedSrc === src)
       return;
     const timer = window.setTimeout(() => setFailedSrc(src), 8_000);

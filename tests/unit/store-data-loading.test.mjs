@@ -490,7 +490,7 @@ test("global navigation uses anonymous reads and deduplicates within a request",
     "public-store-navigation",
     "https://public.test",
   ]);
-  assert.equal(h.registrations[0].options.revalidate, 60);
+  assert.equal(h.registrations[0].options.revalidate, 120);
 });
 
 test("global navigation never persists outage or invalid-payload fallbacks", async () => {

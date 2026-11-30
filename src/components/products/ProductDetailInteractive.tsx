@@ -150,6 +150,10 @@ export function ProductDetailInteractive({
   );
   const displaySku = selectedVariant?.sku;
   const displayedStock = selectedVariant?.stockQty ?? stockQty;
+  const cartDisabled =
+    !canAddToCart ||
+    availabilityUnconfirmed ||
+    (variants.length > 0 && (selectedVariant?.stockQty ?? 0) <= 0);
   const parentAvailableForOptions =
     canAddToCart &&
     !optionalOffersUnavailable &&
@@ -479,31 +483,31 @@ export function ProductDetailInteractive({
 
         {description}
 
-        <div className="sf-detail-purchase">
-          {effectivePrice !== null && (
-            <AddToCartButton
-              locale={locale}
-              disabled={
-                !canAddToCart ||
-                availabilityUnconfirmed ||
-                (variants.length > 0 && (selectedVariant?.stockQty ?? 0) <= 0)
-              }
-              item={{
-                productId,
-                variantId: selectedVariant?.id ?? null,
-                slug: productSlug,
-                category: productCategory,
-                name: productName,
-                imageUrl: activeImage?.url ?? images[0]?.url ?? null,
-                unitPrice: effectivePrice,
-                ...(cartOptionalOffers.length > 0
-                  ? { optionalOffers: cartOptionalOffers }
-                  : {}),
-              }}
-            />
-          )}
-
-          <WishlistButton productId={productId} locale={locale} />
+        <div
+          className="sf-detail-purchase"
+          data-cart-available={effectivePrice !== null && !cartDisabled}
+        >
+          <div className="sf-detail-selection">
+            {effectivePrice !== null && (
+              <AddToCartButton
+                locale={locale}
+                disabled={cartDisabled}
+                item={{
+                  productId,
+                  variantId: selectedVariant?.id ?? null,
+                  slug: productSlug,
+                  category: productCategory,
+                  name: productName,
+                  imageUrl: activeImage?.url ?? images[0]?.url ?? null,
+                  unitPrice: effectivePrice,
+                  ...(cartOptionalOffers.length > 0
+                    ? { optionalOffers: cartOptionalOffers }
+                    : {}),
+                }}
+              />
+            )}
+            <WishlistButton productId={productId} locale={locale} />
+          </div>
 
           <ProductDetailActions
             productId={productId}

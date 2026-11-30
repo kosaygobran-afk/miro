@@ -293,19 +293,6 @@
   border-color: var(--border-subtle);
   background: var(--surface);
 }
-:root[data-appearance-version="2"] .sf-assurance-grid {
-  gap: 1rem;
-}
-:root[data-appearance-version="2"] .sf-assurance {
-  padding: 1.35rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--customer-radius);
-  background: var(--surface);
-}
-:root[data-appearance-version="2"] .sf-assurance + .sf-assurance {
-  border-inline-start: 1px solid var(--border-subtle);
-}
-
 /* Services and long-form content share the same calm card language. */
 :root[data-appearance-version="2"]
   :is(
