@@ -1,5 +1,11 @@
 # Design System
 
+## Storefront navbar icons — 2026-11-30
+
+- Version 2 shows a fixed 17px icon beside every destination label in the desktop navbar and the hamburger menu. Keep icons on the reading-start edge and let the localized label provide the accessible name.
+- Compact widths place the wishlist shortcut inside the hamburger menu so the menu button fits beside the brand and utility controls.
+- From 1200px through 1679px, the logo, link padding, search and quote spacing compact to fit the icons and the full 44px utility band on one row. `navigation-bar.spec.ts` checks visibility, alignment and containment across the desktop and mobile breakpoints in both locales and all three themes.
+
 ## Security Cameras banner artwork — 2026-11-30
 
 - Version 2's Security Cameras hero uses the frameless `security-camera-hero.svg` as a product illustration, not a boxed icon. Keep its 3:2 composition, layered metal/glass rendering, restrained gold lens ring and mounting bracket recognizable at the smallest size. Do not add a background tile, border, shadow or lettering around the artwork.
@@ -626,7 +632,7 @@ This entry supersedes the earlier admin table wrapping and cosmetic-control note
 
 ## Navigation continuity across interfaces — 2026-10-29
 
-- Public Version 2 destination icons appear in the mobile menu and at ≥1920px; intermediate desktop widths retain centered text-only navigation to protect the existing search and 44px action band. Mobile links use bordered rounded rows, wrapping labels, selected borders and visible keyboard focus. Keep public refinements last, management exclusions, original appearance, real route order and the document-scrolling portal. Tab/ArrowDown from the open hamburger enters the portaled search; desktop resize closes the mobile panel and moves its focus to the visible navigation. Outside pointer and history navigation dismiss stale panels.
+- Mobile links use wrapping labels and visible keyboard focus. Keep public refinements last, management exclusions, original appearance, real route order and the document-scrolling portal. Tab/ArrowDown from the open hamburger enters the portaled search; desktop resize closes the mobile panel and moves its focus to the visible navigation. Outside pointer and history navigation dismiss stale panels.
 - `switchNavigationLocale` preserves path/query/hash across all three navbars. Anchored locale changes use native document navigation: the installed Next 16.4.3 prefetched-route path can append a fragment to a cached canonical URL that already contains it on a return trip. Unanchored switches keep the motion router. Do not drop the fragment or patch installed framework files; keep the bilingual round-trip regressions.
 - `NavigationThemeSelector` is shared by public/customer, worker and management chrome. Preserve its three real theme states, shared motion transition, accessible pressed labels, existing per-surface classes and left-to-right theme sequence.
 - Worker navigation lives on the protected worker page because `SiteChrome` deliberately hides storefront chrome there. Task → account → storefront links precede locale/theme/account controls. Compact layouts place the navigation on a second row; controls stay reachable at 320px. Reuse the existing public account menu and authorization; do not expose management-only links to workers. Locale switches preserve query/hash and the route-progress edge follows the header.

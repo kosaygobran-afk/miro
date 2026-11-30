@@ -6,6 +6,100 @@ import { DEFAULT_ANIMATION_SETTINGS } from "../src/lib/animation-settings";
 test.use({ reducedMotion: "reduce" });
 
 for (const locale of ["en", "he"] as const) {
+  test(`${locale}: navbar links keep their icons at every layout width`, async ({
+    page,
+  }) => {
+    await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
+    await page.goto(`/${locale}/cart`);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-ready",
+      "true",
+    );
+    await page.evaluate((detail) => {
+      window.dispatchEvent(
+        new CustomEvent("miro-animation-settings-change", { detail }),
+      );
+    }, DEFAULT_ANIMATION_SETTINGS);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-appearance-version",
+      "2",
+    );
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+    const toggle = page.locator(".premium-mobile-toggle");
+    for (const width of [
+      320, 360, 390, 481, 768, 1024, 1199, 1200, 1319, 1320, 1366, 1440, 1600,
+      1679, 1680, 1920, 2560,
+    ]) {
+      await page.setViewportSize({ width, height: 900 });
+      const mobile = width < 1200;
+      if (mobile) {
+        await toggle.click();
+        await expect(
+          page.locator('#mobile-navigation a[href$="/wishlist"] svg'),
+        ).toBeVisible();
+      }
+      const links = page
+        .locator(mobile ? "#mobile-navigation nav" : ".premium-desktop-nav")
+        .getByRole("link");
+      await expect(links).toHaveCount(5);
+      for (const theme of ["dark", "medium", "light"]) {
+        await page.evaluate((theme) => {
+          document.documentElement.dataset.theme = theme;
+        }, theme);
+        const linksWithMissingOrClippedIcons = await links.evaluateAll(
+          (nodes) =>
+            nodes
+              .filter((link) => {
+                const icon = link.querySelector(".premium-nav-icon");
+                const label = link.querySelector(".navbar-text-label");
+                if (icon?.getAttribute("aria-hidden") !== "true" || !label)
+                  return true;
+                const style = getComputedStyle(icon);
+                const iconBox = icon.getBoundingClientRect();
+                const labelBox = label.getBoundingClientRect();
+                const linkBox = link.getBoundingClientRect();
+                const rtl = getComputedStyle(link).direction === "rtl";
+                return (
+                  style.visibility !== "visible" ||
+                  Number(style.opacity) === 0 ||
+                  iconBox.width < 16 ||
+                  iconBox.height < 16 ||
+                  iconBox.left < Math.max(0, linkBox.left) ||
+                  iconBox.right > Math.min(innerWidth, linkBox.right) ||
+                  iconBox.top < linkBox.top ||
+                  iconBox.bottom > linkBox.bottom ||
+                  (rtl
+                    ? iconBox.left <= labelBox.right
+                    : iconBox.right >= labelBox.left)
+                );
+              })
+              .map((link) => link.textContent),
+        );
+        expect(linksWithMissingOrClippedIcons, `${width}px / ${theme}`).toEqual(
+          [],
+        );
+        const headerFits = await page
+          .locator(".premium-header-inner")
+          .evaluate((header) => {
+            const bounds = header.getBoundingClientRect();
+            const sections = Array.from(header.children)
+              .filter((node) => node.getClientRects().length > 0)
+              .map((node) => node.getBoundingClientRect())
+              .sort((a, b) => a.left - b.left);
+            return sections.every(
+              (section, index) =>
+                section.left >= bounds.left - 1 &&
+                section.right <= bounds.right + 1 &&
+                (index === 0 || section.left >= sections[index - 1].right - 1),
+            );
+          });
+        expect(headerFits, `${width}px / ${theme}`).toBe(true);
+      }
+      if (mobile) await toggle.press("Escape");
+    }
+  });
+
   test(`${locale}: About and Contact move from the signed-in navbar to the footer`, async ({
     page,
   }) => {
@@ -245,10 +339,15 @@ for (const locale of ["en", "he"] as const) {
         });
         expect(separation.noOverlap).toBe(true);
         if (width >= 1200) {
-          expect(separation.sectionGap).toBeGreaterThanOrEqual(24);
-          expect(separation.shoppingGap).toBe(12);
+          const compactShoppingGroup = width < 1320;
+          expect(separation.sectionGap).toBeGreaterThanOrEqual(
+            compactShoppingGroup ? 12 : 24,
+          );
+          expect(separation.shoppingGap).toBe(compactShoppingGroup ? 6 : 12);
           expect(separation.personalGap).toBe(12);
-          expect(separation.personalStartPadding).toBe(24);
+          expect(separation.personalStartPadding).toBe(
+            compactShoppingGroup ? 12 : 24,
+          );
           for (const height of separation.controlHeights)
             expect(Math.abs(height - 44)).toBeLessThan(0.5);
           for (const height of separation.themeCellHeights)
@@ -300,12 +399,12 @@ for (const locale of ["en", "he"] as const) {
               const nav = document
                 .querySelector(".premium-desktop-nav")!
                 .getBoundingClientRect();
-              const cart = document
-                .querySelector(".premium-cart-link")!
+              const wishlist = document
+                .querySelector(".premium-wishlist-link")!
                 .getBoundingClientRect();
               const gap = (a: DOMRect, b: DOMRect) =>
                 Math.max(a.left - b.right, b.left - a.right);
-              return [gap(search, nav), gap(search, cart)];
+              return [gap(search, nav), gap(search, wishlist)];
             });
             expect(Math.abs(searchGaps[0] - searchGaps[1])).toBeLessThan(1);
             expect(
@@ -322,7 +421,7 @@ for (const locale of ["en", "he"] as const) {
             expect(bottom).toBe(top);
             const [start, end] =
               locale === "en" ? [left, right] : [right, left];
-            expect(start).toBeGreaterThanOrEqual(width < 1440 ? 10 : 16);
+            expect(start).toBeGreaterThanOrEqual(width < 1680 ? 6 : 16);
             if (index === 0) expect(end).toBeLessThan(start);
             else expect(end).toBe(start);
           }

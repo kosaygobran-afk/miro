@@ -1,5 +1,12 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Storefront navbar icon visibility — 2026-11-30
+
+- Removed the 1920px desktop cutoff for Version 2 destination icons and tightened the 1200–1679px layout around them. The existing 17px icons now sit beside their labels in the desktop navbar and the hamburger menu. Restored the compact wishlist placement inside the menu so the hamburger button stays in view at widths such as 360px and 481px.
+- `npm run lint`, `npm run typecheck`, an isolated `npm run build` (165 generated pages/routes), scoped Prettier and `git diff --check` passed. The production Playwright icon regression passed eight cases across Chromium, Firefox, desktop WebKit and WebKit iPhone emulation, covering 408 locale, theme and width combinations from 320px through 2560px. Eight related Chromium navigation checks and 12 scoped destination-navigation axe scans passed, including an Android-emulated phone. WebKit production checks used temporary loopback HTTPS for the existing asset upgrade policy.
+- `git fetch origin` confirmed that `local/latest-setup` matched `origin/main` before staging the standalone navbar commit. A clean staged-snapshot run with the tracked lockfile passed `npm ci`, lint, production build, typecheck, scoped Prettier and both Chromium icon regression cases.
+- The inline SVGs remain decorative and the links keep their localized accessible names. Broader checks reproduced category-arrow containment and the language switch's visible-label mismatch on the pre-change build. Engineering owns those follow-ups. QA owns physical-device and bilingual screen-reader review, and release operations owns deployment. Business and privacy/legal launch approvals remain with their existing owners.
+
 ## Catalog hover-cancellation test stabilization — 2026-11-30
 
 - `tests/catalog-load-more.spec.ts` now dispatches the passing-pointer enter and leave in one page task. A real mouse move could take longer than the feature's 200 ms hover intent under load, request the batch and misreport cancellation. The pointer cancellation and keyboard activation assertions are unchanged.

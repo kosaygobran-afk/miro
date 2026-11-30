@@ -1066,13 +1066,12 @@
   }
 }
 
-/* Navigation cues — 2026-10-29. Keep desktop labels in their centered track;
-   reserve icon space only once a wide header can comfortably carry it. */
+/* Keep the destination glyphs beside their labels in both navigation layouts. */
 :root[data-appearance-version="2"]:not(
     :has(.mgmt-shell-root, [data-management-surface="true"])
   ) {
-  .premium-desktop-nav .premium-nav-icon {
-    display: none;
+  .premium-desktop-nav .premium-nav-link {
+    gap: clamp(0.3125rem, 0.4vw, 0.5rem);
   }
   .premium-nav-icon {
     flex: 0 0 auto;
@@ -1093,15 +1092,29 @@
     line-height: 1.4;
   }
 }
-@media (min-width: 1920px) {
+/* Leave room for the glyphs while keeping search and the full action band. */
+@media (min-width: 1200px) and (max-width: 1679px) {
   :root[data-appearance-version="2"]:not(
       :has(.mgmt-shell-root, [data-management-surface="true"])
     ) {
-    .premium-desktop-nav .premium-nav-icon {
-      display: block;
+    .premium-header-inner {
+      gap: 0.5rem;
+    }
+    .premium-logo-link {
+      --brand-width: clamp(6.25rem, calc(20vw - 8.75rem), 11.25rem);
+    }
+    .premium-header-search {
+      min-inline-size: 8rem;
+    }
+    .premium-quote-action {
+      gap: 0.375rem;
+      padding-inline: clamp(0rem, calc(2vw - 1.5rem), 0.5rem);
     }
     .premium-desktop-nav .premium-nav-link {
-      gap: 0.5rem;
+      padding-inline: clamp(0.375rem, calc(2.5vw - 1.5rem), 1rem);
+    }
+    .premium-desktop-nav .premium-nav-disclosure > .premium-nav-link {
+      padding-inline-end: 0.35rem;
     }
   }
 }
@@ -3885,7 +3898,7 @@
 
 /* Keep the wishlist open to guests without crowding phone header controls. */
 @media (max-width: 1199px) {
-  .premium-header-actions .premium-wishlist-link {
+  .premium-header .premium-header-actions .premium-wishlist-link {
     display: none;
   }
 }
