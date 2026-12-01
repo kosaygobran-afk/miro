@@ -16,6 +16,75 @@ Verification on the release SHA via an isolated clean `npm ci` from the lockfile
 
 Remaining owner gates (unchanged): CONTENT-01 catalog approval/archive of test entries, LEGAL-01 final privacy/terms/accessibility copy and retention jobs, OPS-01/02/03 hosting eligibility, enquiry notification/monitoring, privileged MFA + grant review, DB-05 linked migration parity, A11Y-01 manual device/screen-reader sign-off, OPS-04 payment/issuance certification if enabled. `payload.json` private classification is still required before staging.
 
+## Full-stack comprehensive audit — 2026-12-01
+
+Executed a complete parallel audit of the entire MIRO codebase on branch `release/2026-12-01-launch-readiness` (HEAD `69cbecb`, 5 commits ahead of `origin/main`). 18 subagents across 8 swarms investigated: Code Quality (A), Backend/API/Security/Commerce (B), Database (C), Design System (D), Accessibility/Responsiveness (E), Performance/Bundle (F), E2E Flows/Commerce (G), Build/Deploy/Config (H).
+
+**Verification on clean install (isolated `npm ci` from lockfile, owner's `node_modules` untouched):**
+- `npm run lint` — PASS (0 errors, 0 warnings)
+- `npm run typecheck` — PASS (0 source errors; 6 pre-existing env errors only)
+- `npm run format:check` — PASS
+- `node --test tests/unit/*.test.mjs` — 504/504 PASS
+- `python3 scripts/verify-database.py` — PASS (77 migrations, 43 SQL suites, 2 concurrency checks)
+- `npm run build` — PASS (165 routes)
+- Axe automated — 0 violations on 19 page-context audits (home, store, product detail, cart, checkout; dark/medium/light; 390/768/1280px; HE/EN)
+- Playwright Chromium — 113 tests pass, 5 skipped
+- Throttled mobile LCP (5 runs each) — `/en` 1572ms, `/he` 1700ms, product detail 1588ms (all ≤2.5s median)
+
+**Key findings (no Critical defects; High/Medium require action before launch):**
+
+### Accessibility & Responsiveness (High)
+- **E1-01:** `.miro-main:focus { outline: none }` removes focus indicator from skip-link target
+- **E1-02:** Subcategory scroll-step buttons `tabIndex={-1}`, rail not keyboard accessible
+- **E2-01:** Category arrows overflow card bounds at ALL breakpoints (320–2560px, both locales)
+- **E2-02:** Collection intro RTL alignment uses physical `text-align: left` vs logical `start`
+- **E2-03:** "Load more" button has `aria-disabled` without `disabled` attribute or `tabIndex={-1}`
+
+### Design System (Critical/High)
+- **D1-01..D1-03:** `--radius-lg` redefined 4 ways (0.75rem/1.125rem/1.15rem) — `premium.css` bare `:root` overrides globals
+- **D1-04:** `--customer-radius-small: 0.85rem` applied to **controls** (buttons, inputs, chips) — breaches 999px pill contract
+- **D1-07..D1-08:** `storefront.css` has duplicated property blocks (`.sf-product-price`, `.sf-product-media`, etc.) and triple-declared grid classes
+
+### Performance (High)
+- **F1-01..F1-03:** LCP images not priority-loaded — moving rail, home page first card, category artwork all default `lazy`
+- **F2-01..F2-02:** Zero `next/dynamic` usage — ProductCard, ProductGallery, HoverPreview, charts all eager; per-card `IntersectionObserver` ×12 initial batch
+- **F2-04:** 224KB polyfill chunk = half the root shell — audit browser targets
+
+### Backend/API Security (Low/Medium)
+- **B1-01/B2-03:** Same-origin only on non-GET/HEAD for management — sensitive GETs (finance, audit, analytics) lack origin check
+- **B2-04:** `getClientIp` trusts `x-forwarded-for` — IP spoofing enables rate-limit bypass
+- **B2-10:** CSP `style-src 'unsafe-inline'` weakens policy
+
+### Database (Medium)
+- **C1-05:** `idx_products_category_id` dropped, never replaced — category-filtered queries risk seq scans
+- **C1-06:** Linked DB has catalog/audience/revision hardening not in local migrations — parity drift
+- **C1-07:** `scripts/verify-database.py` not in CI — no gate on migration cleanliness
+
+### Build/Deploy/Config (High)
+- **H1-01:** **No CI/CD** — no `.github/workflows`, no pre-merge gates
+- **H1-02:** **No `supabase/config.toml`** — CLI not reproducible from repo
+- **H1-03:** Cron secrets (`CRON_SECRET`, `COMMERCE_JOB_AUTH_SECRET`) undocumented in `.env.example`
+
+### Commerce Logic (Medium)
+- **G1-03/G2-08:** Outbox worker `p_limit: 1`, daily cron → 24h reconciliation delay on payments/refunds/docs
+- **G1-07/G2-10:** No Playwright E2E for payment intent, hosted session, webhook, POS sale, refund, document, expense, cash session
+
+**Code Quality positives:** 0 `any`, strict null checks, lint clean, strong i18n (210/210 keys bilingual-symmetric), server/client boundaries correct, RLS/RPC grants consistent, idempotency/replay/concurrency proven by 70+ SQL/Python tests.
+
+**Remaining owner gates (unchanged):** CONTENT-01 catalog approval, LEGAL-01 legal pages + retention, OPS-01/02/03 hosting/MFA/grants, DB-05 linked migration parity, A11Y-01 manual bilingual screen-reader, OPS-04 payment certification, `payload.json` private classification.
+
+**Artifacts created:**
+- `docs/AUDIT_REPORT_2026-12-01.md` — master report with 200+ findings
+- `docs/AUDIT_CHECKLIST_2026-12-01.csv` — machine-readable findings table
+
+**Next work priority:**
+1. Add CI/CD (`.github/workflows`) + `supabase/config.toml` + cron secrets in `.env.example`
+2. Fix High accessibility regressions (E1-01, E1-02, E2-01, E2-02, E2-03)
+3. Fix design system radius conflicts (D1-01..D1-04) and remove `storefront.css` duplicates (D1-07, D1-08)
+4. Priority-load LCP images (F1-01..F1-03) and consider `next/dynamic` for heavy client modules
+5. Restore 5-minute outbox scheduler before live commerce
+6. Complete owner gates
+
 ## Storefront navbar icon visibility — 2026-11-30
 
 - Removed the 1920px desktop cutoff for Version 2 destination icons and tightened the 1200–1679px layout around them. The existing 17px icons now sit beside their labels in the desktop navbar and the hamburger menu. Restored the compact wishlist placement inside the menu so the hamburger button stays in view at widths such as 360px and 481px.
