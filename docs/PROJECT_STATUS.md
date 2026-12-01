@@ -1,5 +1,21 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Release-readiness implementation pass — 2026-12-01
+
+Worked from the 2026-11-30 audit (`docs/release-readiness-2026-11-30/FINDINGS.md`) on a new branch `release/2026-12-01-launch-readiness` based on `origin/main` (`bdf75f3`). The dirty local snapshot was preserved untouched on `local-preservation-20261201` (`252dbd5`); the hydration-notification component was excluded (SEC-02) and `payload.json` is now exactly ignored in `.gitignore` without being read or staged (SEC-01; owner must still classify it privately and rotate anything sensitive).
+
+- REL-01: release branch created from current `origin/main`; release tree is clean at `e52d97a`.
+- DB-01..04: forward migration `20261201010000_release_readiness_db_fixes.sql` fixes the webhook notification `created_at`→`received_at` (42703), qualifies `ur.role` in both expense-attachment RPCs (42702), types `to_jsonb('captured_without_order'::text)` in `commerce_provider_result_core` (42804), and drops the obsolete `create_product_intake` overloads (no source callers; referenced nonexistent `public.digest`). Regression suite `supabase/tests/release_readiness_db_fixes.sql` covers all four. `python3 scripts/verify-database.py` passed all migrations and SQL suites (exit 0) on disposable PostgreSQL. Linked dry-run/lint still needs the owner's CLI credential process (DB-05).
+- A11Y-01: the language button's accessible name now contains the visible label (`עב — מעבר לעברית` / `EN — Switch to English`). Manual bilingual screen-reader/device review remains a QA gate.
+- SEO-01: `getSiteUrl()` now throws in production (non-preview) when no explicit HTTPS site URL is configured, instead of emitting localhost canonicals; explicit localhost stays allowed for local builds.
+- PERF-02: Next Image `remotePatterns` narrowed from wildcard HTTPS to the owned Supabase `product-media` host (derived from `NEXT_PUBLIC_SUPABASE_URL`); unapproved hosts fail closed.
+- PERF-01: root cause on product pages was `.motion-image[data-image-ready="false"]{opacity:0}` gating the LCP image until hydration+decode under ~1.2MB of throttled JS. Priority images now paint immediately (`priority` pass-through in `ProductMedia`/`ProductImageMagnifier`, `priority: true` on the detail main image). Throttled mobile (390×844, 1.6Mbps/150ms RTT/4×CPU) medians over 5 runs: `/en` 1572ms, `/he` 1700ms, product page 1588ms (was 3456ms) — all ≤2.5s. Field CWV remains unverified until real traffic.
+- QA-01: Prettier applied only to the eight files the audit listed; `npm run format:check` passes.
+
+Verification on the release SHA via an isolated clean `npm ci` from the lockfile (owner's `node_modules`/running server untouched): `npm run lint` PASS, `npm run typecheck` PASS, `node --test tests/unit/*.test.mjs` 504/504 PASS, `npm run build` PASS, `npm run format:check` PASS, disposable DB suite PASS.
+
+Remaining owner gates (unchanged): CONTENT-01 catalog approval/archive of test entries, LEGAL-01 final privacy/terms/accessibility copy and retention jobs, OPS-01/02/03 hosting eligibility, enquiry notification/monitoring, privileged MFA + grant review, DB-05 linked migration parity, A11Y-01 manual device/screen-reader sign-off, OPS-04 payment/issuance certification if enabled. `payload.json` private classification is still required before staging.
+
 ## Storefront navbar icon visibility — 2026-11-30
 
 - Removed the 1920px desktop cutoff for Version 2 destination icons and tightened the 1200–1679px layout around them. The existing 17px icons now sit beside their labels in the desktop navbar and the hamburger menu. Restored the compact wishlist placement inside the menu so the hamburger button stays in view at widths such as 360px and 481px.
