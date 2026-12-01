@@ -33,12 +33,18 @@ export function RevealImage({
     [source],
   );
 
+  // Priority (LCP) images must paint without waiting for hydration; the
+  // reveal fade only applies to noncritical media.
+  const paintImmediately = props.priority === true;
+
   return (
     <Image
       {...props}
       alt={alt}
       className={[className, "motion-image"].filter(Boolean).join(" ")}
-      data-image-ready={readySource === source ? "true" : "false"}
+      data-image-ready={
+        paintImmediately || readySource === source ? "true" : "false"
+      }
       data-image-cached={cachedSource === source ? "true" : undefined}
       ref={imageRef}
       onLoad={async (event) => {

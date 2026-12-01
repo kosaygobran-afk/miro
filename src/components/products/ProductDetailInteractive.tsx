@@ -283,6 +283,7 @@ export function ProductDetailInteractive({
     product: { id: productId, name: productName, category: productCategory },
     sizes: "(max-width: 1200px) 100vw, 800px",
     fetchPriority: "high" as const,
+    priority: true,
     fallback: imageFallback,
     annotation: imageAnnotation,
   };

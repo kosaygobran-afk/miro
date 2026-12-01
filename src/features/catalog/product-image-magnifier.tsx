@@ -37,6 +37,7 @@ export function ProductImageMagnifier({
   fallback,
   annotation,
   fetchPriority,
+  priority,
   escapeScope = "document",
   togglePortalTarget,
 }: {
@@ -52,6 +53,7 @@ export function ProductImageMagnifier({
   fallback?: ReactNode;
   annotation?: ReactNode;
   fetchPriority?: "high" | "low" | "auto";
+  priority?: boolean;
   escapeScope?: "document" | "local";
   /**
    * Optional toolbar slot. The storefront card preview moves its toggle next to
@@ -303,6 +305,7 @@ export function ProductImageMagnifier({
           fallback={fallback}
           annotation={annotation}
           fetchPriority={fetchPriority}
+          priority={priority}
         />
         {zoomed ? (
           <div className="sf-image-magnifier-lens" aria-hidden="true">

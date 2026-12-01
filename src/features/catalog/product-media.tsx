@@ -21,6 +21,7 @@ export function ProductMedia({
   onImageStatusChange,
   fallback,
   fetchPriority,
+  priority,
 }: {
   product: ProductImageSubject;
   src?: string;
@@ -31,6 +32,7 @@ export function ProductMedia({
   onImageStatusChange?: (status: ProductImageStatus) => void;
   fallback?: ReactNode;
   fetchPriority?: "high" | "low" | "auto";
+  priority?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -60,6 +62,7 @@ export function ProductMedia({
         sizes={sizes}
         loading={loading}
         fetchPriority={fetchPriority}
+        priority={priority}
         className={className}
         unoptimized={src.split(/[?#]/, 1)[0].toLowerCase().endsWith(".svg")}
         onDecoded={() => setLoadedSrc(src)}
