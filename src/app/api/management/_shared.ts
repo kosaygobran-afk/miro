@@ -16,8 +16,10 @@ export async function withManagementAuth(
   request: Request,
   capability: Capability,
 ): Promise<ManagementAuthResult> {
-  const method = request.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD" && !hasSameOrigin(request)) {
+  // Management reads are not exempt: every management request must originate
+  // from the same site, otherwise a cross-origin actor could trigger reads
+  // and rate-bucket consumption against an authenticated session.
+  if (!hasSameOrigin(request)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
@@ -176,7 +178,12 @@ export async function checkManagementRateLimit(
 }
 
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
+  // On Vercel the edge sets x-vercel-forwarded-for to the actual client IP;
+  // x-forwarded-for can be appended by intermediate hops and x-real-ip is the
+  // last resort. Never treat an arbitrary client-supplied header as trusted.
+  const forwarded =
+    request.headers.get("x-vercel-forwarded-for") ??
+    request.headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;

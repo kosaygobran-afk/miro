@@ -84,6 +84,7 @@ export function HeaderClient({
   const productsMenu = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const mobileNavigationRef = useRef<HTMLDivElement>(null);
+  const previouslyOpen = useRef(false);
   const he = locale === "he";
   const Arrow = he ? ArrowLeft : ArrowRight;
   const productsHref = withLocale(locale);
@@ -167,6 +168,22 @@ export function HeaderClient({
       document.documentElement.style.removeProperty("--navigation-header-edge");
     };
   }, []);
+
+  // Move focus into the mobile navigation when it opens so a screen-reader
+  // user lands inside the panel instead of on the closed toggle. Only run on
+  // the open transition so Tabbing inside the panel isn't hijacked. Escape and
+  // Tab handling return/exit focus elsewhere and are left untouched.
+  useEffect(() => {
+    if (!open || previouslyOpen.current) return;
+    previouslyOpen.current = true;
+    const focusable = mobileNavigationRef.current?.querySelector<HTMLElement>(
+      "input, a[href], button",
+    );
+    focusable?.focus({ preventScroll: true });
+    return () => {
+      previouslyOpen.current = false;
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!open && !productsOpen) return;
@@ -452,7 +469,6 @@ export function HeaderClient({
                   switchNavigationLocale(pathname, he ? "en" : "he", router);
                 }}
                 aria-label={he ? "EN — Switch to English" : "עב — מעבר לעברית"}
-                title={he ? "EN — Switch to English" : "עב — מעבר לעברית"}
               >
                 {he ? "EN" : "עב"}
               </button>
@@ -497,6 +513,8 @@ export function HeaderClient({
             <div
               id="mobile-navigation"
               ref={mobileNavigationRef}
+              role="region"
+              aria-label={labels.navLabel}
               className="premium-mobile-navigation"
               suppressHydrationWarning
               onKeyDown={(event) => {

@@ -3,6 +3,9 @@
 import { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { endNavigation } from "@/components/motion/navigation-events";
+import { isLocale, type Locale } from "@/lib/i18n";
+import enMessages from "@/messages/en.json";
+import heMessages from "@/messages/he.json";
 
 export default function RouteError({
   reset,
@@ -11,25 +14,23 @@ export default function RouteError({
   reset: () => void;
 }) {
   const { locale } = useParams();
-  const he = locale === "he";
+  const rawLocale = typeof locale === "string" ? locale : "";
+  const safeLocale: Locale = isLocale(rawLocale) ? rawLocale : "he";
+  const messages = safeLocale === "he" ? heMessages : enMessages;
+
   useEffect(() => {
     endNavigation();
   }, []);
+
   return (
     <section
       className="miro-container py-12 motion-content-reveal"
       role="alert"
     >
-      <h1 className="text-2xl font-bold">
-        {he ? "לא ניתן לטעון את העמוד" : "This page could not load"}
-      </h1>
-      <p className="my-4">
-        {he
-          ? "התוכן שלכם נשמר. נסו לטעון שוב."
-          : "Please try loading the page again."}
-      </p>
+      <h1 className="text-2xl font-bold">{messages.error.title}</h1>
+      <p className="my-4">{messages.error.body}</p>
       <button className="miro-button miro-button-primary" onClick={reset}>
-        {he ? "נסו שוב" : "Try again"}
+        {messages.error.button}
       </button>
     </section>
   );

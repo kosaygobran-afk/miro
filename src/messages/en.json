@@ -41,20 +41,30 @@
       "brand": "MIRO",
       "tagline": "Security Communication Trust",
       "navLabel": "Footer navigation",
+      "legalLabel": "Legal and accessibility",
       "contactTitle": "Contact details pending owner confirmation",
       "phonePlaceholder": "Phone to be confirmed",
       "emailPlaceholder": "Email to be confirmed",
       "areaPlaceholder": "Service area to be confirmed",
+      "brandDescription": "Connecting technology, people, and peace of mind. Security and communication solutions built around your space.",
+      "discover": "Discover MIRO Group",
+      "consult": {
+        "title": "It starts with a conversation.",
+        "text": "A new home, a growing business, or an existing system. Let's find the right direction.",
+        "cta": "Tell us about your project"
+      },
+      "previewLabel": "Design preview · Illustrative content",
       "links": {
         "home": "Home",
         "services": "Services",
+        "store": "Explore the store",
         "about": "About",
         "contact": "Contact",
         "privacy": "Privacy",
         "terms": "Terms",
         "accessibility": "Accessibility"
       },
-      "copyright": "© {year} MIRO. Draft site foundation."
+      "copyright": "© {year} MIRO Group. Security & Communications."
     }
   },
   "common": {
@@ -337,5 +347,15 @@
       "catalogTitle": "Development catalog preview",
       "blockedInProduction": "This development preview is not available in production."
     }
+  },
+  "error": {
+    "title": "This page could not load",
+    "body": "Please try loading the page again.",
+    "button": "Try again"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "The page you requested is unavailable. Return to the store to keep browsing.",
+    "button": "Back to the store"
   }
 }

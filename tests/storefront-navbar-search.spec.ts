@@ -19,7 +19,7 @@ for (const locale of ["en", "he"] as const) {
       const layout = await heading.evaluate((element) => ({
         headingLeft: element.getBoundingClientRect().left,
         children: Array.from(
-          element.querySelectorAll(":scope .sf-eyebrow, :scope h2, :scope > p"),
+          element.querySelectorAll(":scope .sf-eyebrow, :scope h1, :scope > p"),
           (node) => ({
             left: node.getBoundingClientRect().left,
             alignment: getComputedStyle(node).textAlign,
@@ -27,10 +27,13 @@ for (const locale of ["en", "he"] as const) {
           }),
         ),
       }));
+      // The section heading holds the eyebrow, the h1 collection title, and the
+      // summary paragraph — logical text-align resolves to "start" in styles.
       expect(layout.children).toHaveLength(3);
+      const startAlign = locale === "he" ? "right" : "left";
       for (const child of layout.children) {
         expect(Math.abs(child.left - layout.headingLeft)).toBeLessThan(1);
-        expect(child.alignment).toBe("left");
+        expect(["start", startAlign]).toContain(child.alignment);
         expect(child.direction).toBe(locale === "he" ? "rtl" : "ltr");
       }
     }

@@ -25,6 +25,7 @@ import {
 
 import { storeCopy, type StoreCopy } from "@/features/catalog/store-copy";
 import type { Product } from "@/features/catalog/product-data";
+import { getProductStorefrontHref } from "@/lib/catalog/routes";
 import { trackProductImpression } from "@/components/analytics/track";
 import {
   formatPrice,
@@ -62,6 +63,7 @@ export function ProductCard({
   isDuplicate = false,
   mediaSizes = "(max-width: 600px) 100vw, (max-width: 1100px) 50vw, 25vw",
   catalogBatch,
+  priority = false,
   onPendingImageSettled,
   onPreviewVisibilityChange,
   onWishlistRemove,
@@ -75,6 +77,8 @@ export function ProductCard({
   isDuplicate?: boolean;
   mediaSizes?: string;
   catalogBatch?: "pending" | "revealed";
+  /** Opt-in LCP paint: the first visible home/catalog card eager-loads its image; the rest stay lazy. */
+  priority?: boolean;
   onPendingImageSettled?: (id: string) => void;
   onPreviewVisibilityChange?: (open: boolean) => void;
   onWishlistRemove?: () => void;
@@ -165,7 +169,11 @@ export function ProductCard({
       ? (primaryImage?.altHe ?? product.name)
       : (primaryImage?.altEn ?? product.name);
 
-  const productUrl = `/${locale}/store/${product.category}/${product.slug}`;
+  const productUrl = getProductStorefrontHref(
+    locale,
+    product.categorySlug,
+    product.slug,
+  );
   const openOnHover = (event: React.PointerEvent<HTMLElement>) => {
     if (!PRODUCT_PREVIEW_HOVER_ENABLED) return;
     if (
@@ -461,7 +469,9 @@ export function ProductCard({
               src={primaryImage?.url}
               alt={altText}
               sizes={mediaSizes}
-              loading={catalogBatch ? "eager" : undefined}
+              loading={catalogBatch ? "eager" : priority ? "eager" : undefined}
+              fetchPriority={priority ? "high" : undefined}
+              priority={priority}
               onImageStatusChange={
                 catalogBatch === "pending" ? handlePendingMedia : undefined
               }

@@ -2,27 +2,27 @@
 
 import Link from "@/components/motion/motion-link";
 import { useParams } from "next/navigation";
+import { withLocale, isLocale, type Locale } from "@/lib/i18n";
+import enMessages from "@/messages/en.json";
+import heMessages from "@/messages/he.json";
 
 export default function NotFound() {
-  const he = useParams().locale === "he";
+  const { locale } = useParams();
+  const rawLocale = typeof locale === "string" ? locale : "";
+  const safeLocale: Locale = isLocale(rawLocale) ? rawLocale : "he";
+  const messages = safeLocale === "he" ? heMessages : enMessages;
 
   return (
     <section className="miro-container py-12 motion-content-reveal">
       <div className="miro-page-panel miro-page-panel-narrow">
         <p aria-hidden="true">404</p>
-        <h1 className="text-2xl font-bold">
-          {he ? "העמוד לא נמצא" : "Page not found"}
-        </h1>
-        <p className="my-4">
-          {he
-            ? "העמוד שחיפשתם אינו זמין. אפשר לחזור לחנות ולהמשיך לגלוש."
-            : "The page you requested is unavailable. Return to the store to keep browsing."}
-        </p>
+        <h1 className="text-2xl font-bold">{messages.notFound.title}</h1>
+        <p className="my-4">{messages.notFound.body}</p>
         <Link
           className="miro-button miro-button-primary"
-          href={he ? "/he" : "/en"}
+          href={withLocale(safeLocale)}
         >
-          {he ? "חזרה לחנות" : "Back to the store"}
+          {messages.notFound.button}
         </Link>
       </div>
     </section>

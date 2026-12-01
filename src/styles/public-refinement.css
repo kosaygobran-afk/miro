@@ -1875,8 +1875,9 @@
     display: none;
   }
   > .sf-product-actions .sf-cart-quantity button {
-    flex: 0 0 28px;
-    min-width: 28px;
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0;
   }
   > .sf-product-actions .sf-save-error {

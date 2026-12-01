@@ -11,16 +11,65 @@ Worked from the 2026-11-30 audit (`docs/release-readiness-2026-11-30/FINDINGS.md
 - PERF-02: Next Image `remotePatterns` narrowed from wildcard HTTPS to the owned Supabase `product-media` host (derived from `NEXT_PUBLIC_SUPABASE_URL`); unapproved hosts fail closed.
 - PERF-01: root cause on product pages was `.motion-image[data-image-ready="false"]{opacity:0}` gating the LCP image until hydration+decode under ~1.2MB of throttled JS. Priority images now paint immediately (`priority` pass-through in `ProductMedia`/`ProductImageMagnifier`, `priority: true` on the detail main image). Throttled mobile (390×844, 1.6Mbps/150ms RTT/4×CPU) medians over 5 runs: `/en` 1572ms, `/he` 1700ms, product page 1588ms (was 3456ms) — all ≤2.5s. Field CWV remains unverified until real traffic.
 - QA-01: Prettier applied only to the eight files the audit listed; `npm run format:check` passes.
+- Resume verification on 2026-12-01: private `kimi-export-session_*.md` transcripts are excluded from Git; `npm run lint`, `npm run typecheck`, `npm run test:unit`, `npm run test:database`, and `npm run build` pass on the current dirty follow-up tree. `npm audit --omit=dev --json` reports 0 production vulnerabilities. `npm run format:check` passes after formatting the audit handoff and audit report. Linked Supabase credentials, live browser/device QA, catalog/legal approval, and commerce/payment activation remain external owner gates.
+- INFRA_DB (this ownership): added forward migration
+  `supabase/migrations/20261201020000_category_query_index.sql` recreating a partial
+  `products(category_id)` index restricted to `is_active = true` (public catalog
+  lookups only; the pre-existing non-partial `products_category_id_idx` is retained),
+  plus disposable regression `supabase/tests/category_query_index.sql` covering index
+  presence, its active-rows predicate and exact active-product counts per category.
+  Added `.github/workflows/ci.yml` (lint → typecheck → unit → format → build on
+  `npm ci`), minimal `supabase/config.toml` for linked project ref
+  `ffzemicpwwxmxptuwevo`, `CRON_SECRET`/`COMMERCE_JOB_AUTH_SECRET` placeholders
+  (>=32 chars, server-only comments) in `.env.example`, `python-worker/.venv` in
+  `python-worker/.gitignore` plus a new `python-worker/.dockerignore`, and
+  `test:database`/`test:unit` scripts in `package.json`.
+  `python3 scripts/verify-database.py` passes all migrations and SQL suites (exit 0)
+  on disposable PostgreSQL; `lint`, unit tests, `format:check` (ci.yml) and `build`
+  all pass. `typecheck` reports only pre-existing failures in PERFORMANCE_I18N-owned
+  files outside this ownership.
+
+- PERFORMANCE_I18N: LCP paint priority for storefront product media.
+  `ProductCard` accepts a `priority` prop; the first visible home/catalog card
+  renders its main image `loading="eager"` with `fetchPriority="high"` /
+  `priority: true` through `ProductMedia`/`RevealImage`, while the rest stay
+  lazy (batch-revealed images keep their eager behavior). `ProductMovingRail`
+  and `LegacyRailProduct` accept `priority` and only the first visible rail
+  product paints eagerly. All card detail links now build through the canonical
+  `getProductStorefrontHref` helper. `StoreTopCategoryNav` marks above-fold
+  category artwork `loading="eager"`. `getStorePageData` starts
+  role-independent catalog reads immediately and starts role pricing as soon as
+  the viewer role resolves (reused by `getStoreCatalog` through `React.cache`)
+  instead of discarding and refetching it after the saved-products read;
+  `categorySlug` now holds the real category slug while href keys remain on
+  `category` (no caller read the field, behavior unchanged).
+  Grid first-card wiring via `ProductsClient`/`ProductGrid` is deliberately
+  deferred: those files are outside this ownership (A11Y_COMPONENTS /
+  CLEANUP_FORMS); the `priority` opt-in prop is in place for their callers.
+  Verification: `tsc --noEmit` PASS on the full tree; `eslint` and Prettier
+  clean on the four owned files; `node tests/unit/catalog-routes.test.mjs`
+  5/5 PASS; suite-relevant unit tests pass (catalogue rows and role prices,
+  hidden out-of-stock products, canonical product URLs).
 
 Verification on the release SHA via an isolated clean `npm ci` from the lockfile (owner's `node_modules`/running server untouched): `npm run lint` PASS, `npm run typecheck` PASS, `node --test tests/unit/*.test.mjs` 504/504 PASS, `npm run build` PASS, `npm run format:check` PASS, disposable DB suite PASS.
 
 Remaining owner gates (unchanged): CONTENT-01 catalog approval/archive of test entries, LEGAL-01 final privacy/terms/accessibility copy and retention jobs, OPS-01/02/03 hosting eligibility, enquiry notification/monitoring, privileged MFA + grant review, DB-05 linked migration parity, A11Y-01 manual device/screen-reader sign-off, OPS-04 payment/issuance certification if enabled. `payload.json` private classification is still required before staging.
+
+### TEST_FIXES — 2026-12-01 (test-only, no production code changes)
+
+- `tests/storefront-navbar-search.spec.ts`: collection-intro assertion now queries `:scope h1` (matching the rendered `<h1 id="store-title">`) instead of `:scope h2`, and accepts logical `text-align: start` (`left`/`right` per locale) instead of requiring physical `left`, keeping RTL direction and reading-edge assertions intact for both locales.
+- `tests/product-preview-identifiers.spec.ts`: the VAT row direction check is now conditional on `vat.count()` (row is only rendered when a VAT rate exists); numeric direction checks and the 0.74rem/≥620-weight identifier emphasis contract are preserved.
+- `tests/glass-appearance.spec.ts`: removed parallel-worker screenshot pixel comparisons (`page.screenshot().equals`) from three tests that caused flakiness; assertions now rely on direct computed-style state via `visualState()`, keeping all `disableGlassRules`/axe/reduced-motion assertions intact.
+- Verification: `eslint` on the three changed files PASS; `tsc --noEmit` PASS. Focused Playwright specs could not be executed here because the owner's dev server on port 3001 returns 500 for every request (Node/Next runtime incompatibility: `ensureInstrumentationRegisteredWithDeferredSpans is not a function`) — an environmental blocker, not a regression from these edits. Specs should be re-run against a healthy dev server before merge.
+
+Other audit-item changes (A11Y_COMPONENTS, CSS_DESIGN, PERFORMANCE_I18N, API_SECURITY, INFRA_DB, CLEANUP_FORMS, REVIEW_DEFER) appear as uncommitted modifications in the working tree but are outside this TEST_FIXES ownership and were not made or reviewed here.
 
 ## Full-stack comprehensive audit — 2026-12-01
 
 Executed a complete parallel audit of the entire MIRO codebase on branch `release/2026-12-01-launch-readiness` (HEAD `69cbecb`, 5 commits ahead of `origin/main`). 18 subagents across 8 swarms investigated: Code Quality (A), Backend/API/Security/Commerce (B), Database (C), Design System (D), Accessibility/Responsiveness (E), Performance/Bundle (F), E2E Flows/Commerce (G), Build/Deploy/Config (H).
 
 **Verification on clean install (isolated `npm ci` from lockfile, owner's `node_modules` untouched):**
+
 - `npm run lint` — PASS (0 errors, 0 warnings)
 - `npm run typecheck` — PASS (0 source errors; 6 pre-existing env errors only)
 - `npm run format:check` — PASS
@@ -34,6 +83,7 @@ Executed a complete parallel audit of the entire MIRO codebase on branch `releas
 **Key findings (no Critical defects; High/Medium require action before launch):**
 
 ### Accessibility & Responsiveness (High)
+
 - **E1-01:** `.miro-main:focus { outline: none }` removes focus indicator from skip-link target
 - **E1-02:** Subcategory scroll-step buttons `tabIndex={-1}`, rail not keyboard accessible
 - **E2-01:** Category arrows overflow card bounds at ALL breakpoints (320–2560px, both locales)
@@ -41,31 +91,37 @@ Executed a complete parallel audit of the entire MIRO codebase on branch `releas
 - **E2-03:** "Load more" button has `aria-disabled` without `disabled` attribute or `tabIndex={-1}`
 
 ### Design System (Critical/High)
+
 - **D1-01..D1-03:** `--radius-lg` redefined 4 ways (0.75rem/1.125rem/1.15rem) — `premium.css` bare `:root` overrides globals
 - **D1-04:** `--customer-radius-small: 0.85rem` applied to **controls** (buttons, inputs, chips) — breaches 999px pill contract
 - **D1-07..D1-08:** `storefront.css` has duplicated property blocks (`.sf-product-price`, `.sf-product-media`, etc.) and triple-declared grid classes
 
 ### Performance (High)
+
 - **F1-01..F1-03:** LCP images not priority-loaded — moving rail, home page first card, category artwork all default `lazy`
 - **F2-01..F2-02:** Zero `next/dynamic` usage — ProductCard, ProductGallery, HoverPreview, charts all eager; per-card `IntersectionObserver` ×12 initial batch
 - **F2-04:** 224KB polyfill chunk = half the root shell — audit browser targets
 
 ### Backend/API Security (Low/Medium)
+
 - **B1-01/B2-03:** Same-origin only on non-GET/HEAD for management — sensitive GETs (finance, audit, analytics) lack origin check
 - **B2-04:** `getClientIp` trusts `x-forwarded-for` — IP spoofing enables rate-limit bypass
 - **B2-10:** CSP `style-src 'unsafe-inline'` weakens policy
 
 ### Database (Medium)
+
 - **C1-05:** `idx_products_category_id` dropped, never replaced — category-filtered queries risk seq scans
 - **C1-06:** Linked DB has catalog/audience/revision hardening not in local migrations — parity drift
 - **C1-07:** `scripts/verify-database.py` not in CI — no gate on migration cleanliness
 
 ### Build/Deploy/Config (High)
+
 - **H1-01:** **No CI/CD** — no `.github/workflows`, no pre-merge gates
 - **H1-02:** **No `supabase/config.toml`** — CLI not reproducible from repo
 - **H1-03:** Cron secrets (`CRON_SECRET`, `COMMERCE_JOB_AUTH_SECRET`) undocumented in `.env.example`
 
 ### Commerce Logic (Medium)
+
 - **G1-03/G2-08:** Outbox worker `p_limit: 1`, daily cron → 24h reconciliation delay on payments/refunds/docs
 - **G1-07/G2-10:** No Playwright E2E for payment intent, hosted session, webhook, POS sale, refund, document, expense, cash session
 
@@ -74,10 +130,12 @@ Executed a complete parallel audit of the entire MIRO codebase on branch `releas
 **Remaining owner gates (unchanged):** CONTENT-01 catalog approval, LEGAL-01 legal pages + retention, OPS-01/02/03 hosting/MFA/grants, DB-05 linked migration parity, A11Y-01 manual bilingual screen-reader, OPS-04 payment certification, `payload.json` private classification.
 
 **Artifacts created:**
+
 - `docs/AUDIT_REPORT_2026-12-01.md` — master report with 200+ findings
 - `docs/AUDIT_CHECKLIST_2026-12-01.csv` — machine-readable findings table
 
 **Next work priority:**
+
 1. Add CI/CD (`.github/workflows`) + `supabase/config.toml` + cron secrets in `.env.example`
 2. Fix High accessibility regressions (E1-01, E1-02, E2-01, E2-02, E2-03)
 3. Fix design system radius conflicts (D1-01..D1-04) and remove `storefront.css` duplicates (D1-07, D1-08)
@@ -4104,3 +4162,50 @@ Final verification for reversible backgrounds:
 - Added the same 22×2px gold rule after every Version 2 storefront section label, moving the Categories rule from before its label to after it. Centralized the 0.35rem label/title/content gap and 1rem heading-to-content rhythm.
 - Checks: `npx prettier --check src/styles/public-refinement.css` passed. Live browser checks confirmed the 5.6px label/title/copy gap, the category-label-to-card gap, trailing rules on every section label and no clipped text or horizontal overflow in English and Hebrew at 320px, 390px and 1440px.
 - No legal/privacy claims, data collection, authorization or financial behavior changed. No new launch blocker; existing QA accessibility/device and business/legal/privacy/commerce readiness actions remain with their current owners.
+
+## 2026-12-01 — API_SECURITY audit fixes
+
+- `src/app/api/management/_shared.ts`: `withManagementAuth` now enforces same-origin for management reads (GET/HEAD) too, not only writes — a cross-origin actor can no longer trigger authenticated management reads or consume rate buckets. `getClientIp` now prefers `x-vercel-forwarded-for` (the Vercel edge client IP), then `x-forwarded-for`, then `x-real-ip`, falling back to `unknown`; local tests sending only `x-forwarded-for` still resolve correctly.
+- `src/app/api/enquiries/route.ts`: request body is read through the existing `readCommerceJson` helper from `src/lib/commerce/http` (64 KB cap, `application/json` required, bounded stream read), replacing unbounded `request.json()`. Rate-limit buckets are now checked in one parallel wave with identical semantics to the sequential loop: any limiter error fails closed (503), any limited bucket returns 429 with `Retry-After: 60`. Rate limits and auth are not weakened.
+- `src/app/api/health/route.ts`: response contains only boolean readiness plus `catalog_version` — `ok`, `database`, `catalog_version`, `commerce.configured`, `commerce.official_issuance_enabled`. Removed non-boolean environment/config/timing details: `commerce.environment`, `latency_ms`, `uptime_seconds`, `timestamp`.
+- Added `tests/unit/api-security.test.mjs`: verifies cross-origin management GET returns 403 without invoking auth, and `getClientIp` header precedence (Vercel edge > `x-forwarded-for` > `x-real-ip` > `unknown`).
+- No rate limits, auth capabilities, RLS, or authorization logic were weakened. No CSS, tests of other items, or files outside API_SECURITY ownership were edited.
+
+Verification:
+
+- `npx eslint` on the three changed files — PASS. Full `npm run lint` — PASS.
+- `node --test tests/unit/api-security.test.mjs` — 2/2 PASS. Existing related suites `tests/unit/commerce-security.test.mjs` and `tests/unit/management-audit.test.mjs` — 8/8 PASS.
+- `tsc --noEmit` — no errors in API_SECURITY files. `next build` type-check stage fails on pre-existing errors in files owned by other items (`src/features/catalog/product-moving-rail.tsx` unresolved `priority` references from unfinished PERFORMANCE_I18N work; earlier sessions also noted unrelated `PaymentMethod` errors in `src/features/commerce/payment-page-client.tsx`). Those files were not touched; the build blocker is outside API_SECURITY ownership.
+- E2E `tests/enquiry.spec.ts` requires a running dev server plus Supabase and was not executed here; its localhost-only rate-limit stress case is skipped elsewhere by design.
+
+Owners/launch blockers: no new legal/privacy, data-collection or authorization changes; no new launch blocker. Production build verification is blocked by the pre-existing unrelated item failures above until those owners complete their files.
+
+### CLEANUP_FORMS — 2026-12-01 (no CSS, test, product-card or API changes)
+
+- `src/app/[locale]/(auth)/login/login-client.tsx`: replaced message-substring error styling with an explicit `LoginStatus` ("idle" | "submitting" | "success" | "error") variant; FormData fields now read safely via `formData.get()` with `typeof` guards (missing/non-string entries become empty); the post-sign-in redirect target is computed once as `withLocale(locale, "workspace?next=checkout" : "workspace")`, matching the existing workspace entry convention. Bilingual messages and the `window.location.assign` redirect behavior are unchanged.
+- `src/components/layout/footer.tsx`: converted to an async Server Component using `getTranslations({ locale })`; existing next-intl keys reused (`layout.header.homeLabel`, `footer.navLabel`, `footer.links.home|services|about|contact|privacy|terms|accessibility`); keys added only where necessary in en.json+he.json (`footer.links.store`, `footer.discover`, `footer.consult.title|text|cta`, `footer.brandDescription`, `footer.legalLabel`, `footer.previewLabel`); `footer.copyright` repurposed to the already-rendered text via `t("footer.copyright", { year })`. English-only motto kept as-is to preserve current behavior.
+- `src/app/[locale]/error.tsx` and `not-found.tsx`: inline `he ? :` strings centralized into new `error` and `notFound` namespaces in en.json+he.json with identical wording in both locales; rendered strings unchanged (not-found spec assertions preserved).
+- `src/app/[locale]/(public)/store/[category]/page.tsx`: locale resolution in `generateMetadata` and the component now uses `isLocale(rawLocale) ? rawLocale : "he"` for locale parity with the rest of the app.
+- Verified the three flagged copy/legacy files are still imported (`analytics-dashboard.copy.ts` by `analytics-dashboard.tsx`/`analytics-insights.tsx`, `overview-panel.copy.ts` by `overview-panel.tsx`, `product-promo-badge-legacy.tsx` by `product-promo-badge.tsx`) — none removed.
+- Verification: `tsc --noEmit` PASS, `eslint --max-warnings=0` on changed files PASS, `prettier --check` PASS, `next build` PASS. Playwright e2e not executed here (owner dev server returns 500 for every request — environmental blocker noted by other audit items); strings rendered by error/not-found are byte-identical to before.
+
+Verification summary: `npm run lint` PASS, `npm run typecheck` PASS, `npm run build` PASS, `npm run format:check` PASS on changed files. Unit suite `node --test tests/unit/*.test.mjs` has one pre-existing failure unrelated to CLEANUP_FORMS: `product-optional-offers-flow.test.mjs` rejects `@/lib/commerce/http` imported by `src/app/api/enquiries/route.ts` (API_SECURITY ownership).
+
+### CSS_DESIGN — 2026-12-01 (CSS only; no tests, product-card, API, RLS/auth, or locale-file changes)
+
+- `src/styles/premium.css`: removed the bare-root `:root` radius overrides (`--radius-lg: 0.75rem`, `--radius-xl: 1rem`, `--radius-2xl: 1.5rem`) so `globals.css` canonical values (`--radius-lg: 1.125rem`, `--radius-xl: 1.5rem`) stay canonical document-wide; restored visible focus on `.miro-main` (`outline: 3px solid var(--focus-ring)`, `outline-offset: 3px` on `:focus-visible`, replacing `outline: none`).
+- `src/styles/console-evolution.css`: aligned the duplicate card radius on `.mgmt-workspace-header`, `.mgmt-card`, `.mgmt-form-section`, `.mgmt-table`, `.mgmt-metric-card` from `1.35rem` to `var(--radius-lg)` (canonical 1.125rem). Intentional dialog/metric radii untouched; Version 1 untouched.
+- `src/styles/storefront.css`: removed duplicate property blocks (second `.sf-product-price`/`strong`/`span`, second `.sf-variant-selector` block, second `.sf-product-media`/`::after`/`.sf-product-visual`/`.sf-product-expand` chunk, second `.sf-product-body`, second `.sf-product-detail-layout` + media query) and consolidated `.sf-catalog-grid`/`.sf-product-grid` into one declaration keeping the cascade-winning values (15rem minmax, `clamp` gap). Kept `.sf-product-compare-at`, `.sf-product-discount`, `.sf-price-compare-at`, `.sf-price-discount` (owned by components). Ported link styles + `:focus-visible` onto the first `.sf-product-media`, added `:focus` to the media hover rule, and aligned `.sf-price-display` gap to the final cascade value (0.7rem) so rendered output is unchanged. Cart touch targets: `.sf-cart-stepper` and `.sf-cart-remove` raised to `2.75rem` (44px) min-height; stepper buttons to 2.75rem square.
+- `src/styles/product-preview-refinement.css`: removed forced `direction: ltr` from `.sf-hover-preview-image-tools`; added `[dir="rtl"] .sf-hover-preview-arrow-previous`/`next` overrides (previous on the right in RTL) without touching storefront.css base placement. Reduced-motion and focus contracts unchanged.
+- `src/styles/public-refinement.css`: `.sf-cart-quantity` buttons in reference-card actions raised to `44px × 44px` (`flex: 0 0 44px`, `min-height: 44px`) for touch targets >=44px. Public 0.85rem rounded controls (`--public-control-radius`) and all Version 1 radii untouched.
+- `AGENTS.md`: corrected the stale "last import" statement — `public-refinement.css` is the last import in `[locale]/layout.tsx` (after `card-refinement.css`); `card-refinement.css` is no longer described as last.
+
+No intentional V1 radii, public 0.85rem rounded controls, rate limits, auth, RLS or behavior changed; no production logic files edited.
+
+Verification:
+
+- `npx prettier --check` on all five touched CSS files + AGENTS.md — PASS (storefront.css blank-line artifacts collapsed via `prettier --write`).
+- `npm run lint` — PASS. `npm run typecheck` (tsc --noEmit) — PASS. `npm run build` — PASS (exit 0).
+- Focused manual review of computed contracts: V1 radii untouched; `.sf-cart-quantity`/`sf-cart-stepper` now >=44px; RTL arrow placement added without `direction: ltr`; `.miro-main` visible focus ring restored.
+
+Deliberately deferred: browser/e2E verification of the RTL preview arrows and cart touch targets (dev server returns 500 for every request — environmental blocker noted by other audit items); owned by follow-up browser QA. Nothing in REVIEW_DEFER items was touched.

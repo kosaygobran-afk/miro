@@ -164,9 +164,17 @@ export function SubcategoryBar({
             type="button"
             className="sf-subcategory-step"
             data-step="start"
-            tabIndex={-1}
             aria-label={scrollStartLabel}
             onClick={() => step("start")}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                step(isRtl ? "end" : "start");
+              } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                step(isRtl ? "start" : "end");
+              }
+            }}
           >
             {isRtl ? (
               <ChevronRight size={17} aria-hidden="true" />
@@ -180,9 +188,17 @@ export function SubcategoryBar({
             type="button"
             className="sf-subcategory-step"
             data-step="end"
-            tabIndex={-1}
             aria-label={scrollEndLabel}
             onClick={() => step("end")}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                step(isRtl ? "end" : "start");
+              } else if (event.key === "ArrowRight") {
+                event.preventDefault();
+                step(isRtl ? "start" : "end");
+              }
+            }}
           >
             {isRtl ? (
               <ChevronLeft size={17} aria-hidden="true" />

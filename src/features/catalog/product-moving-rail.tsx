@@ -39,6 +39,11 @@ interface ProductMovingRailProps {
   className?: string;
 }
 
+/** Only the first visible rail product paints its image eagerly; the rest stay lazy. */
+function firstVisiblePriority(segmentIndex: number, itemIndex: number) {
+  return segmentIndex === 0 && itemIndex === 0;
+}
+
 function subscribeToReducedMotion(callback: () => void) {
   const query = window.matchMedia("(prefers-reduced-motion: reduce)");
   query.addEventListener("change", callback);
@@ -59,12 +64,14 @@ export function RailProduct({
   locale,
   isDuplicate = false,
   copyIndex = isDuplicate ? 1 : 0,
+  priority = false,
   onPreviewChange,
 }: {
   product: Product;
   locale: "he" | "en";
   isDuplicate?: boolean;
   copyIndex?: number;
+  priority?: boolean;
   onPreviewChange: (id: string, open: boolean) => void;
 }) {
   const enhanced = useAnimationSettings().appearanceVersion === "2";
@@ -82,6 +89,7 @@ export function RailProduct({
       locale={locale}
       variant="rail"
       isDuplicate={isDuplicate}
+      priority={priority}
       onPreviewVisibilityChange={onVisibilityChange}
     />
   ) : (
@@ -90,6 +98,7 @@ export function RailProduct({
       locale={locale}
       isDuplicate={isDuplicate}
       copyIndex={copyIndex}
+      priority={priority}
       onPreviewChange={onPreviewChange}
     />
   );
@@ -100,12 +109,14 @@ function LegacyRailProduct({
   locale,
   isDuplicate = false,
   copyIndex = isDuplicate ? 1 : 0,
+  priority = false,
   onPreviewChange,
 }: {
   product: Product;
   locale: "he" | "en";
   isDuplicate?: boolean;
   copyIndex?: number;
+  priority?: boolean;
   onPreviewChange: (id: string, open: boolean) => void;
 }) {
   const enhancedBadges = useAnimationSettings().appearanceVersion === "2";
@@ -254,6 +265,9 @@ function LegacyRailProduct({
             src={primaryImage?.url}
             alt={altText}
             sizes="(max-width: 600px) 11.5rem, 14.5rem"
+            loading={priority ? "eager" : undefined}
+            fetchPriority={priority ? "high" : undefined}
+            priority={priority}
             className="sf-moving-rail-image"
           />
           {!enhancedBadges &&
@@ -463,17 +477,21 @@ export function ProductMovingRail({
       className="sf-moving-rail-segment"
       aria-hidden={index > 0 || undefined}
     >
-      {featuredProducts.map((product) => (
-        <div key={product.id} className="sf-moving-rail-item" role="listitem">
-          <RailProduct
-            product={product}
-            locale={locale}
-            isDuplicate={index > 0}
-            copyIndex={index}
-            onPreviewChange={onPreviewChange}
-          />
-        </div>
-      ))}
+      {featuredProducts.map((product, itemIndex) => {
+        const priority = firstVisiblePriority(index, itemIndex);
+        return (
+          <div key={product.id} className="sf-moving-rail-item" role="listitem">
+            <RailProduct
+              product={product}
+              locale={locale}
+              isDuplicate={index > 0}
+              copyIndex={index}
+              priority={priority}
+              onPreviewChange={onPreviewChange}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 

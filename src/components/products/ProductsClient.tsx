@@ -428,7 +428,7 @@ export function ProductsClient({
             ref={loadMoreButtonRef}
             type="button"
             className="miro-button miro-button-secondary"
-            aria-disabled={loading || undefined}
+            disabled={loading}
             onPointerEnter={(event) => {
               if (
                 event.pointerType !== "mouse" ||
