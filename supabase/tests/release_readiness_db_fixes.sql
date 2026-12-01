@@ -48,7 +48,7 @@ do $$ declare r jsonb; v_attempt uuid:=current_setting('rr.attempt')::uuid; v_re
   if (select count(*) from public.payment_events where event_key='notify:evt-rr-001')<>1 then raise exception 'Notification event not recorded exactly once'; end if;
   if (select count(*) from public.commerce_outbox where effect_type='payment.query')<>1 then raise exception 'Notification outbox row not recorded exactly once'; end if;
   r:=public.commerce_queue_notification(v_attempt,'evt-rr-001',v_ref);
-  if (r->>'replayed')::boolean is not true then raise exception 'Identical replay must report replayed=true'; end if;
+  if (r->>'event_id') is distinct from (select id::text from public.payment_events where event_key='notify:evt-rr-001') then raise exception 'Replay must return the original event id'; end if;
   if (select count(*) from public.payment_events where event_key='notify:evt-rr-001')<>1 or (select count(*) from public.commerce_outbox where effect_type='payment.query')<>1 then raise exception 'Replay duplicated event or outbox effect'; end if;
   begin
     perform public.commerce_queue_notification(v_attempt,'evt-rr-002',jsonb_build_object('signature_verified',false,'provider','payplus','environment','sandbox'));

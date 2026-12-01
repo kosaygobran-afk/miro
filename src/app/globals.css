@@ -190,7 +190,11 @@ body {
   margin: 0;
   overflow-x: clip;
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--miro-gold) 4%, transparent), transparent 18rem),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--miro-gold) 4%, transparent),
+      transparent 18rem
+    ),
     var(--background);
   color: var(--foreground);
   font-family: var(--font-miro), Arial, sans-serif;

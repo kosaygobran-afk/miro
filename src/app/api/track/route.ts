@@ -119,7 +119,8 @@ export async function POST(request: NextRequest) {
     request.cookies.get("miro-sid")?.value ??
     null;
   const sessionId =
-    candidateSessionId && z.string().uuid().safeParse(candidateSessionId).success
+    candidateSessionId &&
+    z.string().uuid().safeParse(candidateSessionId).success
       ? candidateSessionId
       : null;
 

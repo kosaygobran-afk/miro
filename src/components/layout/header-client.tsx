@@ -451,8 +451,8 @@ export function HeaderClient({
                   closeNavigation();
                   switchNavigationLocale(pathname, he ? "en" : "he", router);
                 }}
-                aria-label={he ? "Switch to English" : "מעבר לעברית"}
-                title={he ? "Switch to English" : "מעבר לעברית"}
+                aria-label={he ? "EN — Switch to English" : "עב — מעבר לעברית"}
+                title={he ? "EN — Switch to English" : "עב — מעבר לעברית"}
               >
                 {he ? "EN" : "עב"}
               </button>

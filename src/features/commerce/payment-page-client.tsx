@@ -10,7 +10,10 @@ import {
 } from "react";
 import Link from "@/components/motion/motion-link";
 import { formatAgorot, MAX_AGOROT } from "@/lib/commerce/money";
-import type { PaymentCapabilities, PaymentMethod } from "@/lib/commerce/payments";
+import type {
+  PaymentCapabilities,
+  PaymentMethod,
+} from "@/lib/commerce/payments";
 import styles from "./payment.module.css";
 
 type CheckoutStatus = {
@@ -145,8 +148,8 @@ function isPaymentMethodAvailable(
   const wallet = WALLETS.find((entry) => entry.method === method);
   return Boolean(
     wallet &&
-      status.intent.channel === "website" &&
-      capabilities.wallets?.[wallet.capability] === "enabled",
+    status.intent.channel === "website" &&
+    capabilities.wallets?.[wallet.capability] === "enabled",
   );
 }
 function hasUnresolvedAttempt(status: CheckoutStatus): boolean {

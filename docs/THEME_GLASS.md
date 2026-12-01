@@ -4,15 +4,15 @@
 
 The storefront, customer accounts, CEO/admin workspaces and their menus and dialogs use the same palette. The active `data-theme` on the document root selects the colors in `src/app/globals.css`. Components inherit the values in both appearance versions, including when they render through a portal. Medium and Light both use a light native color scheme for browser controls.
 
-| Role | Light | Medium | Dark |
-| --- | --- | --- | --- |
-| Page | `#f8f7f3` | `#d4d3d0` | `#0b0b0b` |
-| Panel | `#ffffff` | `#efeeeb` | `#171717` |
-| Raised panel | `#ffffff` | `#fbfaf8` | `#252525` |
-| Main text | `#262520` | `#242322` | `#f6f5ef` |
+| Role            | Light     | Medium    | Dark      |
+| --------------- | --------- | --------- | --------- |
+| Page            | `#f8f7f3` | `#d4d3d0` | `#0b0b0b` |
+| Panel           | `#ffffff` | `#efeeeb` | `#171717` |
+| Raised panel    | `#ffffff` | `#fbfaf8` | `#252525` |
+| Main text       | `#262520` | `#242322` | `#f6f5ef` |
 | Supporting text | `#504e47` | `#474641` | `#d0cec7` |
-| Primary action | `#efbf37` | `#e8ba3d` | `#edc451` |
-| Gold text | `#705109` | `#634906` | `#f1d37a` |
+| Primary action  | `#efbf37` | `#e8ba3d` | `#edc451` |
+| Gold text       | `#705109` | `#634906` | `#f1d37a` |
 
 Use `--miro-on-gold` for text on gold controls, `--miro-accent` for gold text on structural surfaces, and `--miro-focus` for keyboard focus. Keep semantic fills and labels paired. Sales-channel badges and charts retain distinguishable series. Cards use a small downward shadow. Floating windows and menus use a deeper shadow with a visible edge. The Version 1 backup retains its historical colors as a record. Restoring that version selects its layout and animation settings within the current palette.
 
@@ -78,20 +78,20 @@ one settings switch and no public/account-local override.
 
 ## File map
 
-| File                                                           | Responsibility                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `src/styles/deep-glass.css`                                    | Gated glass finish, nested reflections, all-side hover/focus and OS fallbacks |
-| `src/lib/glass-settings.ts`                                    | Strict public/protected contracts, defaults and cache tag                             |
-| `src/lib/glass-settings-server.ts`                             | Limited public RPC read, bounded cache and last-known-good fallback                   |
-| `src/app/[locale]/layout.tsx`                                  | Shared server-rendered root value and CSS import order                                |
-| `src/app/api/management/settings/glass/route.ts`               | Authorized global GET/PUT, revision conflicts and cache invalidation                  |
-| `src/components/glass-preference.tsx` and `.module.css`        | Bilingual global settings draft/save/error UI                                         |
-| `src/components/management/settings-panel.tsx`                 | Settings section and index link                                                       |
-| `supabase/migrations/20261029010000_global_glass_settings.sql` | Initial enabled row, public projection, protected save and generic-setter guard       |
-| `tests/glass-appearance.spec.ts`                               | Public server state, contrast, hover/nesting and exact restoration                    |
-| `tests/unit/glass-settings.test.mjs`                           | Executed API/contract and public-loader fallback regressions                          |
-| `supabase/tests/glass_settings.sql`                            | Transactional role, privacy, revision, validation, audit and bypass checks            |
-| `scripts/verify-glass-management.mjs`                          | Disposable protected-role and settings UI verification                                |
+| File                                                           | Responsibility                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `src/styles/deep-glass.css`                                    | Gated glass finish, nested reflections, all-side hover/focus and OS fallbacks   |
+| `src/lib/glass-settings.ts`                                    | Strict public/protected contracts, defaults and cache tag                       |
+| `src/lib/glass-settings-server.ts`                             | Limited public RPC read, bounded cache and last-known-good fallback             |
+| `src/app/[locale]/layout.tsx`                                  | Shared server-rendered root value and CSS import order                          |
+| `src/app/api/management/settings/glass/route.ts`               | Authorized global GET/PUT, revision conflicts and cache invalidation            |
+| `src/components/glass-preference.tsx` and `.module.css`        | Bilingual global settings draft/save/error UI                                   |
+| `src/components/management/settings-panel.tsx`                 | Settings section and index link                                                 |
+| `supabase/migrations/20261029010000_global_glass_settings.sql` | Initial enabled row, public projection, protected save and generic-setter guard |
+| `tests/glass-appearance.spec.ts`                               | Public server state, contrast, hover/nesting and exact restoration              |
+| `tests/unit/glass-settings.test.mjs`                           | Executed API/contract and public-loader fallback regressions                    |
+| `supabase/tests/glass_settings.sql`                            | Transactional role, privacy, revision, validation, audit and bypass checks      |
+| `scripts/verify-glass-management.mjs`                          | Disposable protected-role and settings UI verification                          |
 
 The superseded local helper was removed; footer and Workspace display drawer have
 no local glass switch. Theme bootstrap restores only the personal theme and never

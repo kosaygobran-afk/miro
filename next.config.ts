@@ -56,10 +56,18 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Product images come from the admin-managed catalog, which stores
-  // arbitrary external HTTPS URLs.
+  // Product images are served from the owned Supabase product-media bucket;
+  // external sources are snapshotted into owned storage on import. Anything
+  // outside the owned host fails closed instead of proxying arbitrary hosts.
   images: {
-    remotePatterns: [{ protocol: "https", hostname: "**" }],
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: process.env.NEXT_PUBLIC_SUPABASE_URL
+          ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
+          : "ffzemicpwwxmxptuwevo.supabase.co",
+      },
+    ],
   },
   async redirects() {
     return [

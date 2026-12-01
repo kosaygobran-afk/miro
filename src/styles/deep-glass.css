@@ -3,7 +3,11 @@
   --glass-fill: var(--surface);
   --glass-menu-fill: var(--surface);
   --glass-filter: none;
-  --glass-edge: color-mix(in srgb, var(--accent-text) 10%, var(--border-subtle));
+  --glass-edge: color-mix(
+    in srgb,
+    var(--accent-text) 10%,
+    var(--border-subtle)
+  );
   --glass-sheen: color-mix(in srgb, var(--foreground) 2.5%, transparent);
   --glass-inner-sheen: color-mix(in srgb, var(--foreground) 3.5%, transparent);
   --glass-shadow:
