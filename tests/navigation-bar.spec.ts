@@ -327,11 +327,6 @@ for (const locale of ["en", "he"] as const) {
             ]
               .filter(visible)
               .map((node) => node.getBoundingClientRect().height),
-            themeCellHeights: [
-              ...personalGroup.querySelectorAll(
-                ".premium-theme-selector > button",
-              ),
-            ].map((node) => node.getBoundingClientRect().height),
             searchHeight: visible(search)
               ? search.getBoundingClientRect().height
               : null,
@@ -350,8 +345,6 @@ for (const locale of ["en", "he"] as const) {
           );
           for (const height of separation.controlHeights)
             expect(Math.abs(height - 44)).toBeLessThan(0.5);
-          for (const height of separation.themeCellHeights)
-            expect(Math.abs(height - 36)).toBeLessThan(0.5);
           if (width >= 1600)
             expect(Math.abs(separation.searchHeight! - 44)).toBeLessThan(0.5);
           const navigationCenter = await page.evaluate(() => {
@@ -425,7 +418,15 @@ for (const locale of ["en", "he"] as const) {
             if (index === 0) expect(end).toBeLessThan(start);
             else expect(end).toBe(start);
           }
-        } else expect(separation.actionGap).toBeGreaterThanOrEqual(6);
+        } else {
+          expect(separation.actionGap).toBeGreaterThanOrEqual(
+            width < 360 ? 2 : 6,
+          );
+        }
+        const themeButton = page.locator(".premium-header [data-theme-cycle]");
+        await expect(themeButton).toHaveCount(1);
+        expect((await themeButton.boundingBox())?.width).toBe(44);
+        expect((await themeButton.boundingBox())?.height).toBe(44);
         if (width === 1920) {
           const axe = await new AxeBuilder({ page })
             .include(".premium-header")

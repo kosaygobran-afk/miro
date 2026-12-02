@@ -49,6 +49,12 @@ supabase/.temp/
 # Vercel CLI environment export (contains local credentials)
 /preview
 
+# Unreviewed local payload export — owner must classify privately before staging (SEC-01)
+/payload.json
+
+# Private Kimi/Codex session export — never stage session transcripts
+/kimi-export-session_*.md
+
 # Python verification runtime artifacts
 __pycache__/
 *.py[cod]

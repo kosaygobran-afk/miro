@@ -1,5 +1,6 @@
 "use client";
 import { useAnimationFeature } from "@/components/motion/animation-provider";
+import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 import {
   ProductIdentifiers,
   getProductIdentifierVariant,
@@ -26,6 +27,7 @@ import {
   getDiscountPercent,
   priceBeforeVat,
 } from "@/lib/catalog/pricing";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { StickerCluster } from "@/features/catalog/product-promo-badge";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { ProductHoverPreview } from "@/features/catalog/product-hover-preview";
@@ -34,7 +36,8 @@ import { usePreviewHoverDismissal } from "./use-preview-hover-dismissal";
 import { usePreviewLongPress } from "./use-preview-long-press";
 
 interface ProductMovingRailProps {
-  products: Product[];
+  featuredProducts: Product[];
+  eagerProductIds: string[];
   locale: "he" | "en";
   className?: string;
 }
@@ -59,12 +62,16 @@ export function RailProduct({
   locale,
   isDuplicate = false,
   copyIndex = isDuplicate ? 1 : 0,
+  priority = false,
+  eager = false,
   onPreviewChange,
 }: {
   product: Product;
   locale: "he" | "en";
   isDuplicate?: boolean;
   copyIndex?: number;
+  priority?: boolean;
+  eager?: boolean;
   onPreviewChange: (id: string, open: boolean) => void;
 }) {
   const enhanced = useAnimationSettings().appearanceVersion === "2";
@@ -82,6 +89,8 @@ export function RailProduct({
       locale={locale}
       variant="rail"
       isDuplicate={isDuplicate}
+      priority={priority}
+      eager={eager}
       onPreviewVisibilityChange={onVisibilityChange}
     />
   ) : (
@@ -90,6 +99,8 @@ export function RailProduct({
       locale={locale}
       isDuplicate={isDuplicate}
       copyIndex={copyIndex}
+      priority={priority}
+      eager={eager}
       onPreviewChange={onPreviewChange}
     />
   );
@@ -100,12 +111,16 @@ function LegacyRailProduct({
   locale,
   isDuplicate = false,
   copyIndex = isDuplicate ? 1 : 0,
+  priority = false,
+  eager = false,
   onPreviewChange,
 }: {
   product: Product;
   locale: "he" | "en";
   isDuplicate?: boolean;
   copyIndex?: number;
+  priority?: boolean;
+  eager?: boolean;
   onPreviewChange: (id: string, open: boolean) => void;
 }) {
   const enhancedBadges = useAnimationSettings().appearanceVersion === "2";
@@ -254,6 +269,9 @@ function LegacyRailProduct({
             src={primaryImage?.url}
             alt={altText}
             sizes="(max-width: 600px) 11.5rem, 14.5rem"
+            loading={priority || eager ? "eager" : undefined}
+            fetchPriority={priority ? "high" : undefined}
+            priority={priority}
             className="sf-moving-rail-image"
           />
           {!enhancedBadges &&
@@ -380,7 +398,8 @@ function LegacyRailProduct({
 }
 
 export function ProductMovingRail({
-  products,
+  featuredProducts,
+  eagerProductIds,
   locale,
   className = "",
 }: ProductMovingRailProps) {
@@ -400,23 +419,25 @@ export function ProductMovingRail({
       ),
     [],
   );
-  const featuredProducts = products
-    .filter(
-      (product) =>
-        product.railSortOrder !== null && product.railSortOrder !== undefined,
-    )
-    .sort((a, b) => (a.railSortOrder ?? 0) - (b.railSortOrder ?? 0));
+  const firstImageIndex = featuredProducts.findIndex((product) =>
+    isAllowedProductImageSource(product.images[0]?.url),
+  );
   const prefersReducedMotion = usePrefersReducedMotion();
   const ambientMotion = useAnimationFeature("ambientMotion");
   const shouldAnimate =
     ambientMotion && !prefersReducedMotion && featuredProducts.length > 0;
-  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { interactionPaused } = useRailInteraction(viewportRef, {
+    available: featuredProducts.length > 0,
+    loop: shouldAnimate ? "sf-rail-scroll" : undefined,
+    reverse: isRtl,
+    previewOpen: previews.length > 0,
+  });
   const trackRef = useRef<HTMLDivElement | null>(null);
   const segmentRef = useRef<HTMLDivElement | null>(null);
   const [copyCount, setCopyCount] = useState(1);
   const [manualPaused, setManualPaused] = useState(false);
-  const [interactionPaused, setInteractionPaused] = useState(false);
-  const isPaused = manualPaused || interactionPaused || previews.length > 0;
+  const isPaused = manualPaused || interactionPaused;
 
   const updateAnimationMetrics = useCallback(() => {
     const track = trackRef.current;
@@ -463,17 +484,23 @@ export function ProductMovingRail({
       className="sf-moving-rail-segment"
       aria-hidden={index > 0 || undefined}
     >
-      {featuredProducts.map((product) => (
-        <div key={product.id} className="sf-moving-rail-item" role="listitem">
-          <RailProduct
-            product={product}
-            locale={locale}
-            isDuplicate={index > 0}
-            copyIndex={index}
-            onPreviewChange={onPreviewChange}
-          />
-        </div>
-      ))}
+      {featuredProducts.map((product, itemIndex) => {
+        const eager = eagerProductIds.includes(product.id);
+        const priority = index === 0 && eager && itemIndex === firstImageIndex;
+        return (
+          <div key={product.id} className="sf-moving-rail-item" role="listitem">
+            <RailProduct
+              product={product}
+              locale={locale}
+              isDuplicate={index > 0}
+              copyIndex={index}
+              priority={priority}
+              eager={eager}
+              onPreviewChange={onPreviewChange}
+            />
+          </div>
+        );
+      })}
     </div>
   );
 
@@ -511,16 +538,11 @@ export function ProductMovingRail({
         <div
           ref={viewportRef}
           className="sf-moving-rail-viewport"
+          role="group"
+          aria-labelledby="featured-products-title"
+          tabIndex={0}
           data-paused={isPaused || undefined}
           data-static={!shouldAnimate || undefined}
-          onMouseEnter={() => setInteractionPaused(true)}
-          onMouseLeave={() => setInteractionPaused(false)}
-          onFocusCapture={() => setInteractionPaused(true)}
-          onBlurCapture={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) {
-              setInteractionPaused(false);
-            }
-          }}
         >
           <div
             ref={trackRef}

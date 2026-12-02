@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Pause, Play } from "lucide-react";
 import { useAnimationFeature } from "@/components/motion/animation-provider";
+import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 import { useStoreDesign } from "@/features/store-design/design-context";
 import { useReducedMotion } from "@/features/store-design/use-reduced-motion";
 import { PromoBadge } from "./product-promo-badge";
@@ -28,6 +29,12 @@ export function ProductBadgeRail({
   const ambient = useAnimationFeature("ambientMotion");
   const { products } = useStoreDesign();
   const animated = ambient && !reduced;
+  const looping = animated && metrics.overflow;
+  const { interactionPaused } = useRailInteraction(viewport, {
+    available: metrics.overflow,
+    loop: looping ? "sf-card-label-loop" : undefined,
+    reverse: locale === "he",
+  });
   useLayoutEffect(() => {
     const view = viewport.current;
     const group = segment.current;
@@ -55,7 +62,6 @@ export function ProductBadgeRail({
       observer.disconnect();
     };
   }, [collection, badges]);
-  const looping = animated && metrics.overflow;
   const items = (duplicate: boolean) => (
     <div
       ref={duplicate ? undefined : segment}
@@ -90,7 +96,7 @@ export function ProductBadgeRail({
       className="sf-card-tags sf-badge-rail"
       dir={locale === "he" ? "rtl" : "ltr"}
       data-looping={looping || undefined}
-      data-paused={paused || undefined}
+      data-paused={paused || interactionPaused || undefined}
       style={
         {
           "--sf-badge-distance": `${locale === "he" ? metrics.distance : -metrics.distance}px`,
@@ -110,7 +116,6 @@ export function ProductBadgeRail({
               : "Scroll product labels"
             : undefined
         }
-        onTouchStart={() => setPaused(true)}
       >
         <div className="sf-badge-rail-track">
           {items(false)}

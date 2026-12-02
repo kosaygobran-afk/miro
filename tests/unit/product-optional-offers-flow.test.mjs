@@ -578,6 +578,7 @@ function enquiryHarness(options = {}) {
       resolvePrice: ({ basePrice }) => ({ effectivePrice: basePrice }),
     },
     "@/lib/catalog/product-options-cart-server": offers,
+    "@/lib/commerce/http": http,
   });
   return { ...route, calls };
 }

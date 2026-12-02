@@ -13,6 +13,7 @@ import {
   OptionalOfferCartChanged,
   resolveCartOptionalOffers,
 } from "@/lib/catalog/product-options-cart-server";
+import { CommerceError, readCommerceJson } from "@/lib/commerce/http";
 
 const SOURCE_VALUES = [
   "contact_page",
@@ -169,19 +170,32 @@ async function checkRateLimits(
     { key: `enquiry:ip:1m:${ip}`, limit: 5, window: "1 minute" },
     { key: `enquiry:ip:1h:${ip}`, limit: 30, window: "1 hour" },
   ] as const;
-  for (const bucket of buckets) {
-    const { data: allowed, error } = await supabase.rpc("check_rate_limit", {
-      p_key: bucket.key,
-      p_limit: bucket.limit,
-      p_window: bucket.window,
-    });
-    if (error) {
-      console.error("check_rate_limit failed:", error.code, error.message);
-      return "error";
-    }
-    if (allowed !== true) return "limited";
+  // The independent windows both apply to every attempt. Checking them in one
+  // wave avoids an extra sequential round trip before each submission; the
+  // result is identical to the sequential check: any error fails closed, any
+  // limited bucket rate-limits the request.
+  const checks = await Promise.all(
+    buckets.map(async (bucket) => {
+      const { data: allowed, error } = await supabase.rpc("check_rate_limit", {
+        p_key: bucket.key,
+        p_limit: bucket.limit,
+        p_window: bucket.window,
+      });
+      if (error) return { status: "error" as const, code: error.code };
+      return {
+        status: allowed === true ? ("ok" as const) : ("limited" as const),
+      };
+    }),
+  );
+  const failure = checks.find(
+    (check): check is { status: "error"; code: string } =>
+      check.status === "error",
+  );
+  if (failure) {
+    console.error("check_rate_limit failed:", failure.code ?? "transport");
+    return "error";
   }
-  return "ok";
+  return checks.some((check) => check.status === "limited") ? "limited" : "ok";
 }
 
 export async function POST(request: NextRequest) {
@@ -192,10 +206,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // Bounded body via the shared commerce helper: caps the payload at 64 KB,
+  // requires application/json, and never hands the route an unbounded stream.
   let body: unknown;
   try {
-    body = await request.json();
-  } catch {
+    body = await readCommerceJson(request);
+  } catch (error) {
+    if (error instanceof CommerceError)
+      return failureResponse("invalid_input", error.status, "he");
     return failureResponse("invalid_input", 400, "he");
   }
   const locale = localeFromBody(body);

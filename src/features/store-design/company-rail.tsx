@@ -1,8 +1,9 @@
 "use client";
 import { useAnimationFeature } from "@/components/motion/animation-provider";
+import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 import Image from "next/image";
 import { Pause, Play } from "lucide-react";
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useStoreDesign } from "./design-context";
 import { useReducedMotion } from "./use-reduced-motion";
 export function CompanyRail({ locale }: { locale: "he" | "en" }) {
@@ -11,13 +12,43 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
   const ambientMotion = useAnimationFeature("ambientMotion");
   const reduceMotion = useReducedMotion() || !ambientMotion;
   const [paused, setPaused] = useState(false);
-  const [interacting, setInteracting] = useState(false);
-  if (!brands.enabled || !items.length) return null;
-  const animated = !reduceMotion && items.length > 2;
+  const available = brands.enabled && items.length > 0;
+  const animated = available && !reduceMotion && items.length > 2;
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const { interactionPaused } = useRailInteraction(viewportRef, {
+    available,
+    loop: animated ? "sf-company-loop" : undefined,
+  });
+  const segmentRef = useRef<HTMLDivElement>(null);
+  const [copies, setCopies] = useState(1);
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const segment = segmentRef.current;
+    const track = segment?.parentElement;
+    if (!animated || !viewport || !segment || !track) return;
+
+    const measure = () => {
+      const width = segment.getBoundingClientRect().width;
+      if (width <= 0) return;
+      track.style.setProperty("--sf-company-shift", `-${width}px`);
+      setCopies(Math.max(1, Math.ceil(viewport.clientWidth / width)));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(segment);
+    observer.observe(viewport);
+    measure();
+    return () => observer.disconnect();
+  }, [animated]);
+
+  if (!available) return null;
   const he = locale === "he";
   const label = he ? "מותגים וטכנולוגיות" : "BRANDS & TECHNOLOGY";
   return (
-    <section className="sf-company-rail" aria-labelledby="company-rail-title">
+    <section
+      className="sf-company-rail"
+      aria-labelledby="company-rail-title"
+      data-dark-logo-background={brands.darkLogoBackground ?? "theme"}
+    >
       <div className="miro-container">
         <div className="sf-company-heading">
           <div>
@@ -51,14 +82,13 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
           ) : null}
         </div>
         <div
+          ref={viewportRef}
           className="sf-company-viewport"
           role="region"
           aria-labelledby="company-rail-title"
           tabIndex={0}
           data-static={!animated || undefined}
-          data-paused={paused || interacting || undefined}
-          onMouseEnter={() => setInteracting(true)}
-          onMouseLeave={() => setInteracting(false)}
+          data-paused={paused || interactionPaused || undefined}
         >
           <div
             className="sf-company-track"
@@ -68,11 +98,12 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
               } as CSSProperties
             }
           >
-            {[false, ...(animated ? [true] : [])].map((duplicate) => (
+            {Array.from({ length: animated ? copies + 1 : 1 }, (_, index) => (
               <div
+                ref={index === 0 ? segmentRef : undefined}
                 className="sf-company-segment"
-                key={String(duplicate)}
-                aria-hidden={duplicate || undefined}
+                key={index}
+                aria-hidden={index > 0 || undefined}
               >
                 {items.map((item) => (
                   <div className="sf-company-mark" key={item.id}>

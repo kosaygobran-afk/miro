@@ -16,6 +16,7 @@ import { RevealImage as Image } from "@/components/ui/reveal-image";
 import { getCategoryIcon } from "@/features/catalog/category-icons";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { getCategoryKeyFromSlug } from "@/lib/catalog/routes";
+import { HeadlineRail } from "./headline-rail";
 
 function getCategoryKeyFromPath(pathname: string): string | null {
   // Extract category from paths like /en/store/cameras or /he/store/alarms
@@ -120,49 +121,64 @@ export function ProductSubNav({
           </button>
         </div>
       )}
-      <div
-        ref={railRef}
-        className="miro-container sf-department-grid"
-        id={panelId}
-      >
-        {visibleCategories.map((category) => {
-          const Icon = getCategoryIcon(category.key);
-          const isActive = category.key === currentCategory;
+      <div className={enhanced ? "miro-container" : undefined}>
+        <HeadlineRail
+          viewportRef={railRef}
+          enhanced={enhanced}
+          stepLabels={
+            isRtl
+              ? ["גלילה לכיוון ההתחלה", "גלילה לכיוון הסוף"]
+              : ["Scroll toward the start", "Scroll toward the end"]
+          }
+          scrollLabel={
+            isRtl ? "גלילת קטגוריות החנות" : "Scroll store categories"
+          }
+          className={
+            enhanced
+              ? "sf-department-grid"
+              : "miro-container sf-department-grid"
+          }
+          id={panelId}
+        >
+          {visibleCategories.map((category) => {
+            const Icon = getCategoryIcon(category.key);
+            const isActive = category.key === currentCategory;
 
-          return (
-            <Link
-              key={category.key}
-              href={category.href}
-              prefetch={false}
-              aria-current={isActive ? "page" : undefined}
-              className="sf-department miro-centered-control"
-            >
-              {category.imageUrl ? (
-                <Image
-                  src={category.imageUrl}
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="sf-department-image miro-control-start"
+            return (
+              <Link
+                key={category.key}
+                href={category.href}
+                prefetch={false}
+                aria-current={isActive ? "page" : undefined}
+                className="sf-department miro-centered-control"
+              >
+                {category.imageUrl ? (
+                  <Image
+                    src={category.imageUrl}
+                    alt=""
+                    width={32}
+                    height={32}
+                    className="sf-department-image miro-control-start"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Icon
+                    className="sf-department-icon miro-control-start"
+                    size={25}
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                )}
+                <span className="miro-control-label">{category.label}</span>
+                <Arrow
+                  className="sf-department-arrow miro-control-end"
+                  size={17}
                   aria-hidden="true"
                 />
-              ) : (
-                <Icon
-                  className="sf-department-icon miro-control-start"
-                  size={25}
-                  strokeWidth={1.5}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="miro-control-label">{category.label}</span>
-              <Arrow
-                className="sf-department-arrow miro-control-end"
-                size={17}
-                aria-hidden="true"
-              />
-            </Link>
-          );
-        })}
+              </Link>
+            );
+          })}
+        </HeadlineRail>
       </div>
     </nav>
   );

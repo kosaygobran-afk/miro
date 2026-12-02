@@ -56,6 +56,30 @@ const groups: {
         },
       },
       {
+        path: "admin/settings/website-images#brand-logo-background",
+        label: {
+          he: "רקע סמלי החברות במצב כהה",
+          en: "Logo background in Dark mode",
+        },
+        keywords: {
+          he: "מותגים לוגו פחם לבן עיצוב חנות",
+          en: "brand logos charcoal white store design",
+        },
+        ceoOnly: true,
+      },
+      {
+        path: "admin/settings/website-images#rail-resume-delay",
+        label: {
+          he: "זמן המתנה לחידוש תנועת הפסים",
+          en: "Rail resume delay",
+        },
+        keywords: {
+          he: "השהיה תנועה גלילה מותגים מוצרים שניות",
+          en: "idle pause auto scroll brands products seconds motion",
+        },
+        ceoOnly: true,
+      },
+      {
         key: "services",
         label: { he: "תוכן השירותים", en: "Service page content" },
         keywords: {

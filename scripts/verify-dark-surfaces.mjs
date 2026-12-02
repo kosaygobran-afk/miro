@@ -1,4 +1,5 @@
 // Read-only UI QA with disposable identities; never submit business forms.
+import { selectPublicTheme } from "./lib/select-public-theme.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -94,11 +95,7 @@ try {
         );
         await expect(page.locator("html")).toHaveAttribute("data-glass", "on");
         for (const theme of ["dark", "medium", "light"]) {
-          await page
-            .locator(`[data-theme-option="${theme}"]`)
-            .filter({ visible: true })
-            .first()
-            .click();
+          await selectPublicTheme(page, theme);
           await page.evaluate(() => document.fonts.ready);
           await page.evaluate(
             () =>

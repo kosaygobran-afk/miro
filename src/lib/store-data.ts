@@ -393,17 +393,18 @@ export async function getStoreCatalogForDisplay(
 /** Start independent catalog reads while the request's viewer is resolved. */
 export const getStorePageData = cache(async (locale: "he" | "en") => {
   // This is request-only React deduplication. Keep cookie-bound rows, live
-  // stock and role pricing outside persistent/shared caches. Handle an early
-  // preload rejection here; getStoreCatalog still reports the read failure.
+  // stock and role pricing outside persistent/shared caches. Role-independent
+  // public reads start immediately and are reused by the catalog pipeline;
+  // role pricing starts as soon as the viewer role resolves instead of
+  // waiting for the slower saved-products read. Handle an early preload
+  // rejection here; getStoreCatalog still reports the read failure.
   void getCatalogRows(false).catch(() => undefined);
   void getStorefrontVatRate();
   const viewerRead = await getStoreViewerRead();
-  // A slow saved-products read must not delay independent role pricing. Only
-  // this page pipeline preloads it; route-handler callers of getStoreViewer
-  // keep one explicit catalog read even outside React render memoization.
-  void viewerRead.role
-    .then((role) => getRolePrices(role, false))
-    .catch(() => undefined);
+  const role = await viewerRead.role;
+  // Reused by getStoreCatalog through React.cache; keep rejections local.
+  const rolePrices = getRolePrices(role, false);
+  void rolePrices.catch(() => undefined);
   const viewer = await viewerRead.viewer;
   const catalog = await getStoreCatalogForDisplay(locale, viewer.role);
   return { viewer, catalog };
@@ -654,6 +655,8 @@ export async function getStoreCatalog(
           ...productVariants.map((v) => v.lowStockThreshold ?? 0),
         );
         const stockState = computeStockState(stockQty, maxThreshold);
+        // categorySlug holds the real category slug (e.g. "security-cameras");
+        // canonical href keys live on product.category.
         const categorySlug = categoryMap.get(product.category_id) ?? "cameras";
         const categoryKey = getCategoryKeyFromSlug(categorySlug);
 
@@ -726,7 +729,7 @@ export async function getStoreCatalog(
           priceIls: finalPrice,
           basePriceIls: productPrice,
           category: categoryKey,
-          categorySlug: categoryKey,
+          categorySlug: categorySlug,
           categoryLabel: categoryLabelByKey.get(categoryKey),
           subcategoryId: product.subcategory_id ?? undefined,
           subcategorySlug: childrenById.get(product.subcategory_id)?.key,

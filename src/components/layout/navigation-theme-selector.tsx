@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { Moon, Sun, SunMoon } from "lucide-react";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import {
+  cycleTheme,
+  nextTheme,
   transitionTheme,
   type ThemeMode,
 } from "@/components/motion/theme-transition";
@@ -25,7 +27,6 @@ function readTheme(): ThemeMode {
 
 const serverTheme = (): ThemeMode => "dark";
 
-/** One reading order and state contract across storefront and workspaces. */
 export function NavigationThemeSelector({
   locale,
   label,
@@ -48,11 +49,35 @@ export function NavigationThemeSelector({
     { value: "light", icon: Sun, label: he ? "מצב בהיר" : "Light theme" },
   ] as const;
 
+  if (!management) {
+    const Icon = theme === "light" ? Sun : theme === "medium" ? SunMoon : Moon;
+    const names = he
+      ? { light: "בהיר", medium: "ביניים", dark: "כהה" }
+      : { light: "Light", medium: "Medium", dark: "Dark" };
+    const next = names[nextTheme(theme)];
+    const title = he
+      ? `${label} · מצב ${names[theme]}. מעבר למצב ${next}`
+      : `${label} · ${names[theme]}. Switch to ${next}`;
+
+    return (
+      <button
+        type="button"
+        className="premium-theme-cycle premium-icon-button"
+        data-theme-cycle={theme}
+        aria-label={title}
+        title={title}
+        onClick={(event) =>
+          cycleTheme(readTheme(), event.currentTarget, settings)
+        }
+      >
+        <Icon size={19} aria-hidden="true" />
+      </button>
+    );
+  }
+
   return (
     <div
-      className={
-        management ? "mgmt-topbar__theme-selector" : "premium-theme-selector"
-      }
+      className="mgmt-topbar__theme-selector"
       role="group"
       aria-label={label}
       dir="ltr"
@@ -62,7 +87,7 @@ export function NavigationThemeSelector({
         <button
           key={value}
           type="button"
-          className={management ? "mgmt-topbar__theme-btn" : undefined}
+          className="mgmt-topbar__theme-btn"
           data-theme-option={value}
           aria-label={title}
           title={title}
@@ -71,7 +96,7 @@ export function NavigationThemeSelector({
             transitionTheme(value, event.currentTarget, settings)
           }
         >
-          <Icon size={management ? 18 : 16} aria-hidden="true" />
+          <Icon size={18} aria-hidden="true" />
         </button>
       ))}
     </div>

@@ -80,8 +80,11 @@ for (const locale of ["en", "he"] as const) {
       const vat = popup
         .locator("small")
         .filter({ hasText: rtl ? "ללא מע״מ" : "excl. VAT" });
-      await expect(vat).toHaveCSS("direction", direction);
-      await expect(vat.locator("bdi")).toHaveCSS("direction", "ltr");
+      // The VAT row is only rendered when a VAT rate exists for the product.
+      if (await vat.count()) {
+        await expect(vat).toHaveCSS("direction", direction);
+        await expect(vat.locator("bdi")).toHaveCSS("direction", "ltr");
+      }
       const code = popup.locator(".product-identifier-value").first();
       if (appearanceVersion === "2" && (await code.count())) {
         await expect(code).toHaveCSS("direction", "ltr");

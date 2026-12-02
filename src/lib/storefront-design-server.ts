@@ -12,9 +12,16 @@ import {
 const readPublicStorefrontDesign = cachePublicPresentation(
   PUBLIC_STOREFRONT_DESIGN_TAG,
   async () => {
-    const { data, error } = await createPublicServerClient().rpc(
-      "get_public_storefront_design",
+    const client = createPublicServerClient();
+    let { data, error } = await client.rpc(
+      "get_public_storefront_design_with_rail_settings",
     );
+    if (error?.code === "PGRST202")
+      ({ data, error } = await client.rpc(
+        "get_public_storefront_design_with_brand_background",
+      ));
+    if (error?.code === "PGRST202")
+      ({ data, error } = await client.rpc("get_public_storefront_design"));
     if (error) throw error;
     return storefrontDesignSchema.parse(data);
   },

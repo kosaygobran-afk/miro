@@ -26,6 +26,7 @@ import {
   accountDate,
   accountAmount,
 } from "@/lib/account-presentation";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 
 export async function AccountDashboard({
   locale,
@@ -258,7 +259,7 @@ export async function AccountDashboard({
                     className="account-saved-link"
                   >
                     <div className="aspect-video bg-surface-muted rounded-lg overflow-hidden relative mb-3">
-                      {item.imageUrl ? (
+                      {isAllowedProductImageSource(item.imageUrl) ? (
                         <RevealImage
                           src={item.imageUrl}
                           alt=""

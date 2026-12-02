@@ -28,7 +28,7 @@
     .mgmt-table,
     .mgmt-metric-card
   ) {
-  border-radius: 1.35rem;
+  border-radius: var(--radius-lg);
 }
 :root[data-appearance-version="2"] .mgmt-form-section {
   overflow: clip;

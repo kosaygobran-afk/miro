@@ -5,6 +5,8 @@ import { withLocale, type Locale } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { Mail, CheckCircle2, AlertCircle } from "lucide-react";
 
+type LoginStatus = "idle" | "submitting" | "success" | "error";
+
 interface LoginClientProps {
   locale: Locale;
   prefilledEmail?: string;
@@ -27,40 +29,44 @@ export function LoginClient({
     (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY),
   );
-  const [message, setMessage] = useState(
-    configured
-      ? locale === "he"
-        ? "התחברו באופן מאובטח לחשבון שלכם."
-        : "Sign in securely to your account."
-      : locale === "he"
-        ? "הכניסה לחשבון אינה זמינה כרגע."
-        : "Account access is currently unavailable.",
+  const welcomeMessage =
+    locale === "he"
+      ? "התחברו באופן מאובטח לחשבון שלכם."
+      : "Sign in securely to your account.";
+  const unavailableMessage =
+    locale === "he"
+      ? "הכניסה לחשבון אינה זמינה כרגע."
+      : "Account access is currently unavailable.";
+  const [status, setStatus] = useState<LoginStatus>(
+    configured ? "idle" : "error",
   );
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [message, setMessage] = useState(
+    configured ? welcomeMessage : unavailableMessage,
+  );
+
+  const redirectTarget = withLocale(
+    locale,
+    returnToCheckout ? "workspace?next=checkout" : "workspace",
+  );
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setIsSubmitting(true);
-    setShowSuccess(false);
-    setMessage(
-      locale === "he"
-        ? "התחברו באופן מאובטח לחשבון שלכם."
-        : "Sign in securely to your account.",
-    );
+    setStatus("submitting");
+    setMessage(welcomeMessage);
 
+    // Read form fields safely: missing or non-string entries are treated as empty.
     const formData = new FormData(event.currentTarget);
-    const values = Object.fromEntries(formData.entries()) as Record<
-      string,
-      string
-    >;
-    const email = prefilledEmail ?? (values.email ?? "").trim();
-    const password = values.password ?? "";
+    const emailRaw = formData.get("email");
+    const passwordRaw = formData.get("password");
+    const email =
+      prefilledEmail ?? (typeof emailRaw === "string" ? emailRaw.trim() : "");
+    const password = typeof passwordRaw === "string" ? passwordRaw : "";
 
     try {
       const supabase = createClient();
 
       if (!email || !password) {
+        setStatus("error");
         setMessage(
           locale === "he"
             ? "יש להזין דואר אלקטרוני וסיסמה."
@@ -74,11 +80,12 @@ export function LoginClient({
         password,
       });
       if (error) {
+        setStatus("error");
         setMessage(error.message);
         return;
       }
 
-      setShowSuccess(true);
+      setStatus("success");
       setMessage(
         locale === "he"
           ? "התחברת בהצלחה. מעבירים אותך לעמוד הבא…"
@@ -86,13 +93,9 @@ export function LoginClient({
       );
 
       // Read the authoritative role on a fresh server request after cookies land.
-      window.location.assign(
-        withLocale(
-          locale,
-          returnToCheckout ? "workspace?next=checkout" : "workspace",
-        ),
-      );
+      window.location.assign(redirectTarget);
     } catch (error) {
+      setStatus("error");
       setMessage(
         error instanceof Error
           ? error.message
@@ -100,10 +103,22 @@ export function LoginClient({
             ? "אירעה שגיאה. נסה שוב."
             : "Something went wrong. Please try again.",
       );
-    } finally {
-      setIsSubmitting(false);
     }
   };
+
+  const isError = status === "error";
+  const isSuccess = status === "success";
+  const alertIcon = isSuccess ? (
+    <CheckCircle2 className="w-4 h-4 shrink-0" />
+  ) : null;
+  const errorIcon = isError ? (
+    <AlertCircle className="w-4 h-4 shrink-0" />
+  ) : null;
+  const statusClass = isSuccess
+    ? "border-success-text/30 bg-success-text/10 text-success-text"
+    : isError
+      ? "border-error-text/30 bg-error-text/10 text-error-text"
+      : "border-border-subtle bg-surface-muted text-muted-foreground";
 
   // If email is prefilled, show only password field with email display
   if (prefilledEmail) {
@@ -140,47 +155,30 @@ export function LoginClient({
             autoComplete="current-password"
             required
             autoFocus
-            disabled={isSubmitting}
+            disabled={status === "submitting"}
           />
         </label>
 
         <button
           type="submit"
           className="miro-button miro-button-primary w-full disabled:cursor-not-allowed disabled:opacity-70"
-          disabled={isSubmitting || !configured}
+          disabled={status === "submitting" || !configured}
           aria-live="polite"
         >
-          {isSubmitting
+          {status === "submitting"
             ? locale === "he"
               ? "מתחבר..."
               : "Signing in..."
             : submitLabel}
         </button>
 
-        {/* Success/Error Message */}
+        {/* Status Message */}
         <div
           role="status"
-          className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${
-            showSuccess
-              ? "border-success-text/30 bg-success-text/10 text-success-text"
-              : message.includes("שגיאה") ||
-                  message.includes("error") ||
-                  message.includes("Error") ||
-                  message.includes("Invalid") ||
-                  message.includes("נכשל")
-                ? "border-error-text/30 bg-error-text/10 text-error-text"
-                : "border-border-subtle bg-surface-muted text-muted-foreground"
-          }`}
+          className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
         >
-          {showSuccess && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-          {!showSuccess &&
-            (message.includes("שגיאה") ||
-              message.includes("error") ||
-              message.includes("Error") ||
-              message.includes("Invalid") ||
-              message.includes("נכשל")) && (
-              <AlertCircle className="w-4 h-4 shrink-0" />
-            )}
+          {alertIcon}
+          {errorIcon}
           <span>{message}</span>
         </div>
       </form>
@@ -200,7 +198,7 @@ export function LoginClient({
           name="email"
           autoComplete="email"
           required
-          disabled={isSubmitting}
+          disabled={status === "submitting"}
         />
       </label>
 
@@ -214,17 +212,17 @@ export function LoginClient({
           name="password"
           autoComplete="current-password"
           required
-          disabled={isSubmitting}
+          disabled={status === "submitting"}
         />
       </label>
 
       <button
         type="submit"
         className="miro-button miro-button-primary w-full disabled:cursor-not-allowed disabled:opacity-70"
-        disabled={isSubmitting || !configured}
+        disabled={status === "submitting" || !configured}
         aria-live="polite"
       >
-        {isSubmitting
+        {status === "submitting"
           ? locale === "he"
             ? "מתחבר..."
             : "Signing in..."
@@ -233,27 +231,10 @@ export function LoginClient({
 
       <div
         role="status"
-        className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${
-          showSuccess
-            ? "border-success-text/30 bg-success-text/10 text-success-text"
-            : message.includes("שגיאה") ||
-                message.includes("error") ||
-                message.includes("Error") ||
-                message.includes("Invalid") ||
-                message.includes("נכשל")
-              ? "border-error-text/30 bg-error-text/10 text-error-text"
-              : "border-border-subtle bg-surface-muted text-muted-foreground"
-        }`}
+        className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
       >
-        {showSuccess && <CheckCircle2 className="w-4 h-4 shrink-0" />}
-        {!showSuccess &&
-          (message.includes("שגיאה") ||
-            message.includes("error") ||
-            message.includes("Error") ||
-            message.includes("Invalid") ||
-            message.includes("נכשל")) && (
-            <AlertCircle className="w-4 h-4 shrink-0" />
-          )}
+        {alertIcon}
+        {errorIcon}
         <span>{message}</span>
       </div>
     </form>

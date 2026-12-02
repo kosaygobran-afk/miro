@@ -81,7 +81,7 @@ for (const { path, method, tag, rpc, schema, fallback } of [
     path: "src/lib/storefront-design-server.ts",
     method: "getPublicStorefrontDesign",
     tag: "PUBLIC_STOREFRONT_DESIGN_TAG",
-    rpc: "get_public_storefront_design",
+    rpc: "get_public_storefront_design_with_rail_settings",
     schema: "./storefront-design",
     fallback: "defaultStorefrontDesign",
   },
@@ -185,11 +185,17 @@ for (const { path, schemaImport, schemaName, bodyKey, tagName } of [
         errorResponse: (_message, status) => ({ status }),
         mapPostgresError: () => ({ status: 500 }),
       },
-      [schemaImport]: { [schemaName]: schema },
+      [schemaImport]: { [schemaName]: schema, DEFAULT_RAIL_IDLE_SECONDS: 10 },
       "@/lib/appearance-presets": { appearancePresetSchema: schema },
       "@/lib/supabase/server": {
         createServerSupabaseClient: async () => ({
-          rpc: async () => {
+          rpc: async (name, args) => {
+            if (bodyKey === "design") {
+              assert.equal(name, "update_storefront_design_with_rail_settings");
+              assert.equal(args.p_rail_idle_seconds, 20);
+              assert.equal(args.p_dark_logo_background, "white");
+              assert.equal("railIdleSeconds" in args.p_value, false);
+            }
             writes++;
             return { data: "revision-2", error: sqlError };
           },
@@ -199,7 +205,10 @@ for (const { path, schemaImport, schemaName, bodyKey, tagName } of [
     });
     const request = {
       json: async () => ({
-        [bodyKey]: { public: true },
+        [bodyKey]:
+          bodyKey === "design"
+            ? { brands: { darkLogoBackground: "white" }, railIdleSeconds: 20 }
+            : { public: true },
         revision: "revision-1",
       }),
     };

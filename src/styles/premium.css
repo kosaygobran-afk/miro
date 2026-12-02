@@ -1,8 +1,5 @@
 /* Shared storefront geometry; colors inherit from the site theme. */
 :root {
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-  --radius-2xl: 1.5rem;
   --header-sticky-offset: 0;
 }
 
@@ -15,8 +12,9 @@ body {
 .miro-main {
   min-width: 0;
 }
-.miro-main:focus {
-  outline: none;
+.miro-main:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 .miro-button {
   border-radius: 0.9rem;

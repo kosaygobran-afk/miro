@@ -1,5 +1,6 @@
 // Disposable customer's own saved record only. Profile/request submissions are mocked;
 // no enquiries, orders, invoices, owner settings or catalog records are created/changed.
+import { selectPublicTheme } from "./lib/select-public-theme.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -85,11 +86,7 @@ try {
           "data-motion-ready",
           "true",
         );
-        await page.evaluate(
-          (theme) =>
-            document.querySelector(`[data-theme-option="${theme}"]`).click(),
-          theme,
-        );
+        await selectPublicTheme(page, theme);
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await expect(page.locator(".account-saved-card")).toHaveCount(1);
         assert.equal(

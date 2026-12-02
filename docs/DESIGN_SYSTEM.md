@@ -1,5 +1,11 @@
 # Design System
 
+## Responsive storefront navigation — 2026-12-02
+
+- The public header uses one theme button at every width. Activation cycles Light → Medium → Dark → Light, and the localized accessible name describes the current and next modes. The control uses the existing theme storage and motion settings. The management toolbar has its own direct theme controls.
+- Version 2 keeps Cart, Account, Language, Theme and Menu in a 44px compact action band. The portaled panel puts full-width search above destination tiles, then groups Wishlist, Account and the guest quote action. Tile order follows the reading direction of the locale. Tablets use a wider row and short landscape viewports place account and shopping actions alongside the destinations.
+- Opening by touch leaves search unfocused until tapped. Keyboard activation and Tab reach search, and Escape returns to the menu button. The panel retains document scrolling and safe-area clearance. Check both languages at narrow and rotated sizes in `tests/navbar-panels.spec.ts`.
+
 ## Storefront navbar icons — 2026-11-30
 
 - Version 2 shows a fixed 17px icon beside every destination label in the desktop navbar and the hamburger menu. Keep icons on the reading-start edge and let the localized label provide the accessible name.
@@ -43,7 +49,7 @@ Version 2 uses the same compact, wrapping variant tiles on the product page and 
 
 ## Contact page — 2026-11-27
 
-The Contact page preserves the published bilingual opening copy and places the enquiry form beside it on desktops and directly beneath it on phones. The mobile shortcut jumps to the configured direct channels. Phone and email values keep their LTR direction at the locale’s reading edge. Show the address, hours and each contact method only when the public projection supplies that value. The installation checklist follows the contact section and links to Services.
+The Contact page preserves the published bilingual opening copy and places the enquiry form beside it on desktops and directly beneath it on phones. The mobile shortcut jumps to the configured direct channels. The direct contact rows share centered labels and values, the same palette and a leading icon. Phone and email values keep their LTR direction. The address and hours use definition-list semantics and direction-isolated values. Render each row only when the public projection supplies its value. The installation checklist follows the contact section and links to Services.
 
 The shared layout lives in `experience.css`. Version 2 uses the framed icons, panel and width-dependent email/phone grid in the final `public-refinement.css` layer. Both appearances keep native field labels, a focusable error summary and confirmation, the message guidance and isolated product context. Preserve the existing enquiry endpoint, the optional phone field and the settings-backed contact details.
 
@@ -79,7 +85,9 @@ Keep the option name and stock text together beside the swatch at the locale’s
 
 ## Storefront category headlines and shopping feedback — 2026-11-24
 
-Version 2 presents the main category links, catalog filters and subcategories as single-line headlines. Separate adjacent labels with a one-em vertical rule. Underline the current selection, align counts with their labels and keep at least 44px of clickable height. Category bars share the Dark enhanced-glass surface with the navbar. At narrow widths the result count sits above its scrollable filter row.
+Version 2 presents the main category links, catalog filters and subcategories as single-line headlines. Fill the selected tab with storefront gold and use dark lettering. Place counts in compact inset badges and keep at least 44px of clickable height. The shared `HeadlineRail` sits directly on the category surface and inherits its palette. At narrow widths the result count sits above its scrollable filter row.
+
+The Collection filter row, pre-footer category links and category-page main and child rows use the same translucent scroll control below the headlines. When labels overflow, the scrollbar and direction controls appear on hover, keyboard focus or during touch or pen interaction. They hide again when the row is idle. People can use the scrollbar, drag a headline in either direction, swipe or navigate by keyboard. On overflowing Collection and main category rows, paired chevrons step through the labels by 80% of the viewport. Child rows keep their existing direction controls. Ordinary clicks still select filters or open category links. Scroll clearances leave focus outlines visible.
 
 In quick preview, the product name leads into the current price and availability, followed by the promotion and VAT details. Product codes follow the price. The gallery counter is plain text, the cart is a secondary action and the product link points in the locale’s reading direction. Shopping badges show the actual cart quantity and number of distinct saved products. The mobile menu includes the wishlist count. Button feedback follows the shared animation setting and the OS reduced-motion preference.
 

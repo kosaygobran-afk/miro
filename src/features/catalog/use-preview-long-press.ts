@@ -139,6 +139,7 @@ export function usePreviewLongPress(
         if (next.pointerId !== gesture.id || gesture.fired) return;
         const box = source.getBoundingClientRect();
         if (
+          source.closest("[data-rail-dragging]") ||
           Math.hypot(next.clientX - gesture.x, next.clientY - gesture.y) >
             MOVE_TOLERANCE ||
           next.clientX < box.left ||

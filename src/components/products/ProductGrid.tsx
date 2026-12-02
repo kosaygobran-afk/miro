@@ -9,6 +9,7 @@ export const ProductGrid = memo(function ProductGrid({
   emptyLabel = "No store items found.",
   locale = "en",
   savedProductIds = [],
+  eagerProductIds,
   mediaSizes,
   visibleCount = products.length,
   revealedFrom = null,
@@ -19,6 +20,7 @@ export const ProductGrid = memo(function ProductGrid({
   emptyLabel?: string;
   locale?: "he" | "en";
   savedProductIds?: string[];
+  eagerProductIds?: string[];
   mediaSizes?: string;
   visibleCount?: number;
   revealedFrom?: number | null;
@@ -34,6 +36,7 @@ export const ProductGrid = memo(function ProductGrid({
           actionLabel={actionLabel}
           locale={locale}
           isSaved={savedProductIds.includes(product.id)}
+          eager={eagerProductIds?.includes(product.id)}
           mediaSizes={mediaSizes}
           catalogBatch={
             index >= visibleCount

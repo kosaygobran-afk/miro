@@ -1,5 +1,6 @@
 // THEME_REVIEW=1 python3 scripts/verify-commerce-integration.py
 // The parent harness supplies an isolated app and synthetic customer/CEO accounts.
+import { selectPublicTheme } from "./lib/select-public-theme.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -132,18 +133,20 @@ try {
         "data-motion-ready",
         "true",
       );
-      const buttons = page.locator("[data-theme-option]:visible");
-      assert.deepEqual(
-        await buttons.evaluateAll((nodes) =>
-          nodes.map((n) => n.dataset.themeOption),
-        ),
-        themes,
+      const management = surface.route === "admin";
+      const controls = page.locator(
+        management
+          ? "[data-theme-option]:visible"
+          : "[data-theme-cycle]:visible",
       );
+      await expect(controls).toHaveCount(management ? 3 : 1);
       for (const theme of themes) {
         const label = [locale, surface.route, theme].join("-");
-        await page
-          .locator('[data-theme-option="' + theme + '"]:visible')
-          .click();
+        if (management) {
+          await page.locator(`[data-theme-option="${theme}"]:visible`).click();
+        } else {
+          await selectPublicTheme(page, theme);
+        }
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         const palette = await paletteAt(region);
         if (palettes[theme])

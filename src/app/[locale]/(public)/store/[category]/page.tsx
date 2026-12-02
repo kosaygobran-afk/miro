@@ -12,6 +12,7 @@ import { storeCopy } from "@/features/catalog/store-copy";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { getStoreCatalog, getStorePageData } from "@/lib/store-data";
+import { isLocale } from "@/lib/i18n";
 import { getCategoryKeyFromSlug } from "@/lib/catalog/routes";
 import { CategoryViewTracker } from "@/components/analytics/CategoryViewTracker";
 
@@ -27,7 +28,7 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { locale: rawLocale, category } = await params;
-  const locale = rawLocale === "en" ? "en" : "he";
+  const locale = isLocale(rawLocale) ? rawLocale : "he";
   const t = await getTranslations({ locale, namespace: "metadata.products" });
   const catalog = await getStoreCatalog(locale);
   const label =
@@ -51,7 +52,7 @@ export default async function CategoryPage({
 }: CategoryPageProps) {
   const [{ locale: rawLocale, category: rawCategory }, query] =
     await Promise.all([params, searchParams]);
-  const locale = rawLocale === "en" ? "en" : "he";
+  const locale = isLocale(rawLocale) ? rawLocale : "he";
   const category = getCategoryKeyFromSlug(rawCategory);
   const isCameraCategory = category === "cameras";
   const { viewer, catalog } = await getStorePageData(locale);

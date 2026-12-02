@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ProductVisual } from "@/components/products/ProductVisual";
 import { getProductVisualKind } from "./product-visual-kind";
 import type { Product } from "./product-data";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 
 export type ProductImageSubject = Pick<
   Product,
@@ -21,6 +22,7 @@ export function ProductMedia({
   onImageStatusChange,
   fallback,
   fetchPriority,
+  priority,
 }: {
   product: ProductImageSubject;
   src?: string;
@@ -31,11 +33,13 @@ export function ProductMedia({
   onImageStatusChange?: (status: ProductImageStatus) => void;
   fallback?: ReactNode;
   fetchPriority?: "high" | "low" | "auto";
+  priority?: boolean;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const safeSrc = isAllowedProductImageSource(src);
   const status: ProductImageStatus =
-    !src || failedSrc === src
+    !safeSrc || failedSrc === src
       ? "unavailable"
       : loadedSrc === src
         ? "ready"
@@ -46,12 +50,17 @@ export function ProductMedia({
   useEffect(() => {
     // Eager media must settle even if the image request or decode stalls.
     // Lazy catalog images keep their normal loading policy.
-    if (!src || loading !== "eager" || loadedSrc === src || failedSrc === src)
+    if (
+      !safeSrc ||
+      loading !== "eager" ||
+      loadedSrc === src ||
+      failedSrc === src
+    )
       return;
     const timer = window.setTimeout(() => setFailedSrc(src), 8_000);
     return () => window.clearTimeout(timer);
-  }, [src, loading, loadedSrc, failedSrc]);
-  return src && failedSrc !== src ? (
+  }, [src, safeSrc, loading, loadedSrc, failedSrc]);
+  return safeSrc && failedSrc !== src ? (
     <span className="sf-product-image-fit">
       <RevealImage
         src={src}
@@ -60,6 +69,7 @@ export function ProductMedia({
         sizes={sizes}
         loading={loading}
         fetchPriority={fetchPriority}
+        priority={priority}
         className={className}
         unoptimized={src.split(/[?#]/, 1)[0].toLowerCase().endsWith(".svg")}
         onDecoded={() => setLoadedSrc(src)}

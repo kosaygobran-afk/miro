@@ -35,9 +35,13 @@ async function gotoReady(page: Page, path: string) {
   );
 }
 
-async function observeMotion(page: Page, unsupported = false) {
+async function observeMotion(
+  page: Page,
+  unsupported = false,
+  initialTheme = "dark",
+) {
   await page.addInitScript(
-    ({ unsupported }) => {
+    ({ unsupported, initialTheme }) => {
       window.__motionProbe = { viewTransitions: 0, animations: [] };
       const animate = Element.prototype.animate;
       Element.prototype.animate = function (frames, options) {
@@ -66,9 +70,9 @@ async function observeMotion(page: Page, unsupported = false) {
           return start(update);
         };
       }
-      localStorage.setItem("miro-theme", "dark");
+      localStorage.setItem("miro-theme", initialTheme);
     },
-    { unsupported },
+    { unsupported, initialTheme },
   );
 }
 
@@ -90,9 +94,9 @@ async function settledTheme(page: Page, theme: string) {
     "data-motion-theme-transition",
     "true",
   );
-  await expect(page.locator(`[data-theme-option="${theme}"]`)).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  await expect(page.locator("[data-theme-cycle]")).toHaveAttribute(
+    "data-theme-cycle",
+    theme,
   );
 }
 
@@ -108,7 +112,7 @@ for (const { width, locale } of [
     await page.setViewportSize({ width, height: 800 });
     await observeMotion(page);
     await gotoReady(page, `/${locale}`);
-    const button = page.locator('[data-theme-option="light"]');
+    const button = page.locator("[data-theme-cycle]");
     await expect(button).toBeVisible();
     const box = await button.boundingBox();
     expect(box).not.toBeNull();
@@ -148,17 +152,15 @@ test("rapid theme changes settle on the last selection and every mode persists",
   await observeMotion(page);
   await gotoReady(page, "/en");
   await page.evaluate(() => {
-    for (const theme of ["light", "medium", "dark", "light"]) {
-      document
-        .querySelector<HTMLButtonElement>(`[data-theme-option="${theme}"]`)!
-        .click();
+    for (let index = 0; index < 4; index++) {
+      document.querySelector<HTMLButtonElement>("[data-theme-cycle]")!.click();
     }
   });
   await settledTheme(page, "light");
   // Stop the initialization probe from overwriting storage on future reloads.
   await page.evaluate(() => localStorage.setItem("miro-theme", "light"));
   for (const theme of ["medium", "dark", "light"]) {
-    await page.locator(`[data-theme-option="${theme}"]`).click();
+    await page.locator("[data-theme-cycle]").click();
     await settledTheme(page, theme);
     expect(await page.evaluate(() => localStorage.getItem("miro-theme"))).toBe(
       theme,
@@ -186,7 +188,7 @@ test("storefront language changes preserve each selected theme", async ({
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await gotoReady(page, "/en/about?navigation=theme");
   for (const theme of ["medium", "dark", "light"]) {
-    await page.locator(`[data-theme-option="${theme}"]`).click();
+    await page.locator("[data-theme-cycle]").click();
     await settledTheme(page, theme);
     for (const locale of ["he", "en"]) {
       await page.locator(".premium-language").click();
@@ -213,9 +215,7 @@ test("a theme choice saves before an anchored language switch", async ({
         skipTransition() {},
       }),
     });
-    document
-      .querySelector<HTMLButtonElement>('[data-theme-option="medium"]')!
-      .click();
+    document.querySelector<HTMLButtonElement>("[data-theme-cycle]")!.click();
     document.querySelector<HTMLButtonElement>(".premium-language")!.click();
   });
   await expect(page).toHaveURL("/he/about?navigation=theme#main-content");
@@ -225,9 +225,9 @@ test("a theme choice saves before an anchored language switch", async ({
 test("browsers without View Transitions still switch and persist themes", async ({
   page,
 }) => {
-  await observeMotion(page, true);
+  await observeMotion(page, true, "light");
   await gotoReady(page, "/en/contact");
-  await page.locator('[data-theme-option="medium"]').click();
+  await page.locator("[data-theme-cycle]").click();
   await settledTheme(page, "medium");
   await expect(page.locator("html")).not.toHaveAttribute(
     "data-motion-theme-fallback",
@@ -247,7 +247,7 @@ test("reduced motion switches immediately and keeps navigation feedback function
   await page.emulateMedia({ reducedMotion: "reduce" });
   await observeMotion(page);
   await gotoReady(page, "/en/contact");
-  await page.locator('[data-theme-option="light"]').click();
+  await page.locator("[data-theme-cycle]").click();
   await settledTheme(page, "light");
   expect(await page.evaluate(() => window.__motionProbe.viewTransitions)).toBe(
     0,
@@ -273,7 +273,7 @@ test("reduced motion switches immediately and keeps navigation feedback function
 test("all saved feature switches apply live and disabling motion preserves interactions", async ({
   page,
 }) => {
-  await observeMotion(page);
+  await observeMotion(page, false, "light");
   await gotoReady(page, "/en/contact");
   const settings = structuredClone(DEFAULT_ANIMATION_SETTINGS);
   for (const feature of ANIMATION_FEATURES)
@@ -297,7 +297,7 @@ test("all saved feature switches apply live and disabling motion preserves inter
       ),
     ),
   ).toBe("300ms");
-  await page.locator('[data-theme-option="medium"]').click();
+  await page.locator("[data-theme-cycle]").click();
   await settledTheme(page, "medium");
   expect(
     await page.evaluate(() => window.__motionProbe.animations.length),
@@ -315,7 +315,7 @@ test("all saved feature switches apply live and disabling motion preserves inter
   for (const feature of ANIMATION_FEATURES)
     settings.features[feature.key] = true;
   await applySettings(page, settings);
-  await page.locator('[data-theme-option="dark"]').click();
+  await page.locator("[data-theme-cycle]").click();
   await settledTheme(page, "dark");
   expect(await page.evaluate(() => window.__motionProbe.viewTransitions)).toBe(
     0,

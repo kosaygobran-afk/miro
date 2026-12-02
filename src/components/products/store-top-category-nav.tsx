@@ -41,11 +41,13 @@ export function StoreTopCategoryNav({
               <div className={styles.card}>
                 <div className={styles.frame} aria-hidden="true">
                   {artwork?.imageUrl ? (
+                    // Above-fold category artwork: paint with the first tile.
                     <Image
                       src={artwork.imageUrl}
                       alt=""
                       width={960}
                       height={640}
+                      loading="eager"
                       className={styles.photo}
                       unoptimized
                     />

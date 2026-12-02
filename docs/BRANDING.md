@@ -24,8 +24,9 @@ owner's launch responsibility.
   there are no embedded raster images, SVG text, external fonts or foreignObject.
 - `src/components/brand/brand.module.css` owns logo sizing, theme-aware ink,
   no-mirror behavior and navbar centering. The logo link is flex-centered without
-  an inline baseline gap. At 320px the public navbar uses the matching compact
-  mark so the menu and account/cart/language/theme controls remain reachable.
+  an inline baseline gap. At 320px the Version 2 public navbar scales the full
+  wordmark to 64px to fit beside the single theme button and other controls.
+  Version 1 retains the compact mark at that width.
 - `node scripts/generate-brand-assets.mjs` deterministically exports the same
   outlines as `public/images/brand/miro-group.svg` (light ink),
   `miro-group-dark-ink.svg`, and `miro-group-hero.svg`. It also regenerates the

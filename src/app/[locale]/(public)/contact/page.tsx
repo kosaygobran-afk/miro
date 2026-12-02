@@ -120,6 +120,10 @@ export default async function ContactPage({
 
   const address = he ? contactConfig.addressHe : contactConfig.addressEn;
   const hours = he ? contactConfig.hoursHe : contactConfig.hoursEn;
+  const details = [
+    { label: t("addressLabel"), value: address, Icon: MapPin },
+    { label: t("hoursLabel"), value: hours, Icon: Clock },
+  ];
   const { phone, phoneHref, whatsapp, email } = contactConfig;
   const methods = [
     ...(phone && phoneHref
@@ -209,60 +213,50 @@ export default async function ContactPage({
             aria-labelledby="contact-direct-title"
           >
             <h2 id="contact-direct-title">{t("directTitle")}</h2>
-            {methods.length > 0 ? (
-              <ul className="experience-contact-methods" role="list">
-                {methods.map(
-                  ({ label, value, valueDirection, href, Icon, external }) => (
-                    <li key={href}>
-                      <a
-                        href={href}
-                        target={external ? "_blank" : undefined}
-                        rel={external ? "noopener noreferrer" : undefined}
-                      >
-                        <span className="experience-contact-icon">
-                          <Icon aria-hidden="true" />
-                        </span>
-                        <span className="experience-contact-method-copy">
-                          <strong>{label}</strong>
-                          <bdi dir={valueDirection}>{value}</bdi>
-                        </span>
-                        {external ? (
-                          <ExternalLink className="size-4" aria-hidden="true" />
-                        ) : (
-                          <DirectionArrow locale={locale} />
-                        )}
-                      </a>
-                    </li>
-                  ),
-                )}
-              </ul>
-            ) : null}
-            {address || hours ? (
-              <dl className="experience-contact-details">
-                {address ? (
-                  <div>
-                    <dt>
-                      <MapPin aria-hidden="true" />
-                      {t("addressLabel")}
-                    </dt>
-                    <dd>
-                      <bdi>{address}</bdi>
-                    </dd>
-                  </div>
-                ) : null}
-                {hours ? (
-                  <div>
-                    <dt>
-                      <Clock aria-hidden="true" />
-                      {t("hoursLabel")}
-                    </dt>
-                    <dd>
-                      <bdi>{hours}</bdi>
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            ) : null}
+            <ul className="experience-contact-methods" role="list">
+              {methods.map(
+                ({ label, value, valueDirection, href, Icon, external }) => (
+                  <li key={href}>
+                    <a
+                      className="experience-contact-row"
+                      href={href}
+                      target={external ? "_blank" : undefined}
+                      rel={external ? "noopener noreferrer" : undefined}
+                    >
+                      <span className="experience-contact-icon">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <span className="experience-contact-method-copy">
+                        <strong>{label}</strong>
+                        <bdi dir={valueDirection}>{value}</bdi>
+                      </span>
+                      {external ? (
+                        <ExternalLink className="size-4" aria-hidden="true" />
+                      ) : (
+                        <DirectionArrow locale={locale} />
+                      )}
+                    </a>
+                  </li>
+                ),
+              )}
+              {details.map(({ label, value, Icon }) =>
+                value ? (
+                  <li key={label}>
+                    <div className="experience-contact-row">
+                      <span className="experience-contact-icon">
+                        <Icon aria-hidden="true" />
+                      </span>
+                      <dl className="experience-contact-method-copy">
+                        <dt>{label}</dt>
+                        <dd>
+                          <bdi>{value}</bdi>
+                        </dd>
+                      </dl>
+                    </div>
+                  </li>
+                ) : null,
+              )}
+            </ul>
           </section>
         ) : null}
         <section

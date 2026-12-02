@@ -1,45 +1,41 @@
 import Link from "@/components/motion/motion-link";
 import { ArrowLeft, ArrowRight, MessageSquareText } from "lucide-react";
 import { withLocale, type Locale } from "@/lib/i18n";
+import { getTranslations } from "next-intl/server";
 import { Brand } from "@/components/layout/brand";
 
-export function Footer({ locale }: { locale: Locale }) {
+export async function Footer({ locale }: { locale: Locale }) {
+  const t = await getTranslations({ locale, namespace: "layout" });
   const he = locale === "he";
   const Arrow = he ? ArrowLeft : ArrowRight;
+  const year = new Date().getFullYear();
   const links = [
-    ["", he ? "חנות המוצרים" : "Explore the store"],
-    ["services", he ? "הפתרונות שלנו" : "Our solutions"],
-    ["home", he ? "בית" : "Home"],
-    ["about", he ? "אודותינו" : "About us"],
-    ["contact", he ? "צרו קשר" : "Contact us"],
+    ["", t("footer.links.store")],
+    ["services", t("footer.links.services")],
+    ["home", t("footer.links.home")],
+    ["about", t("footer.links.about")],
+    ["contact", t("footer.links.contact")],
   ];
   const legal = [
-    ["privacy", he ? "פרטיות" : "Privacy"],
-    ["terms", he ? "תנאי שימוש" : "Terms"],
-    ["accessibility", he ? "נגישות" : "Accessibility"],
+    ["privacy", t("footer.links.privacy")],
+    ["terms", t("footer.links.terms")],
+    ["accessibility", t("footer.links.accessibility")],
   ];
   return (
     <footer className="miro-footer premium-footer" suppressHydrationWarning>
       <div className="miro-container premium-footer-main">
         <div className="premium-footer-brand">
-          <Link
-            href={withLocale(locale)}
-            aria-label={he ? "דף הבית של מירו גרופ" : "MIRO Group home"}
-          >
+          <Link href={withLocale(locale)} aria-label={t("header.homeLabel")}>
             <Brand locale={locale} />
           </Link>
-          <p>
-            {he
-              ? "מחברים בין טכנולוגיה, אנשים ושקט נפשי. פתרונות מיגון ותקשורת שנבנים סביב המקום שלכם."
-              : "Connecting technology, people, and peace of mind. Security and communication solutions built around your space."}
-          </p>
+          <p>{t("footer.brandDescription")}</p>
           <span className="premium-footer-motto" dir="ltr">
             A SAFER, SMARTER EVERYDAY.
           </span>
         </div>
         <div className="premium-footer-column">
-          <h2>{he ? "מכירים את מירו גרופ" : "Discover MIRO Group"}</h2>
-          <nav aria-label={he ? "ניווט תחתון" : "Footer navigation"}>
+          <h2>{t("footer.discover")}</h2>
+          <nav aria-label={t("footer.navLabel")}>
             {links.map(([path, label]) => (
               <Link key={path} href={withLocale(locale, path)}>
                 {label}
@@ -49,31 +45,20 @@ export function Footer({ locale }: { locale: Locale }) {
         </div>
         <div className="premium-footer-column premium-footer-consult">
           <MessageSquareText size={25} strokeWidth={1.5} aria-hidden="true" />
-          <h2>
-            {he ? "מתחילים בשיחה טובה." : "It starts with a conversation."}
-          </h2>
-          <p>
-            {he
-              ? "בית חדש, עסק בצמיחה או שדרוג מערכת קיימת — בואו נמצא את הכיוון המתאים."
-              : "A new home, a growing business, or an existing system. Let’s find the right direction."}
-          </p>
+          <h2>{t("footer.consult.title")}</h2>
+          <p>{t("footer.consult.text")}</p>
           <Link href={withLocale(locale, "contact")}>
-            {he ? "נדבר על הפרויקט שלכם" : "Tell us about your project"}
+            {t("footer.consult.cta")}
             <Arrow size={16} aria-hidden="true" />
           </Link>
         </div>
       </div>
       <div className="premium-footer-bottom">
         <div className="miro-container">
-          <span>
-            © {new Date().getFullYear()}{" "}
-            {he
-              ? "מירו גרופ. מערכות מיגון ותקשורת."
-              : "MIRO Group. Security & Communications."}
-          </span>
+          <span>{t("footer.copyright", { year })}</span>
           <nav
             className="premium-footer-legal"
-            aria-label={he ? "מידע משפטי ונגישות" : "Legal and accessibility"}
+            aria-label={t("footer.legalLabel")}
           >
             {legal.map(([path, label]) => (
               <Link key={path} href={withLocale(locale, path)}>
@@ -82,9 +67,7 @@ export function Footer({ locale }: { locale: Locale }) {
             ))}
           </nav>
           <span className="premium-preview-label">
-            {he
-              ? "תצוגה מקדימה · תוכן להמחשה"
-              : "Design preview · Illustrative content"}
+            {t("footer.previewLabel")}
           </span>
         </div>
       </div>

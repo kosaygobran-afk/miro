@@ -84,6 +84,7 @@ export function HeaderClient({
   const productsMenu = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const mobileNavigationRef = useRef<HTMLDivElement>(null);
+  const focusMenuOnOpen = useRef(false);
   const he = locale === "he";
   const Arrow = he ? ArrowLeft : ArrowRight;
   const productsHref = withLocale(locale);
@@ -168,6 +169,16 @@ export function HeaderClient({
     };
   }, []);
 
+  // Keyboard activation enters the panel. A tap leaves search unfocused so
+  // opening the menu does not bring up a phone's software keyboard.
+  useEffect(() => {
+    if (!open || !focusMenuOnOpen.current) return;
+    const focusable = mobileNavigationRef.current?.querySelector<HTMLElement>(
+      "input, a[href], button",
+    );
+    focusable?.focus({ preventScroll: true });
+  }, [open]);
+
   useEffect(() => {
     if (!open && !productsOpen) return;
     function onKeyDown(event: KeyboardEvent) {
@@ -223,9 +234,9 @@ export function HeaderClient({
     const desktop = window.matchMedia("(min-width: 1200px)");
     const collapse = () => {
       if (!desktop.matches) return;
-      const focusWasInside = mobileNavigationRef.current?.contains(
-        document.activeElement,
-      );
+      const focusWasInside =
+        mobileNavigationRef.current?.contains(document.activeElement) ||
+        document.activeElement === menuButton.current;
       setOpen(false);
       if (focusWasInside)
         headerRef.current
@@ -451,8 +462,7 @@ export function HeaderClient({
                   closeNavigation();
                   switchNavigationLocale(pathname, he ? "en" : "he", router);
                 }}
-                aria-label={he ? "Switch to English" : "מעבר לעברית"}
-                title={he ? "Switch to English" : "מעבר לעברית"}
+                aria-label={he ? "EN — Switch to English" : "עב — מעבר לעברית"}
               >
                 {he ? "EN" : "עב"}
               </button>
@@ -470,7 +480,12 @@ export function HeaderClient({
               }
               aria-expanded={open}
               aria-controls="mobile-navigation"
-              onClick={() => setOpen((current) => !current)}
+              onClick={(event) => {
+                focusMenuOnOpen.current = event.detail === 0;
+                if (!open && !focusMenuOnOpen.current)
+                  event.currentTarget.focus({ preventScroll: true });
+                setOpen(!open);
+              }}
               onKeyDown={(event) => {
                 if (
                   !open ||
@@ -497,6 +512,8 @@ export function HeaderClient({
             <div
               id="mobile-navigation"
               ref={mobileNavigationRef}
+              role="region"
+              aria-label={labels.navLabel}
               className="premium-mobile-navigation"
               suppressHydrationWarning
               onKeyDown={(event) => {
@@ -530,47 +547,50 @@ export function HeaderClient({
                   setOpen(false);
               }}
             >
-              <div className="miro-container">
+              <div className="miro-container premium-mobile-navigation-inner">
                 <NavbarProductSearch
                   locale={locale}
                   className="premium-mobile-search"
                   onNavigate={closeNavigation}
                 />
                 <nav aria-label={labels.navLabel}>{navLinksView(true)}</nav>
-                <div className="premium-mobile-shortcuts">
-                  <HeaderShoppingLink
-                    destination="wishlist"
-                    locale={locale}
-                    current={pathname === withLocale(locale, "wishlist")}
-                    inMenu
-                    onNavigate={closeNavigation}
-                  />
-                  <AccountMenu
-                    locale={locale}
-                    labels={{
-                      account: labels.actions.account,
-                      logout: labels.actions.logout,
-                      switchToStorefront: labels.actions.switchToStorefront,
-                      manageAccount: labels.actions.manageAccount,
-                      workerArea: labels.actions.workerArea,
-                      adminConsole: labels.actions.adminConsole,
-                      myAccount: labels.actions.myAccount,
-                      userMenu: labels.actions.userMenu,
-                      roleBadge: labels.actions.roleBadge,
-                    }}
-                    onNavigate={closeNavigation}
-                  />
+                <div className="premium-mobile-utilities">
+                  <div className="premium-mobile-shortcuts">
+                    <HeaderShoppingLink
+                      destination="wishlist"
+                      locale={locale}
+                      current={pathname === withLocale(locale, "wishlist")}
+                      inMenu
+                      onNavigate={closeNavigation}
+                    />
+                    <AccountMenu
+                      locale={locale}
+                      menuShortcut={animationSettings.appearanceVersion === "2"}
+                      labels={{
+                        account: labels.actions.account,
+                        logout: labels.actions.logout,
+                        switchToStorefront: labels.actions.switchToStorefront,
+                        manageAccount: labels.actions.manageAccount,
+                        workerArea: labels.actions.workerArea,
+                        adminConsole: labels.actions.adminConsole,
+                        myAccount: labels.actions.myAccount,
+                        userMenu: labels.actions.userMenu,
+                        roleBadge: labels.actions.roleBadge,
+                      }}
+                      onNavigate={closeNavigation}
+                    />
+                  </div>
+                  {showGuestLinks && (
+                    <Link
+                      href={withLocale(locale, "contact")}
+                      className="miro-button miro-button-primary"
+                      onClick={closeNavigation}
+                    >
+                      <span>{labels.actions.requestQuote}</span>
+                      <Check size={16} aria-hidden="true" />
+                    </Link>
+                  )}
                 </div>
-                {showGuestLinks && (
-                  <Link
-                    href={withLocale(locale, "contact")}
-                    className="miro-button miro-button-primary"
-                    onClick={closeNavigation}
-                  >
-                    <span>{labels.actions.requestQuote}</span>
-                    <Check size={16} aria-hidden="true" />
-                  </Link>
-                )}
               </div>
             </div>,
             document.body,

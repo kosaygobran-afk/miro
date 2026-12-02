@@ -31,11 +31,13 @@ export function AccountMenu({
   locale,
   labels,
   compact = false,
+  menuShortcut = false,
   onNavigate,
 }: {
   locale: Locale;
   labels: AccountMenuLabels;
   compact?: boolean;
+  menuShortcut?: boolean;
   onNavigate?: () => void;
 }) {
   const animationSettings = useAnimationSettings();
@@ -195,17 +197,18 @@ export function AccountMenu({
         ref={buttonRef}
         type="button"
         className={`premium-account-trigger ${compact ? "compact" : ""}`}
-        aria-label={labels.userMenu}
+        aria-label={menuShortcut ? labels.account : labels.userMenu}
         aria-expanded={open}
         aria-controls={open ? dropdownId : undefined}
         aria-haspopup="menu"
         onClick={() => setOpen(!open)}
       >
         <UserRound size={19} aria-hidden="true" />
-        {!compact && session.name && (
+        {menuShortcut && <span>{labels.account}</span>}
+        {!compact && !menuShortcut && session.name && (
           <span className="premium-account-name">{session.name}</span>
         )}
-        {!compact && role && (
+        {!compact && !menuShortcut && role && (
           <span className="premium-role-badge">
             {labels.roleBadge.replace("{role}", roleLabel(role, locale))}
           </span>

@@ -46,7 +46,7 @@ export function AnimationProvider({
       finishThemeTransition();
     if (reduced || !current.enabled || !current.features.themeIcon) {
       document
-        .querySelectorAll("[data-theme-option] svg")
+        .querySelectorAll(":is([data-theme-option], [data-theme-cycle]) svg")
         .forEach((icon) =>
           icon.getAnimations().forEach((animation) => animation.cancel()),
         );

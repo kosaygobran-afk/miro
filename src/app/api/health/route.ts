@@ -10,7 +10,6 @@ export const dynamic = "force-dynamic";
 // traces. The database ping reuses the public store_catalog_version read
 // grant, so no privileged access is involved and an RLS-outage is detectable.
 export async function GET() {
-  const startedAt = Date.now();
   let database: "ok" | "unavailable" = "unavailable";
   let catalogVersion: number | null = null;
   try {
@@ -35,12 +34,8 @@ export async function GET() {
       catalog_version: catalogVersion,
       commerce: {
         configured: commerce.configured,
-        environment: commerce.environment,
         official_issuance_enabled: commerce.official_issuance_enabled,
       },
-      latency_ms: Date.now() - startedAt,
-      uptime_seconds: Math.floor(process.uptime()),
-      timestamp: new Date().toISOString(),
     },
     {
       status: ok ? 200 : 503,

@@ -14,6 +14,7 @@ import {
 import Link from "@/components/motion/motion-link";
 import { beginNavigation } from "@/components/motion/navigation-events";
 import { withLocale, type Locale } from "@/lib/i18n";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import {
   PRODUCT_SEARCH_LIMIT,
   PRODUCT_SEARCH_QUERY_MAX_LENGTH,
@@ -62,7 +63,7 @@ type SearchResponse = {
 
 function ProductThumbnail({ src }: { src: string | null }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const safeSrc = src && (/^https:\/\//i.test(src) || /^\/[^/\\]/.test(src));
+  const safeSrc = isAllowedProductImageSource(src);
   return (
     <span className={styles.thumbnail} aria-hidden="true">
       {safeSrc && src !== failedSrc ? (
