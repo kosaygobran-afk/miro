@@ -10,7 +10,7 @@
     "start": "next start",
     "lint": "eslint . --ext .ts,.tsx,.js,.jsx --max-warnings=0",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test tests/unit",
+    "test:unit": "node --test \"tests/unit/*.test.mjs\"",
     "test:database": "python3 scripts/verify-database.py",
     "format:check": "prettier --check .",
     "format:write": "prettier --write .",
