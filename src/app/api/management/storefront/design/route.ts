@@ -25,7 +25,10 @@ export async function GET(request: Request) {
     data
       ? {
           ...data.value,
-          railIdleSeconds: data.rail_idle_seconds ?? DEFAULT_RAIL_IDLE_SECONDS,
+          railIdleSeconds:
+            data.rail_idle_seconds_precise ??
+            data.rail_idle_seconds ??
+            DEFAULT_RAIL_IDLE_SECONDS,
           brands: {
             ...data.value?.brands,
             darkLogoBackground: data.dark_logo_background ?? "theme",
@@ -71,14 +74,23 @@ export async function PUT(request: Request) {
     p_value: { ...design, brands },
     p_revision: parsed.data.revision,
   };
-  let result =
-    railIdleSeconds === undefined
-      ? null
-      : await client.rpc("update_storefront_design_with_rail_settings", {
-          ...args,
-          p_dark_logo_background: darkLogoBackground ?? null,
-          p_rail_idle_seconds: railIdleSeconds,
-        });
+  const railArgs = {
+    ...args,
+    p_dark_logo_background: darkLogoBackground ?? null,
+    p_rail_idle_seconds: railIdleSeconds,
+  };
+  let result = null;
+  if (railIdleSeconds !== undefined) {
+    result = await client.rpc(
+      "update_storefront_design_with_fractional_rail_settings",
+      railArgs,
+    );
+    if (result.error?.code === "PGRST202" && Number.isInteger(railIdleSeconds))
+      result = await client.rpc(
+        "update_storefront_design_with_rail_settings",
+        railArgs,
+      );
+  }
   if (
     result?.error?.code === "PGRST202" &&
     railIdleSeconds !== DEFAULT_RAIL_IDLE_SECONDS

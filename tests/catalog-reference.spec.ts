@@ -392,7 +392,13 @@ for (const locale of ["he", "en"] as const) {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 900 });
-    await page.goto(`/${locale}/store/networkGear`);
+    await page.goto(`/${locale}`);
+    const href = await page
+      .locator(".sf-departments .sf-department")
+      .last()
+      .getAttribute("href");
+    expect(href).toBeTruthy();
+    await page.goto(href!);
     await expect(page.locator("html")).toHaveAttribute(
       "data-motion-ready",
       "true",
@@ -408,16 +414,17 @@ for (const locale of ["he", "en"] as const) {
     await apply("1");
     const roots = page.locator(".sf-departments-collapsible");
     await expect(roots.locator(".sf-department")).toHaveCount(1);
-    await expect(roots.getByRole("button")).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    await expect(
+      roots.locator(".sf-departments-controls button"),
+    ).toHaveAttribute("aria-expanded", "false");
     await expect(page.locator(".sf-reference-card")).toHaveCount(0);
     await apply("2");
     await expect
       .poll(() => roots.locator(".sf-department").count())
       .toBeGreaterThan(1);
-    await expect(roots.getByRole("button")).toHaveCount(0);
+    await expect(roots.locator(".sf-departments-controls button")).toHaveCount(
+      0,
+    );
     const visible = await roots
       .locator('[aria-current="page"]')
       .evaluate((element) => {

@@ -121,6 +121,7 @@ function pages(serviceExports) {
   const imports = {
     "react/jsx-runtime": jsx,
     react: { Suspense: () => null },
+    "next/server": { connection: async () => {} },
     "next/navigation": {
       notFound() {
         notFoundCalls++;
@@ -166,7 +167,6 @@ test("service detail + metadata and list show retry availability instead of fals
     assert.doesNotMatch(metadata.title, /not found/i);
     const list = await route.list.PublishedServiceGrid({
       locale,
-      services: exports.getPublishedServices(),
     });
     assert.equal(list.type, route.ServicesUnavailable);
     assert.equal(route.notFoundCalls(), 0);
@@ -185,7 +185,6 @@ test("a genuinely missing service still renders 404 and successful empty listing
   assert.equal(route.notFoundCalls(), 1);
   const empty = await route.list.PublishedServiceGrid({
     locale: "en",
-    services: Promise.resolve([]),
   });
   assert.equal(empty.type, "p");
   assert.equal(empty.props.role, "status");

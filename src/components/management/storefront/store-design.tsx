@@ -23,6 +23,7 @@ import {
   DEFAULT_RAIL_IDLE_SECONDS,
   MIN_RAIL_IDLE_SECONDS,
   MAX_RAIL_IDLE_SECONDS,
+  RAIL_IDLE_SECONDS_STEP,
   defaultStorefrontDesign,
   type StorefrontDesign,
 } from "@/lib/storefront-design";
@@ -770,7 +771,7 @@ export function StoreDesign({
                   type="number"
                   min={MIN_RAIL_IDLE_SECONDS}
                   max={MAX_RAIL_IDLE_SECONDS}
-                  step={1}
+                  step={RAIL_IDLE_SECONDS_STEP}
                   value={design.railIdleSeconds ?? DEFAULT_RAIL_IDLE_SECONDS}
                   onChange={(event) =>
                     setDesign({

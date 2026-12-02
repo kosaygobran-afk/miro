@@ -144,6 +144,7 @@ export default async function HomePage({ params }: Props) {
                       src={`/images/store-design/hero-${item.image}.webp`}
                       alt=""
                       fill
+                      loading="eager"
                       sizes="(max-width: 700px) 95vw, 32vw"
                     />
                   </div>

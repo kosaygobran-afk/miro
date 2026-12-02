@@ -458,6 +458,10 @@ try {
   await expect
     .poll(() => page.evaluate(() => document.fullscreenElement === null))
     .toBe(true);
+  await posWindow
+    .getByRole("button", { name: "Close POS", exact: true })
+    .click();
+  await expect(posWindow).toBeHidden();
   // Exercise the expense form in the rendered workspace, then read its persisted row via the real API.
   await page.setViewportSize({ width: 1440, height: 900 });
   await navigateWorkspace(page, `${base}/en/admin/expenses?__qa_theme=dark`);
@@ -467,15 +471,21 @@ try {
     .waitFor({ state: "visible", timeout: 15000 });
   await page.getByRole("button", { name: "New expense", exact: true }).click();
   await page
-    .getByLabel("Supplier name", { exact: true })
+    .getByRole("textbox", { name: "Supplier name", exact: true })
     .fill("Browser Fixture Supplier");
-  await page.getByLabel("Expense date", { exact: true }).fill("2026-10-06");
-  await page.getByLabel("Accounting category", { exact: true }).fill("office");
+  await page.getByLabel("Expense date").fill("2026-10-06");
   await page
-    .getByLabel("Item description", { exact: true })
+    .getByRole("textbox", { name: "Accounting category", exact: true })
+    .fill("office");
+  await page
+    .getByRole("textbox", { name: "Item description", exact: true })
     .fill("Browser UI test service");
-  await page.getByLabel("Net (ILS)", { exact: true }).fill("50.00");
-  await page.getByLabel("VAT (ILS)", { exact: true }).fill("9.00");
+  await page
+    .getByRole("textbox", { name: "Net (ILS)", exact: true })
+    .fill("50.00");
+  await page
+    .getByRole("textbox", { name: "VAT (ILS)", exact: true })
+    .fill("9.00");
   await page.getByRole("button", { name: "Save draft", exact: true }).click();
   await page
     .getByRole("status")
@@ -483,7 +493,7 @@ try {
     .waitFor({ state: "visible", timeout: 15000 });
   const browserRead = await page.evaluate(async () => {
     const response = await fetch(
-      "/api/management/commerce/expenses?status=draft&search=Browser%20UI%20test",
+      "/api/management/commerce/expenses?status=draft&search=Browser%20Fixture%20Supplier",
       { cache: "no-store" },
     );
     return { status: response.status, body: await response.json() };
@@ -495,35 +505,47 @@ try {
   );
   assert.ok(
     browserRead.body.rows.some(
-      (row) => row.supplier_snapshot?.name === "Browser Fixture Supplier",
+      (row) =>
+        row.supplier_snapshot?.name === "Browser Fixture Supplier" &&
+        row.gross_agorot === 5900,
     ),
     "UI expense was not persisted through Next API and PostgreSQL",
   );
-  await navigateWorkspace(page, `${base}/en/admin/cash?__qa_theme=dark`);
-  await page.getByLabel("Opening float (ILS)", { exact: true }).fill("100.00");
-  await page
+  // Keep persisted floating-tool state from the POS checks out of the cash workflow.
+  const cashPage = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+  });
+  cashPage.on("pageerror", (error) => pageErrors.push(error.message));
+  await cashPage.context().addCookies(await context.cookies(base));
+  await navigateWorkspace(cashPage, `${base}/en/admin/cash?__qa_theme=dark`);
+  await cashPage
+    .getByRole("textbox", { name: "Opening float (ILS)", exact: true })
+    .fill("100.00");
+  await cashPage
     .getByRole("button", { name: "Open cash shift", exact: true })
     .click();
-  await page
+  await cashPage
     .getByText("Manual cash movement", { exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
-  await page
+  await cashPage
     .getByLabel("Movement type", { exact: true })
     .selectOption("correction");
-  await page
+  await cashPage
     .getByLabel("Correction direction", { exact: true })
     .selectOption("decrease");
-  await page.getByLabel("Amount (ILS)", { exact: true }).fill("5.00");
-  await page
-    .getByLabel("Reason", { exact: true })
+  await cashPage
+    .getByRole("textbox", { name: "Amount (ILS)", exact: true })
+    .fill("5.00");
+  await cashPage
+    .getByRole("textbox", { name: "Reason", exact: true })
     .fill("Browser count correction");
-  await page
+  await cashPage
     .getByRole("button", { name: "Record movement", exact: true })
     .click();
-  await page
+  await cashPage
     .getByText("The server confirmed the action.", { exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
-  const cashRead = await page.evaluate(async () => {
+  const cashRead = await cashPage.evaluate(async () => {
     const r = await fetch("/api/management/commerce/cash", {
       cache: "no-store",
     });

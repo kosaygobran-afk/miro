@@ -6,25 +6,29 @@ test.describe("Storefront merchandising interactions", () => {
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
   });
 
-  test("cards place VAT pricing and accessible stock beneath the photo", async ({
+  test("priced cards place accessible stock and SKU beneath the photo", async ({
     page,
   }) => {
     await page.goto("/en/store");
-    const card = page.locator(".sf-product-card").first();
+    const card = page
+      .locator(".sf-catalog-grid .sf-product-card")
+      .filter({ has: page.locator(".sf-card-vat") })
+      .filter({ has: page.locator(".sf-stock-indicator") })
+      .first();
     await expect(card).toBeVisible();
     await expect(card.locator(".sf-card-vat")).toHaveCount(1);
     await expect(card.locator(".sf-card-vat")).toContainText("incl. VAT");
     await expect(card.locator(".sf-card-specifications")).toHaveCount(0);
-    await expect(
-      card.locator(".sf-card-identifiers-section .sf-card-identifiers"),
-    ).toBeVisible();
+    const identifiers = card.locator(".sf-card-meta-band");
+    await expect(identifiers).toBeVisible();
+    await expect(identifiers.locator(".sf-card-sku")).toBeVisible();
     const purchaseBand = card.locator(
       ".sf-card-media-tools > .sf-card-purchase-band",
     );
     await expect(purchaseBand.locator(".sf-card-price-main")).toHaveCount(1);
     await expect(purchaseBand.locator(".sf-card-vat")).toHaveCount(1);
     await expect(card.locator(".sf-product-price")).toHaveCount(0);
-    const indicator = purchaseBand.locator(".sf-stock-indicator");
+    const indicator = identifiers.locator(".sf-stock-indicator");
     const count = Number(
       await indicator.locator(".sf-stock-indicator__number").textContent(),
     );
@@ -144,7 +148,9 @@ test.describe("Storefront merchandising interactions", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/he/store");
-    const quickPreview = page.locator(".sf-product-quick-preview").first();
+    const quickPreview = page
+      .locator(".sf-catalog-grid .sf-product-quick-preview")
+      .first();
     await expect(quickPreview).toBeVisible();
     await quickPreview.click();
     await expect(page.locator(".sf-hover-preview")).toBeVisible();

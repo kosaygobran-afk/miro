@@ -60,7 +60,7 @@ for (const locale of ["en", "he"]) {
       await password.fill("New-Password-123!");
       await confirm.fill("Does-Not-Match-123!");
       await page.locator('main button[type="submit"]').click();
-      await expect(page.locator("main").getByRole("status")).toContainText(
+      await expect(page.locator("main form").getByRole("status")).toContainText(
         locale === "he" ? "הסיסמאות אינן תואמות" : "Passwords do not match",
       );
       await confirm.fill("New-Password-123!");

@@ -35,15 +35,16 @@ export const darkLogoBackgroundSchema = z.enum(["theme", "white"]);
 export const DEFAULT_RAIL_IDLE_SECONDS = 10;
 export const MIN_RAIL_IDLE_SECONDS = 1;
 export const MAX_RAIL_IDLE_SECONDS = 300;
+export const RAIL_IDLE_SECONDS_STEP = 0.5;
 
 export const storefrontDesignSchema = z
   .object({
     version: z.literal(1),
     railIdleSeconds: z
       .number()
-      .int()
       .min(MIN_RAIL_IDLE_SECONDS)
       .max(MAX_RAIL_IDLE_SECONDS)
+      .multipleOf(RAIL_IDLE_SECONDS_STEP)
       .optional(),
     hero: z
       .object({

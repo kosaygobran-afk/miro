@@ -75,6 +75,7 @@
   }
 
   .sf-detail-magnifier .sf-hover-preview-image-tools {
+    direction: ltr;
     padding: 0.25rem 0.75rem 0.5rem;
     background: var(--surface);
     border-block-start: 1px solid var(--border-subtle);

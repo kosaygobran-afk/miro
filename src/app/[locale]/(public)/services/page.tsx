@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { WebsitePhotoSection } from "@/components/public/website-photo-section";
 import { getWebsitePageCopy } from "@/lib/website-page-copy-server";
 import { getPublicWebsiteImages } from "@/lib/website-images-server";
@@ -82,7 +83,6 @@ export default async function ServicesPage({
           >
             <PublishedServiceGrid
               locale={locale}
-              services={getPublishedServices()}
               websiteImages={websiteImages}
             />
           </Suspense>
@@ -106,16 +106,15 @@ export default async function ServicesPage({
 
 async function PublishedServiceGrid({
   locale,
-  services,
   websiteImages,
 }: {
   locale: Locale;
-  services: ReturnType<typeof getPublishedServices>;
   websiteImages: Promise<WebsiteImages>;
 }) {
+  await connection();
   let published;
   try {
-    published = await services;
+    published = await getPublishedServices();
   } catch (error) {
     if (error instanceof PublishedServicesUnavailable)
       return <ServicesUnavailable locale={locale} />;

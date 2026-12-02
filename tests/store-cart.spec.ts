@@ -199,7 +199,7 @@ test.describe("customer cart and checkout", () => {
     expect(productHref).toBeTruthy();
     await page.goto(productHref!);
     const mainImage = page.locator(
-      '[data-gallery-frame]:not([aria-hidden="true"]) .sf-product-main-image',
+      '#main-content [data-gallery-frame]:not([aria-hidden="true"]) .sf-product-main-image',
     );
     await expect(mainImage).toBeVisible();
     await expect

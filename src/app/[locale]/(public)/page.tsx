@@ -90,7 +90,8 @@ export default async function ProductsPage({
     )
     .sort((a, b) => (a.railSortOrder ?? 0) - (b.railSortOrder ?? 0));
   const eagerProductIds = featuredProducts
-    .slice(0, 4)
+    // Wide screens can show seven or eight cards in the opening rail.
+    .slice(0, 8)
     .map((product) => product.id);
   const categories = catalog.categories.map((category) => ({
     ...category,

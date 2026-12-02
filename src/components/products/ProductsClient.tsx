@@ -471,8 +471,10 @@ export function ProductsClient({
             onFocus={(event) => {
               if (event.currentTarget.matches(":focus-visible")) prepare(false);
             }}
-            onBlur={() => {
-              focusNewProducts.current = false;
+            onBlur={(event) => {
+              // Disabling the button during a keyboard request can move focus to the body.
+              if (!event.currentTarget.disabled)
+                focusNewProducts.current = false;
               if (loadMoreHoverTimer.current === null) cancelPreparation();
             }}
             onClick={(event) => {

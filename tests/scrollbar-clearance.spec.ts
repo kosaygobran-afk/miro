@@ -150,8 +150,7 @@ for (const locale of ["he", "en"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
     await page.goto(`/${locale}`);
-    const rail = page.locator(".sf-department-grid");
-    const categories = rail.locator(".sf-department");
+    const categories = page.locator(".sf-department-grid .sf-department");
     await expect(categories.first()).toBeVisible();
     const href = (await categories.last().getAttribute("href"))!;
     await page.goto(href);
@@ -165,15 +164,16 @@ for (const locale of ["he", "en"] as const) {
       { ...DEFAULT_ANIMATION_SETTINGS, enabled: false, appearanceVersion: "2" },
     );
 
+    const rail = page.locator(
+      ".sf-departments-collapsible .sf-department-grid",
+    );
     const selected = rail.locator('[aria-current="page"]');
-    await expect(selected).toHaveCSS("text-decoration-line", "underline");
-    await expect(selected).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    const rule = await selected.evaluate((link) => {
-      const divider = getComputedStyle(link, "::before");
-      return [divider.height, divider.fontSize, divider.borderInlineStartWidth];
-    });
-    expect(rule[0]).toBe(rule[1]);
-    expect(rule[2]).toBe("1px");
+    const inactive = rail.locator(".sf-department:not([aria-current])").first();
+    const normalBackground = await inactive.evaluate(
+      (chip) => getComputedStyle(chip).backgroundColor,
+    );
+    await expect(selected).not.toHaveCSS("background-color", normalBackground);
+    await expect(selected).toHaveCSS("font-weight", "750");
     const isSelectedInsideRail = () =>
       selected.evaluate((chip) => {
         const bounds = chip.parentElement!.getBoundingClientRect();
@@ -187,6 +187,7 @@ for (const locale of ["he", "en"] as const) {
     const position = () => rail.evaluate((element) => element.scrollLeft);
     await rail.hover();
     const beforeWheel = Math.abs(await position());
+    expect(beforeWheel).toBeGreaterThan(0);
     await page.mouse.wheel(locale === "he" ? 200 : -200, 0);
     await expect
       .poll(async () => Math.abs(await position()))

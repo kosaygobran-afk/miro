@@ -360,6 +360,7 @@ export function useRailInteraction(
 
   return {
     interactionPaused: engaged || idleDelay || previewOpen,
+    idleMs,
     noteActivity,
   };
 }

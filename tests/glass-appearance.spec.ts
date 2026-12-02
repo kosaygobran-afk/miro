@@ -31,6 +31,9 @@ async function ready(page: Page, path = "/en/services") {
     "data-appearance-version",
     "2",
   );
+  await expect(
+    page.locator('#expertise [data-route-loading="true"]'),
+  ).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("[data-glass-toggle]")).toHaveCount(0);
 }

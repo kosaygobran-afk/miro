@@ -17,6 +17,7 @@ do $$ declare config jsonb; begin
  begin perform public.update_storefront_design(config,now());raise exception 'Anon design write allowed';exception when insufficient_privilege then null;end;
  begin perform public.update_storefront_design_with_brand_background(config,now(),'white');raise exception 'Anon brand background write allowed';exception when insufficient_privilege then null;end;
  begin perform public.update_storefront_design_with_rail_settings(config,now(),null,20);raise exception 'Anon rail idle delay write allowed';exception when insufficient_privilege then null;end;
+ begin perform public.update_storefront_design_with_fractional_rail_settings(config,now(),null,1.5);raise exception 'Anon fractional rail delay write allowed';exception when insufficient_privilege then null;end;
  begin perform value from public.business_settings;raise exception 'Anon settings read allowed';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
@@ -27,6 +28,7 @@ do $$ declare config jsonb; rev timestamptz; begin
  begin perform public.update_storefront_design(config,rev);raise exception 'Admin design write allowed';exception when insufficient_privilege then null;end;
  begin perform public.update_storefront_design_with_brand_background(config,rev,'white');raise exception 'Admin brand background write allowed';exception when insufficient_privilege then null;end;
  begin perform public.update_storefront_design_with_rail_settings(config,rev,null,20);raise exception 'Admin rail idle delay write allowed';exception when insufficient_privilege then null;end;
+ begin perform public.update_storefront_design_with_fractional_rail_settings(config,rev,null,1.5);raise exception 'Admin fractional rail delay write allowed';exception when insufficient_privilege then null;end;
  begin perform public.set_business_setting('storefront_design',config);raise exception 'Admin generic setting write allowed';exception when insufficient_privilege then null;end;
 end $$;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000801',true);
@@ -72,6 +74,22 @@ do $$ declare config jsonb; rev timestamptz; next_rev timestamptz; old_version b
  next_rev := public.update_storefront_design(config,next_rev);
  if public.get_public_storefront_design_with_rail_settings()->>'railIdleSeconds' is distinct from '20'
  then raise exception 'Legacy writer reset the rail idle delay'; end if;
+ next_rev := public.update_storefront_design_with_fractional_rail_settings(config,next_rev,null,1.5);
+ if public.get_public_storefront_design_with_fractional_rail_settings()->>'railIdleSeconds' is distinct from '1.5'
+    or public.get_public_storefront_design_with_rail_settings()->>'railIdleSeconds' is distinct from '2'
+ then raise exception 'Fractional delay or legacy projection is incorrect'; end if;
+ if not exists (
+   select from public.audit_events
+   where action='setting_changed' and details#>>'{new_value,railIdleSeconds}'='1.5'
+ ) then raise exception 'Exact rail delay was not audited'; end if;
+ begin perform public.update_storefront_design_with_fractional_rail_settings(config,rev - interval '1 second',null,2);raise exception 'Stale fractional rail write allowed';exception when sqlstate 'PT409' then null;end;
+ begin perform public.update_storefront_design_with_fractional_rail_settings(config,next_rev,null,1.25);raise exception 'Invalid quarter-second delay allowed';exception when invalid_parameter_value then null;end;
+ next_rev := public.update_storefront_design_with_rail_settings(config,next_rev,null,2);
+ if public.get_public_storefront_design_with_fractional_rail_settings()->>'railIdleSeconds' is distinct from '1.5'
+ then raise exception 'Earlier editor reset the fractional delay on an unrelated save'; end if;
+ next_rev := public.update_storefront_design_with_rail_settings(config,next_rev,null,3);
+ if public.get_public_storefront_design_with_fractional_rail_settings()->>'railIdleSeconds' is distinct from '3'
+ then raise exception 'Earlier editor could not change the published delay'; end if;
  begin perform public.update_storefront_design(config,rev - interval '1 second');raise exception 'Stale write allowed';exception when sqlstate 'PT409' then null;end;
  begin perform public.update_storefront_design(jsonb_set(config,'{hero,intervalSeconds}','0'),next_rev);raise exception 'Invalid duration allowed';exception when invalid_parameter_value then null;end;
  begin perform public.set_business_setting('storefront_design',config || '{"private_note":"must never be public"}'::jsonb);raise exception 'Unrecognised public fields allowed';exception when invalid_parameter_value then null;end;

@@ -15,7 +15,7 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
   const available = brands.enabled && items.length > 0;
   const animated = available && !reduceMotion && items.length > 2;
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { interactionPaused } = useRailInteraction(viewportRef, {
+  const { interactionPaused, idleMs } = useRailInteraction(viewportRef, {
     available,
     loop: animated ? "sf-company-loop" : undefined,
   });
@@ -89,6 +89,7 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
           tabIndex={0}
           data-static={!animated || undefined}
           data-paused={paused || interactionPaused || undefined}
+          data-rail-idle-ms={idleMs}
         >
           <div
             className="sf-company-track"

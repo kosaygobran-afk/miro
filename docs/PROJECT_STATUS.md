@@ -1,5 +1,16 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## 2026-12-02 — Website verification and 0.1.7 follow-up
+
+- Loaded the three Home equipment photos, first eight featured rail photos and initial four catalog grid photos eagerly. Reserved high network priority for the first eligible featured photo. Chromium reproduced and cleared the reported LCP warnings on Home, the wide storefront and the camera category.
+- Restored keyboard focus to the newly loaded products after keyboard activation. Kept explicit quick previews open through their entrance in short viewports. Restored the detail magnifier's left-side position in Hebrew and the documented bilingual footer links.
+- Moved the Services directory read to request time so credential-free builds avoid the service outage log while the page can still render its retry state. The public health endpoint now returns booleans and pings the catalog anonymously. Configured Zod before hydration to avoid its dynamic code generation probe under the production CSP. Patched the development dependency advisories through the lockfile.
+- Included the pending Store Design half-second rail delay and its additive migration. The CEO publishes the setting. The database audits the exact value and returns a rounded value to earlier storefronts.
+- Node 22 clean install, `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:unit` (507 passed), `npm audit` (zero findings), Git whitespace checks and both credential-free and catalog-backed `npm run build` passed. `python3 scripts/verify-database.py` passed 79 migrations, 39 SQL suites and nine concurrency checks in disposable PostgreSQL.
+- Production Playwright covered 391 Chromium cases across the full run and focused reruns. Fifteen cases were skipped by their test conditions. The focused cross-browser run passed all 48 Chromium, Firefox, desktop WebKit and iPhone WebKit cases over local HTTPS. `playwright.recovery.config.ts` passed all 21 auth and recovery cases against the loopback Auth fixture. Public browser QA used read-only catalog data.
+- The final production smoke run and six bilingual route probes passed with the strict script policy. The focused disposable production commerce fixture passed expense draft and signed cash correction writes with API readback, mobile POS fullscreen, payment replay and unauthorized write denial.
+- Database operations owns hosted migration parity and the worker request isolation rollout. Apply the fractional rail migration before publishing half-second values. Release QA owns physical-device and bilingual screen-reader sign-off. The business owner owns the two catalog photo replacements listed below and final legal and privacy approval.
+
 ## 2026-12-02 — 0.1.7 source publication checks
 
 - Prepared the accumulated launch-readiness, storefront, media, menu and Store Design changes for the existing `0.1.7` release branch and merge into `main`. The CI build uses a reserved example URL to exercise the production canonical URL requirement with a clean checkout. The Vercel production build still resolves its own public URL.

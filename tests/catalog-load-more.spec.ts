@@ -185,7 +185,7 @@ test("hover loads only the next batch and reveals it together after decode", asy
     "data-test-other-batch-image-decoded",
     "true",
   );
-  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toBeDisabled();
   await expect(cards).toHaveCount(12);
 
   await button.dispatchEvent("pointerdown", { pointerType: "mouse" });
@@ -212,7 +212,7 @@ test("sorting cancels a loading batch", async ({ page }) => {
   await holdBatchDecoding(page);
   const { cards, pending, button } = await ready(page, "en");
   await button.hover();
-  await expect(button).toHaveAttribute("aria-disabled", "true");
+  await expect(button).toBeDisabled();
   await page
     .getByRole("combobox", { name: "Sort products" })
     .selectOption("name");
