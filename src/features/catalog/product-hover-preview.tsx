@@ -738,6 +738,14 @@ export function ProductHoverPreview({
       dir={locale === "he" ? "rtl" : "ltr"}
       onMouseEnter={keepOpen}
       onMouseLeave={(event) => {
+        // The opening transform can cross a stationary pointer over the trigger.
+        if (
+          focusOnOpen &&
+          event.currentTarget
+            .getAnimations()
+            .some((animation) => animation.playState === "running")
+        )
+          return;
         if (
           event.relatedTarget instanceof Node &&
           hoverSourceRef.current?.contains(event.relatedTarget)

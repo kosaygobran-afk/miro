@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { commerceReadiness } from "@/lib/commerce/config";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createPublicServerClient } from "@/lib/supabase/public-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,35 +10,29 @@ export const dynamic = "force-dynamic";
 // traces. The database ping reuses the public store_catalog_version read
 // grant, so no privileged access is involved and an RLS-outage is detectable.
 export async function GET() {
-  let database: "ok" | "unavailable" = "unavailable";
-  let catalogVersion: number | null = null;
+  let database = false;
   try {
-    const client = await createServerSupabaseClient();
+    const client = createPublicServerClient();
     const { data, error } = await client
       .from("store_catalog_version")
       .select("version")
       .limit(1);
-    if (!error && data && data.length === 1) {
-      database = "ok";
-      catalogVersion = (data[0]?.version as number | undefined) ?? null;
-    }
+    database = !error && data?.length === 1;
   } catch {
     // Missing/invalid Supabase configuration reports as unavailable below.
   }
   const commerce = commerceReadiness();
-  const ok = database === "ok";
   return NextResponse.json(
     {
-      ok,
+      ok: database,
       database,
-      catalog_version: catalogVersion,
       commerce: {
         configured: commerce.configured,
         official_issuance_enabled: commerce.official_issuance_enabled,
       },
     },
     {
-      status: ok ? 200 : 503,
+      status: database ? 200 : 503,
       headers: {
         "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",

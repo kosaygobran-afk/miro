@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 for (const locale of ["en", "he"] as const) {
-  test(`${locale}: collection intro keeps its left edge and locale direction`, async ({
+  test(`${locale}: collection intro aligns with the reading edge`, async ({
     page,
   }) => {
     await page.goto(`/${locale}`);
@@ -16,23 +16,28 @@ for (const locale of ["en", "he"] as const) {
     await expect(heading).toBeVisible();
     for (const width of [1440, 320]) {
       await page.setViewportSize({ width, height: 900 });
-      const layout = await heading.evaluate((element) => ({
-        headingLeft: element.getBoundingClientRect().left,
-        children: Array.from(
-          element.querySelectorAll(":scope .sf-eyebrow, :scope h1, :scope > p"),
-          (node) => ({
-            left: node.getBoundingClientRect().left,
-            alignment: getComputedStyle(node).textAlign,
-            direction: getComputedStyle(node).direction,
-          }),
-        ),
-      }));
+      const startAlign = locale === "he" ? "right" : "left";
+      const layout = await heading.evaluate(
+        (element, side: "left" | "right") => ({
+          headingStart: element.getBoundingClientRect()[side],
+          children: Array.from(
+            element.querySelectorAll(
+              ":scope .sf-eyebrow, :scope h1, :scope > p",
+            ),
+            (node) => ({
+              start: node.getBoundingClientRect()[side],
+              alignment: getComputedStyle(node).textAlign,
+              direction: getComputedStyle(node).direction,
+            }),
+          ),
+        }),
+        startAlign,
+      );
       // The section heading holds the eyebrow, the h1 collection title, and the
       // summary paragraph — logical text-align resolves to "start" in styles.
       expect(layout.children).toHaveLength(3);
-      const startAlign = locale === "he" ? "right" : "left";
       for (const child of layout.children) {
-        expect(Math.abs(child.left - layout.headingLeft)).toBeLessThan(1);
+        expect(Math.abs(child.start - layout.headingStart)).toBeLessThan(1);
         expect(["start", startAlign]).toContain(child.alignment);
         expect(child.direction).toBe(locale === "he" ? "rtl" : "ltr");
       }

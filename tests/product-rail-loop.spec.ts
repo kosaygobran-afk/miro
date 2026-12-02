@@ -182,13 +182,16 @@ test("brand artwork displays its colors at rest in every theme and appearance", 
   }
 });
 
-test("brand rail follows mouse drags in both directions and resumes after ten idle seconds", async ({
+test("brand rail follows mouse drags in both directions and observes the published idle delay", async ({
   page,
 }) => {
   await page.clock.install();
   await ready(page, "en", "2");
   const viewport = page.locator(".sf-company-viewport");
   const track = viewport.locator(".sf-company-track");
+  const idleMs = Number(await viewport.getAttribute("data-rail-idle-ms"));
+  expect(idleMs).toBeGreaterThanOrEqual(1_000);
+  expect(idleMs).toBeLessThanOrEqual(300_000);
   await viewport.hover();
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await centerLoop(track);
@@ -201,19 +204,19 @@ test("brand rail follows mouse drags in both directions and resumes after ten id
   expect(await position(track)).toBeCloseTo(initial - 100, 0);
   await page.mouse.move(x + 50, y, { steps: 4 });
   expect(await position(track)).toBeCloseTo(initial + 50, 0);
-  await page.clock.fastForward(11_000);
+  await page.clock.fastForward(idleMs + 1_000);
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.mouse.up();
-  await page.clock.fastForward(11_000);
+  await page.clock.fastForward(idleMs + 1_000);
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.mouse.move(0, 0);
-  await page.clock.fastForward(4_000);
+  await page.clock.fastForward(idleMs / 2);
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await viewport.hover();
   await page.mouse.move(0, 0);
-  await page.clock.fastForward(7_000);
+  await page.clock.fastForward(idleMs / 2);
   await expect(viewport).toHaveAttribute("data-paused", "true");
-  await page.clock.fastForward(4_000);
+  await page.clock.fastForward(idleMs / 2 + 500);
   await expect(viewport).not.toHaveAttribute("data-paused", "true");
   await expect.poll(() => position(track)).not.toBeCloseTo(initial + 50, 0);
   await viewport.focus();

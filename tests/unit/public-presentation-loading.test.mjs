@@ -81,7 +81,7 @@ for (const { path, method, tag, rpc, schema, fallback } of [
     path: "src/lib/storefront-design-server.ts",
     method: "getPublicStorefrontDesign",
     tag: "PUBLIC_STOREFRONT_DESIGN_TAG",
-    rpc: "get_public_storefront_design_with_rail_settings",
+    rpc: "get_public_storefront_design_with_fractional_rail_settings",
     schema: "./storefront-design",
     fallback: "defaultStorefrontDesign",
   },
@@ -191,8 +191,11 @@ for (const { path, schemaImport, schemaName, bodyKey, tagName } of [
         createServerSupabaseClient: async () => ({
           rpc: async (name, args) => {
             if (bodyKey === "design") {
-              assert.equal(name, "update_storefront_design_with_rail_settings");
-              assert.equal(args.p_rail_idle_seconds, 20);
+              assert.equal(
+                name,
+                "update_storefront_design_with_fractional_rail_settings",
+              );
+              assert.equal(args.p_rail_idle_seconds, 1.5);
               assert.equal(args.p_dark_logo_background, "white");
               assert.equal("railIdleSeconds" in args.p_value, false);
             }
@@ -207,7 +210,7 @@ for (const { path, schemaImport, schemaName, bodyKey, tagName } of [
       json: async () => ({
         [bodyKey]:
           bodyKey === "design"
-            ? { brands: { darkLogoBackground: "white" }, railIdleSeconds: 20 }
+            ? { brands: { darkLogoBackground: "white" }, railIdleSeconds: 1.5 }
             : { public: true },
         revision: "revision-1",
       }),

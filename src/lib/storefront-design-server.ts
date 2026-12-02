@@ -14,8 +14,12 @@ const readPublicStorefrontDesign = cachePublicPresentation(
   async () => {
     const client = createPublicServerClient();
     let { data, error } = await client.rpc(
-      "get_public_storefront_design_with_rail_settings",
+      "get_public_storefront_design_with_fractional_rail_settings",
     );
+    if (error?.code === "PGRST202")
+      ({ data, error } = await client.rpc(
+        "get_public_storefront_design_with_rail_settings",
+      ));
     if (error?.code === "PGRST202")
       ({ data, error } = await client.rpc(
         "get_public_storefront_design_with_brand_background",

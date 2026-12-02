@@ -51,6 +51,40 @@ test.describe("deployment smoke", () => {
     await expect(page.locator("#store-title")).toBeVisible();
   });
 
+  test("public health reports booleans without returning catalog data", async ({
+    request,
+  }) => {
+    const response = await request.get("/api/health");
+    expect([200, 503]).toContain(response.status());
+    expect(await response.json()).toEqual({
+      ok: response.ok(),
+      database: response.ok(),
+      commerce: {
+        configured: expect.any(Boolean),
+        official_issuance_enabled: expect.any(Boolean),
+      },
+    });
+  });
+
+  test("the storefront hydrates without script policy violations", async ({
+    page,
+  }) => {
+    await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
+    await page.addInitScript(() => {
+      document.addEventListener("securitypolicyviolation", (event) => {
+        if (event.effectiveDirective.startsWith("script-src"))
+          document.documentElement.dataset.testScriptPolicyViolation = "true";
+      });
+    });
+    await page.goto("/en");
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-motion-ready", "true");
+    await expect(root).not.toHaveAttribute(
+      "data-test-script-policy-violation",
+      "true",
+    );
+  });
+
   test("store is canonical and the navbar starts with Store, Home and Services", async ({
     page,
   }) => {
@@ -99,6 +133,12 @@ test.describe("deployment smoke", () => {
         "id",
         "buyer-title",
       );
+      await expect(
+        main.locator(
+          'section[aria-labelledby="equipment-heading"] img[loading="eager"]',
+        ),
+      ).toHaveCount(3);
+      await expect(security.locator("img")).toHaveAttribute("loading", "lazy");
 
       const catalog = `/${locale}#store-items`;
       await expect(security.locator(`a[href="${catalog}"]`)).toBeVisible();

@@ -87,7 +87,7 @@ for (const locale of ["he", "en"] as const) {
     });
 
     for (const width of [320, 390]) {
-      test(`mobile glass navigation uses only page scrolling: ${locale}/${theme}/${width}`, async ({
+      test(`compact navigation keeps content legible and uses page scrolling: ${locale}/${theme}/${width}`, async ({
         page,
         isMobile,
         browserName,
@@ -127,11 +127,13 @@ for (const locale of ["he", "en"] as const) {
             scrollTop: element.scrollTop,
             x: bounds.x,
             right: bounds.right,
+            background: style.backgroundColor,
             glass: style.backdropFilter,
           };
         });
         expect(geometry.overflow).toBe("visible");
-        expect(geometry.glass).toContain("blur(");
+        expect(geometry.background).not.toBe("rgba(0, 0, 0, 0)");
+        expect(geometry.glass).toBe("none");
         expect(geometry.x).toBeGreaterThanOrEqual(0);
         expect(geometry.right).toBeLessThanOrEqual(width + 1);
         expect(
@@ -217,7 +219,10 @@ for (const locale of ["he", "en"] as const) {
   }) => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto(`/${locale}`);
-    await page.locator(".sf-product-quick-preview").first().click();
+    await page
+      .locator(".sf-catalog-grid .sf-product-quick-preview")
+      .first()
+      .click();
     const preview = page.locator(".sf-hover-preview");
     await expectUncovered(preview);
     const close = preview.locator(".sf-hover-preview-close");

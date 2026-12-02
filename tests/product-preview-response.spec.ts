@@ -344,7 +344,9 @@ test("Escape during pointer exit restores focus to the explicit preview button",
 }) => {
   await openStorefront(page, "en");
   await page.setViewportSize({ width: 390, height: 850 });
-  const trigger = page.locator(".sf-product-quick-preview").first();
+  const trigger = page
+    .locator(".sf-catalog-grid .sf-product-quick-preview")
+    .first();
   await trigger.click();
   const preview = page.locator(".sf-hover-preview");
   await expect(preview.locator(".sf-hover-preview-close")).toBeFocused();

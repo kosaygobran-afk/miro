@@ -13,7 +13,9 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: "npm run build && npm run start -- --port 3100",
+      // The disposable Auth fixture uses HTTP on loopback. Production CSP
+      // requires HTTPS for the browser's Supabase origin.
+      command: "npm run dev -- --hostname 127.0.0.1 --port 3100",
       url: "http://127.0.0.1:3100",
       timeout: 180_000,
       reuseExistingServer: false,

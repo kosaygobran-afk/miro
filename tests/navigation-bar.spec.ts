@@ -115,7 +115,9 @@ for (const locale of ["en", "he"] as const) {
     );
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
     await page.setViewportSize({ width: 1440, height: 900 });
+    const initialSession = page.waitForResponse("**/api/auth/session");
     await page.goto(`/${locale}/cart`, { waitUntil: "domcontentloaded" });
+    await initialSession;
     const desktopNav = page.locator(".premium-desktop-nav");
     const about = `a[href="/${locale}/about"]`;
     const contact = `a[href="/${locale}/contact"]`;
@@ -197,6 +199,8 @@ for (const locale of ["en", "he"] as const) {
           }`,
         ),
       );
+      if (version === "1") await expect(arrow).toBeVisible();
+      else await expect(arrow).toBeHidden();
       const chevron = page.locator(
         ".premium-header-actions .premium-account-chevron",
       );
@@ -253,15 +257,21 @@ for (const locale of ["en", "he"] as const) {
               document.querySelectorAll(".sf-department"),
             ).every((card) => {
               const bounds = card.getBoundingClientRect();
-              const arrow = card
-                .querySelector(".sf-department-arrow")!
-                .getBoundingClientRect();
-              return (
-                arrow.left >= bounds.left &&
-                arrow.right <= bounds.right &&
-                arrow.top >= bounds.top &&
-                arrow.bottom <= bounds.bottom
-              );
+              return Array.from(
+                card.querySelectorAll(
+                  ".sf-department-arrow, .sf-department-icon, .sf-department-image, .miro-control-label",
+                ),
+              )
+                .filter(visible)
+                .every((node) => {
+                  const box = node.getBoundingClientRect();
+                  return (
+                    box.left >= bounds.left - 1 &&
+                    box.right <= bounds.right + 1 &&
+                    box.top >= bounds.top - 1 &&
+                    box.bottom <= bounds.bottom + 1
+                  );
+                });
             }),
           };
         });

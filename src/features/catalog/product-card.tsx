@@ -646,7 +646,7 @@ export function ProductCard({
         data-product-section="actions"
         onPointerEnter={() => {
           longPress.cancel();
-          setShowHoverPreview(false);
+          if (!previewOpenedExplicitly) setShowHoverPreview(false);
         }}
         onFocusCapture={() => {
           longPress.cancel();

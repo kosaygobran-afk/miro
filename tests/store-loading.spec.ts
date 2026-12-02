@@ -41,7 +41,7 @@ test("catalog links avoid speculative reads while product navigation still settl
     await menu.click();
     await expect(page.locator("#mobile-navigation")).toHaveCount(0);
   }
-  await page.locator(".sf-moving-rail-card").first().scrollIntoViewIfNeeded();
+  await page.locator(".sf-moving-rail-section").scrollIntoViewIfNeeded();
   // Let the production viewport-prefetch scheduler run for each product surface.
   await page.waitForTimeout(500);
   const link = page.locator(".sf-product-card .sf-product-action").first();
@@ -86,7 +86,10 @@ test("unchanged catalog checks keep the open preview and avoid page renders", as
     "true",
   );
   await expect.poll(() => checks).toBeGreaterThan(0);
-  await page.locator(".sf-product-quick-preview").first().click();
+  await page
+    .locator(".sf-catalog-grid .sf-product-quick-preview")
+    .first()
+    .click();
   const preview = page.locator('.sf-hover-preview[data-state="open"]');
   await expect(preview).toBeVisible();
   page.on("request", (request) => {
@@ -151,7 +154,10 @@ test("a stalled preview image settles to an illustration and Escape still works"
     "data-motion-ready",
     "true",
   );
-  await page.locator(".sf-product-quick-preview").first().click();
+  const trigger = page
+    .locator(".sf-catalog-grid .sf-product-quick-preview")
+    .first();
+  await trigger.click();
   const preview = page.locator(".sf-hover-preview");
   await expect(preview).toBeVisible();
   await expect(preview.locator(".sf-hover-preview-close")).toBeFocused();
@@ -167,6 +173,6 @@ test("a stalled preview image settles to an illustration and Escape still works"
   await page.keyboard.press("Escape");
   await page.clock.fastForward(500);
   await expect(preview).toHaveCount(0);
-  await expect(page.locator(".sf-product-quick-preview").first()).toBeFocused();
+  await expect(trigger).toBeFocused();
   for (const route of heldImages) await route.abort();
 });
