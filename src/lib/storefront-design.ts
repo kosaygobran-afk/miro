@@ -31,9 +31,20 @@ const brand = z
     enabled: z.boolean(),
   })
   .strict();
+export const darkLogoBackgroundSchema = z.enum(["theme", "white"]);
+export const DEFAULT_RAIL_IDLE_SECONDS = 10;
+export const MIN_RAIL_IDLE_SECONDS = 1;
+export const MAX_RAIL_IDLE_SECONDS = 300;
+
 export const storefrontDesignSchema = z
   .object({
     version: z.literal(1),
+    railIdleSeconds: z
+      .number()
+      .int()
+      .min(MIN_RAIL_IDLE_SECONDS)
+      .max(MAX_RAIL_IDLE_SECONDS)
+      .optional(),
     hero: z
       .object({
         enabled: z.boolean(),
@@ -47,6 +58,7 @@ export const storefrontDesignSchema = z
       .object({
         enabled: z.boolean(),
         durationSeconds: z.number().int().min(15).max(120),
+        darkLogoBackground: darkLogoBackgroundSchema.optional(),
         items: z.array(brand).max(24),
       })
       .strict(),
@@ -80,6 +92,7 @@ export const storefrontDesignSchema = z
 export type StorefrontDesign = z.infer<typeof storefrontDesignSchema>;
 export const defaultStorefrontDesign: StorefrontDesign = {
   version: 1,
+  railIdleSeconds: DEFAULT_RAIL_IDLE_SECONDS,
   hero: {
     enabled: true,
     intervalSeconds: 10,
@@ -97,6 +110,7 @@ export const defaultStorefrontDesign: StorefrontDesign = {
   brands: {
     enabled: true,
     durationSeconds: 38,
+    darkLogoBackground: "theme",
     items: [
       ["ibm", "IBM"],
       ["tplink", "TP-Link"],

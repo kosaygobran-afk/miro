@@ -1,5 +1,96 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## 2026-12-02 — 0.1.7 source publication checks
+
+- Prepared the accumulated launch-readiness, storefront, media, menu and Store Design changes for the existing `0.1.7` release branch and merge into `main`. The CI build uses a reserved example URL to exercise the production canonical URL requirement with a clean checkout. The Vercel production build still resolves its own public URL.
+- Verified a dependency install and production build from an isolated copy of the staged source. ESLint, Prettier, Git whitespace checks, all 507 unit tests and the disposable PostgreSQL migration and concurrency suites passed. Workstation-specific settings were saved in a local commit. Credentials, generated build and QA output, and session exports stay outside publication.
+- Release QA owns physical-device and bilingual screen-reader checks. Database operations owns the linked migration gap and worker request access follow-up. The source merge does not apply Supabase migrations or activate live commerce.
+
+## 2026-12-02 — Responsive navbar and single theme control
+
+- Updated the storefront and customer header based on the iPhone reference. The single theme button cycles Light → Medium → Dark → Light, shows the current mode, and uses the existing stored preference and animation settings. This fits the full wordmark beside five 44px controls at 320px. The compact menu brings search, bilingual destination tiles, Wishlist, Account and the quote action into one panel. Short landscape viewports put the shortcuts alongside destination links. The empty Hebrew search field follows the reading edge, and touch opening leaves the keyboard closed until search is tapped.
+- `node --test tests/unit` passed all 507 tests. TypeScript, scoped ESLint, scoped Prettier and Git whitespace checks passed. Playwright passed 45 focused Chromium cases covering theme persistence, navigation, account panels, search, focus and layout, plus four iPhone WebKit cases. Six Chromium cases passed again after the final search styling. Rotation tests cover 320×650, 667×375, 844×390 and 820×1180 in both locales and include scoped axe scans. WebKit touch checks covered theme changes, rotation while open, search focus and persistence after reload. Reviewed portrait, landscape, tablet and desktop captures.
+- The wider browser run also surfaced outstanding assertions around category-arrow containment, footer link wording and Hebrew collection alignment. These surfaces are outside the header changes. Release QA owns physical iPhone and tablet review and a manual bilingual screen-reader check. No business data was involved.
+
+## 2026-12-02 — Catalog photo restoration and linked database review
+
+- The recent storefront image restriction hid existing externally hosted artwork. The live catalog still held its original gallery URLs. Restored rendering for the exact saved HTTPS image paths in the shared product image validator and Next image configuration. The signed query strings stay in the saved records. GTA VI keeps all three saved images in their original order. The leading featured cards and their repeated appearances request the same photos eagerly, with high priority reserved for the first eligible original rail image.
+- Checked 103 products and 243 gallery rows. Of 156 distinct saved image URLs, 124 returned images through the storefront optimizer and all 30 SVGs were available through the direct path used by the renderer. Two sources need catalog-owner input. The primary image on `aaaa` returns HTTP 403 from Fruugo, also documented in an earlier POS check. A secondary entry on `pulersmaal` is an AliExpress HTML product page. Its primary photo works. Neither entry had retained originals, owned product-folder files or a matching checked Next image cache entry. Seven archived/draft products have no saved image. No catalog or storage writes were performed.
+- External gallery entries occurred on 44 products across all statuses, including 31 active products. The active slugs were `5586792`, `5586795`, `5586796`, `aa`, `aaa`, `aaaa`, `aaq`, `cabinet-network-4u-22u`, `cable-puller`, `cat6a-ftp-24-port-empty-patch-panel-shielded`, `coden`, `dahua-4mp-wizcolor-bullet-camera`, `ext`, `gta-vi-2026-disk`, `hard-disk-western-digital`, `ipctest`, `iphone-17-pro-max-256g`, `iphone-18-pro-max`, `network-cabinet-dvr-nvr-2u`, `nvr1`, `pulersmaal`, `western-digital-red-plus`, `z`, `za`, `zaza`, `zz`, `zzaza`, `zzzz`, `zzzzz`, `zzzzzzz`, `zzzzzzzz`.
+- Chromium decoded all three GTA VI thumbnails and the original cover. Fresh English and Hebrew storefront sessions showed no LCP image warning in the checked desktop viewport. TypeScript, scoped ESLint, Git whitespace and all 507 unit tests passed.
+- Read-only linked database checks found 49 active products, 56 active categories, 81 active variants and 105 gallery rows for active products. Anonymous and privileged reads agreed on the compared IDs, category parents, product prices, active variant stock and overrides, and gallery URLs. All active products had a valid active root and active variant. No mismatched child categories, gallery/variant associations, optional-offer targets, negative base/variant prices or negative stock were found. All active featured rail entries referenced active products.
+- Since December 1 at midnight in Israel, the linked audit table contained one settings event. Product and variant update timestamps and image creation timestamps showed zero changes in that period. This review did not have an earlier row-by-row backup for historical comparison.
+- Operations blocker: the linked migration history matched 70 of 78 local versions. Eight were absent: `20261125050000` (inventory default), `20261125060000` (contact field presence), `20261125070000` (VAT rate), `20261125080000` (page copy), `20261125100000` (worker request access), `20261127010000` (category artwork), `20261201010000` (commerce fixes) and `20261201020000` (active category index). Read-only inspection confirmed the corresponding old functions/policy or missing objects. The December 2 rail and logo migrations are present and the public settings projection returned 5 seconds and the theme backplate.
+- Privacy blocker: the live request policy grants workers access to other customers’ requests when assigned. Two requests currently match the active-worker condition. This measures permitted access, not evidence that anyone opened a request. Database owner should prioritize the worker migration, preserve assignments and verify request isolation. Release engineering should reconcile all eight migrations on a restored copy before live application. Payments and official issuance retain their existing readiness gates. No customer details were exported. The local photo fix still needs deployment.
+
+## 2026-12-02 — Headline scrollbar visibility
+
+- Removed the added frames, separators and arrow borders from the Version 2 Collection and category headline rows. Overflow controls appear on hover, during drag, or with keyboard focus. Touch and pen interactions reveal the controls briefly. The reserved control space keeps the surrounding layout steady.
+- Applied the changes in the project and the worktree serving port 3000. All three Chromium cases in `tests/category-headline-rails.spec.ts` passed on that port, covering English and Hebrew hover and keyboard reveal, dragging, activation and touch reveal and timeout. `tsc --noEmit --incremental false`, scoped ESLint, Prettier and Git whitespace checks passed. Visually checked Light and Dark Collection screenshots.
+- The reveal timer stays in browser memory. Release QA owns physical-device and screen-reader verification.
+
+## 2026-12-02 — Collection and category tab redesign
+
+- Restyled the Version 2 headline rows with the catalog surface, raised count badges and a gold selected tab. Overflowing Collection and main category rows pair the translucent scrubber with bilingual back and forward buttons for paging through longer lists. Drag and native swipe remain available over the labels.
+- Applied the scoped edits in the project and the worktree serving port 3000. TypeScript and scoped ESLint passed. All three Chromium cases in `tests/category-headline-rails.spec.ts` passed against port 3000, including arrow paging in both locales, drag release, clicks, slider keyboard input and simulated touch.
+- Release QA owns the physical-device and screen-reader walkthrough. The controls keep scroll position in browser memory.
+
+## 2026-12-02 — Published rail resume delay set to 5 seconds
+
+- Changed the linked storefront's published delay from 10 to 5 seconds. The scoped linked SQL operation recorded the change in the audit log and advanced the Store Design revision. The public settings RPC returned 5 seconds. Chromium measured 5.03 seconds in English and 5.02 seconds in Hebrew on port 3000.
+
+## 2026-12-02 — Scrollable category headlines
+
+- The Version 2 Collection filters, pre-footer category strip and category-page main and child bars reuse `HeadlineRail`. The layout now uses a soft shared frame, faint separators, edge fades and gold selected states. A translucent horizontal scrollbar appears below the headlines only when the row overflows. It tracks drag, native touch and keyboard position in both reading directions.
+- Verified on port 3000 with three Chromium and four Firefox/WebKit headline tests. These cover both locales, bidirectional drag, pointer and keyboard scrollbar use, touch swipe, ordinary filter and link activation, child routes and the Version 1 fallback. All 17 moving-rail regressions passed as well. Scoped ESLint, TypeScript, Prettier and Git whitespace checks passed.
+- Scrolling and drag state stay in the browser. Release QA owns the remaining physical-device and screen-reader walkthrough.
+
+## 2026-12-02 — CEO control for the rail resume delay
+
+- All moving storefront rails now default to 10 seconds of inactivity before resuming at the current position. The CEO can publish a delay from 1 to 300 seconds under Settings → Website images → Rail motion. Hover, press, drag, keyboard focus, open previews, manual Pause and reduced motion retain their priority.
+- Applied only `20261202020000_storefront_rail_idle_delay.sql` to the linked Supabase project after a scoped dry run. Anonymous reads returned 10 seconds and the previous public design matched exactly after removing the new field. Earlier writers preserve the saved delay. The existing CEO revision, audit and catalog signal cover publication.
+- Disposable PostgreSQL passed all migrations and SQL suites, including role denial, validation, stale revision, legacy write compatibility and publication with a non-default delay. Eight presentation unit tests, scoped ESLint, TypeScript, Prettier, Git whitespace checks and all 17 Playwright rail tests on port 3000 passed.
+- The setting stores only a shared presentation interval. QA owns the existing physical-device and screen-reader review of rail controls.
+
+## 2026-12-02 — Brand artwork color and Dark mode logo backgrounds
+
+- Brand images display in their source colors at rest and on hover. Restored the original color metadata for the five bundled icon vectors. Dark mode defaults to charcoal tiles with a lighter neutral center. The CEO can preview and publish White from Settings → Website images → Company logo rail. The option applies only to Dark mode and preserves the artwork colors and alpha.
+- Applied only `20261202010000_storefront_brand_logo_background.sql` to the linked Supabase project after a scoped `supabase db push --linked --dry-run`. The public reads confirmed the charcoal default and all 15 published brands in both projection versions. No logo setting was published during linked QA. Earlier pending migrations remain for release operations and need a reviewed `--include-all` dry-run before application.
+- `python3 scripts/verify-database.py` passed, including CEO publication, legacy writer compatibility, revision conflicts, audit, and admin/anonymous denial. All 507 Node unit tests passed. Scoped ESLint, TypeScript and `git diff --check` passed. Four Playwright brand checks on port 3000 passed, including painted color on both backplates across three themes and two appearance versions.
+- Existing logo source URLs and image rights remain with the owner. Release QA owns physical-device and screen-reader review of the CEO selector and low-contrast marks.
+
+## 2026-12-02 — Interactive storefront rails
+
+- Brands & Technology, featured products, related products and overflowing product labels now share one rail interaction hook. Visitors can browse left or right with a mouse, touch, pen or the keyboard. Autoplay holds through hover, press, drag, keyboard focus and open previews, then resumes from the browsed position after 60 seconds of inactivity.
+- Continuous tracks keep enough visual copies to cover the viewport and retain one accessible source. The shared hook preserves card taps, keyboard activation, native vertical scrolling and explicit Pause. It cancels release clicks and pending touch previews when a drag starts. Added the future-rail requirement to `AGENTS.md` and the implementation contract to `docs/ANIMATION_SYSTEM.md`.
+- Lint, typecheck, Prettier and `git diff --check` passed on Next.js 16.4.6. All 507 unit tests passed with `node --test tests/unit/*.test.mjs`. The bundled Node 24 runner requires the explicit glob for unit test discovery. Playwright passed 18 Chromium rail and label checks, 10 Chromium touch and pen press regressions, and 8 rail checks across Firefox and WebKit. The Firefox run had a development hydration timeout under concurrent load and passed in the serial run.
+- Rail interaction state stays in browser memory for the current view. Release QA owns the physical-device and screen-reader walkthrough of rail controls and focus order.
+- The active server on port 3000 uses the sibling `miro-latest` worktree. Applied the rail changes and agent requirement there after the owner pointed to that port. Verified both locale routes, eight Chromium rail cases, typecheck and scoped ESLint on that checkout.
+
+## 2026-12-01 — Local development 500s and legacy product image handling
+
+- The repository's long-running dev server had loaded Next.js 16.3.8 while the
+  installed release dependency was 16.4.6; requests failed in Next internals
+  before application code ran. Restarted only the stale MIRO server and removed
+  its generated `.next/dev` cache. The current server runs 16.4.6.
+- Fixed the footer's translation scope to `layout`, matching both locale
+  dictionaries and preventing `MISSING_MESSAGE` failures.
+- Legacy catalog rows referenced third-party image hosts outside the intentional
+  owned-media allowlist, causing `next/image` to throw during page rendering.
+  Added a shared source guard for same-origin assets and the configured public
+  Supabase `product-media` bucket. Unsupported URLs now use existing local
+  fallbacks in product cards/details, optional offers, cart, saved products, and
+  navbar search; remote image access was not broadened. The catalog owner should
+  import/approve any legacy imagery that should be displayed.
+- Verification: `npm run lint`, `npm run typecheck`, `npm run format:check`,
+  and `npm run test:unit` pass (507/507). Live local requests returned 200 for
+  `/en`, `/he`, both localized services routes, `/en/store/cameras`, and a
+  product detail route; `/` correctly redirects to the locale. The dev server
+  remains available on port 3001.
+- No new legal/privacy data flow or claim was introduced. Business/catalog
+  owner retains media-rights approval and review of external images before
+  importing them to owned storage.
+
 ## Release-readiness implementation pass — 2026-12-01
 
 Worked from the 2026-11-30 audit (`docs/release-readiness-2026-11-30/FINDINGS.md`) on a new branch `release/2026-12-01-launch-readiness` based on `origin/main` (`bdf75f3`). The dirty local snapshot was preserved untouched on `local-preservation-20261201` (`252dbd5`); the hydration-notification component was excluded (SEC-02) and `payload.json` is now exactly ignored in `.gitignore` without being read or staged (SEC-01; owner must still classify it privately and rotate anything sensitive).

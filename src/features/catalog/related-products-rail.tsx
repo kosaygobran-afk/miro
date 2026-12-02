@@ -4,6 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import Link from "@/components/motion/motion-link";
 import { useAnimationFeature } from "@/components/motion/animation-provider";
+import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 import type { Product } from "./product-data";
 import { RailProduct } from "./product-moving-rail";
 import styles from "./related-products-rail.module.css";
@@ -26,6 +27,24 @@ export function RelatedProductsRail({
   const manualFrame = useRef(0);
   const travelDirection = useRef(1);
   const track = useRef<HTMLUListElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [navigating, setNavigating] = useState(false);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const clearMotion = useCallback(() => {
+    if (track.current) {
+      track.current.style.transform = "";
+      track.current.style.willChange = "";
+    }
+  }, []);
+  const { interactionPaused, noteActivity } = useRailInteraction(viewport, {
+    available: products.length > 0,
+    previewOpen: previews.length > 0,
+    onManualInput: () => {
+      cancelAnimationFrame(manualFrame.current);
+      clearMotion();
+      setNavigating(false);
+    },
+  });
   // Compensate native whole-pixel scrolling with a composited fractional remainder.
   const writeOffset = useCallback(
     (offset: number) => {
@@ -38,44 +57,6 @@ export function RelatedProductsRail({
     },
     [rtl],
   );
-  const clearMotion = useCallback(() => {
-    if (track.current) {
-      track.current.style.transform = "";
-      track.current.style.willChange = "";
-    }
-  }, []);
-  const [paused, setPaused] = useState(false);
-  const [navigating, setNavigating] = useState(false);
-  const [pressed, setPressed] = useState(false);
-  const [gesturePaused, setGesturePaused] = useState(false);
-  const gestureTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pauseForGesture = useCallback(() => {
-    setGesturePaused(true);
-    if (gestureTimer.current) clearTimeout(gestureTimer.current);
-    gestureTimer.current = setTimeout(() => setGesturePaused(false), 600);
-  }, []);
-  useEffect(() => {
-    if (!pressed) return;
-    const release = () => {
-      setPressed(false);
-      pauseForGesture();
-    };
-    window.addEventListener("pointerup", release);
-    window.addEventListener("pointercancel", release);
-    return () => {
-      window.removeEventListener("pointerup", release);
-      window.removeEventListener("pointercancel", release);
-    };
-  }, [pressed, pauseForGesture]);
-  useEffect(
-    () => () => {
-      if (gestureTimer.current) clearTimeout(gestureTimer.current);
-    },
-    [],
-  );
-  const [interacting, setInteracting] = useState(false);
-  const [previews, setPreviews] = useState<string[]>([]);
-  const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
   const [overflow, setOverflow] = useState(false);
   const [edges, setEdges] = useState({ start: true, end: false });
@@ -136,11 +117,7 @@ export function RelatedProductsRail({
       !overflow ||
       paused ||
       navigating ||
-      pressed ||
-      gesturePaused ||
-      interacting ||
-      focused ||
-      previews.length ||
+      interactionPaused ||
       !visible
     )
       return;
@@ -178,11 +155,7 @@ export function RelatedProductsRail({
     overflow,
     paused,
     navigating,
-    pressed,
-    gesturePaused,
-    interacting,
-    focused,
-    previews.length,
+    interactionPaused,
     visible,
     rtl,
     writeOffset,
@@ -191,6 +164,7 @@ export function RelatedProductsRail({
   const step = (direction: number) => {
     const node = viewport.current;
     if (!node) return;
+    noteActivity();
     cancelAnimationFrame(manualFrame.current);
     clearMotion();
     const start = rtl ? -node.scrollLeft : node.scrollLeft;
@@ -308,45 +282,10 @@ export function RelatedProductsRail({
           id={viewportId}
           ref={viewport}
           className={styles.viewport}
+          role="group"
+          aria-labelledby={titleId}
+          tabIndex={0}
           onScroll={measure}
-          onPointerOver={(event) => {
-            if (
-              event.pointerType === "mouse" &&
-              event.target instanceof Element
-            )
-              setInteracting(
-                Boolean(event.target.closest(".sf-moving-rail-card-shell")),
-              );
-          }}
-          onPointerLeave={() => setInteracting(false)}
-          onFocusCapture={(event) => {
-            if (event.target instanceof Element)
-              setFocused(event.target.matches(":focus-visible"));
-          }}
-          onBlurCapture={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget))
-              setFocused(false);
-          }}
-          onPointerDown={() => {
-            cancelAnimationFrame(manualFrame.current);
-            clearMotion();
-            setNavigating(false);
-            setPressed(true);
-          }}
-          onPointerUp={() => {
-            setPressed(false);
-            pauseForGesture();
-          }}
-          onPointerCancel={() => {
-            setPressed(false);
-            pauseForGesture();
-          }}
-          onWheel={() => {
-            cancelAnimationFrame(manualFrame.current);
-            clearMotion();
-            setNavigating(false);
-            pauseForGesture();
-          }}
         >
           <ul ref={track} className={styles.track}>
             {products.map((product) => (

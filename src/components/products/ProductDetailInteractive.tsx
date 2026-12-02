@@ -30,6 +30,7 @@ import { StockIndicator } from "@/features/catalog/stock-indicator";
 import { ProductIdentifiers } from "@/features/catalog/product-identifiers";
 import { ProductGalleryMedia } from "@/features/catalog/product-gallery-media";
 import { ProductImageMagnifier } from "@/features/catalog/product-image-magnifier";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import {
   ProductOptionalOffers,
@@ -308,14 +309,21 @@ export function ProductDetailInteractive({
                     }
                     onClick={() => setActiveImageIndex(index)}
                   >
-                    <Image
-                      src={image.url}
-                      alt=""
-                      fill
-                      sizes="80px"
-                      unoptimized={image.url.endsWith(".svg")}
-                      className="sf-thumbnail-image"
-                    />
+                    {isAllowedProductImageSource(image.url) ? (
+                      <Image
+                        src={image.url}
+                        alt=""
+                        fill
+                        sizes="80px"
+                        unoptimized={image.url.endsWith(".svg")}
+                        className="sf-thumbnail-image"
+                      />
+                    ) : (
+                      <ProductVisual
+                        kind={visualKind}
+                        className="sf-thumbnail-image"
+                      />
+                    )}
                   </button>
                 </li>
               ))}

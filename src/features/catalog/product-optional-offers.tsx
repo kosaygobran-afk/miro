@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { Boxes, Package, PackagePlus } from "lucide-react";
 import { RevealImage as Image } from "@/components/ui/reveal-image";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import type {
   ProductOptionKind,
   PublicOptionalOffer,
@@ -107,7 +108,7 @@ function OptionalOfferChoice({
           aria-describedby={`${id}-price ${id}-stock${offer.sku ? ` ${id}-sku` : ""}${limitBlocked ? ` ${limitDescriptionId}` : ""}`}
         />
         <span className={styles.media} aria-hidden="true">
-          {offer.imageUrl && !failedImage ? (
+          {isAllowedProductImageSource(offer.imageUrl) && !failedImage ? (
             <Image
               src={offer.imageUrl}
               alt=""

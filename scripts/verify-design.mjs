@@ -1,3 +1,4 @@
+import { selectPublicTheme } from "./lib/select-public-theme.mjs";
 import { chromium, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import assert from "node:assert/strict";
@@ -161,10 +162,10 @@ async function checkInteractions() {
     );
 
     for (const theme of themes) {
-      const control = page.locator(`button[data-theme-option="${theme}"]`);
-      await control.click();
+      const control = page.locator("[data-theme-cycle]");
+      await selectPublicTheme(page, theme);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(control).toHaveAttribute("aria-pressed", "true");
+      await expect(control).toHaveAttribute("data-theme-cycle", theme);
       assert.equal(
         await page.evaluate(() => localStorage.getItem("miro-theme")),
         theme,
@@ -172,7 +173,7 @@ async function checkInteractions() {
       await page.reload();
       await ready(page);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      await expect(control).toHaveAttribute("aria-pressed", "true");
+      await expect(control).toHaveAttribute("data-theme-cycle", theme);
     }
 
     const menu = page.locator('button[aria-controls="mobile-navigation"]');

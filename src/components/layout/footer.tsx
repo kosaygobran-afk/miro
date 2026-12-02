@@ -5,7 +5,7 @@ import { getTranslations } from "next-intl/server";
 import { Brand } from "@/components/layout/brand";
 
 export async function Footer({ locale }: { locale: Locale }) {
-  const t = await getTranslations({ locale });
+  const t = await getTranslations({ locale, namespace: "layout" });
   const he = locale === "he";
   const Arrow = he ? ArrowLeft : ArrowRight;
   const year = new Date().getFullYear();
@@ -25,10 +25,7 @@ export async function Footer({ locale }: { locale: Locale }) {
     <footer className="miro-footer premium-footer" suppressHydrationWarning>
       <div className="miro-container premium-footer-main">
         <div className="premium-footer-brand">
-          <Link
-            href={withLocale(locale)}
-            aria-label={t("layout.header.homeLabel")}
-          >
+          <Link href={withLocale(locale)} aria-label={t("header.homeLabel")}>
             <Brand locale={locale} />
           </Link>
           <p>{t("footer.brandDescription")}</p>

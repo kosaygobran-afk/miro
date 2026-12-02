@@ -49,6 +49,21 @@ export function restoreTheme() {
   if (document.documentElement.dataset.theme !== theme) applyTheme(theme);
 }
 
+export function nextTheme(theme: ThemeMode): ThemeMode {
+  return theme === "light" ? "medium" : theme === "medium" ? "dark" : "light";
+}
+
+export function cycleTheme(
+  current: ThemeMode,
+  button: HTMLElement,
+  settings: AnimationSettings,
+) {
+  const pending = document.documentElement.dataset.motionThemeTransition
+    ? requestedTheme
+    : undefined;
+  transitionTheme(nextTheme(pending ?? current), button, settings);
+}
+
 /** The button's current viewport rectangle works for keyboard, mobile and portaled controls. */
 export function transitionTheme(
   theme: ThemeMode,

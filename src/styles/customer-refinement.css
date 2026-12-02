@@ -183,6 +183,7 @@
   padding-inline-end: 1rem;
 }
 .sf-company-mark {
+  --sf-company-tile-background: var(--surface-muted);
   display: grid;
   place-items: center;
   width: 164px;
@@ -190,23 +191,23 @@
   padding: 1rem;
   border: 1px solid var(--border-subtle);
   border-radius: 1rem;
-  background: var(--surface-muted);
+  background: var(--sf-company-tile-background);
+}
+:root[data-theme="dark"] .sf-company-mark:has(img:not([hidden])) {
+  background: var(--miro-brand-logo-dark-backplate);
+}
+:root[data-theme="dark"]
+  .sf-company-rail[data-dark-logo-background="white"]
+  .sf-company-mark:has(img:not([hidden])) {
+  background: var(--miro-brand-logo-white-backplate);
 }
 .sf-company-mark img {
   width: 118px;
   height: 38px;
   object-fit: contain;
-  opacity: 0.82;
-  transition:
-    opacity 160ms ease,
-    transform 160ms ease;
-  filter: brightness(0) invert(1);
-}
-:is([data-theme="light"], [data-theme="medium"]) .sf-company-mark img {
-  filter: brightness(0);
+  transition: transform 160ms ease;
 }
 .sf-company-mark:hover img {
-  opacity: 1;
   transform: scale(1.04);
 }
 .sf-company-mark > span {
@@ -231,7 +232,7 @@
 }
 @keyframes sf-company-loop {
   to {
-    transform: translateX(-50%);
+    transform: translateX(var(--sf-company-shift, 0px));
   }
 }
 .sf-product-card {

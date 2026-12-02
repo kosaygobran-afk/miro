@@ -19,6 +19,10 @@ import {
 import { PageHeader, FormSection, Notice } from "../ui";
 import {
   storefrontDesignSchema,
+  darkLogoBackgroundSchema,
+  DEFAULT_RAIL_IDLE_SECONDS,
+  MIN_RAIL_IDLE_SECONDS,
+  MAX_RAIL_IDLE_SECONDS,
   defaultStorefrontDesign,
   type StorefrontDesign,
 } from "@/lib/storefront-design";
@@ -76,6 +80,16 @@ export function StoreDesign({
       active = false;
     };
   }, [load]);
+  const hasDesign = design !== null;
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (
+      hasDesign &&
+      ["brand-logo-background", "rail-resume-delay"].includes(id)
+    ) {
+      document.getElementById(id)?.scrollIntoView();
+    }
+  }, [hasDesign]);
   const dirty = design !== null && JSON.stringify(design) !== saved;
   async function save() {
     if (!design || !isCeo || conflict) return;
@@ -585,11 +599,38 @@ export function StoreDesign({
                   }
                 />
               </label>
+              <label>
+                {text(
+                  "Logo background in Dark mode",
+                  "רקע סמלי החברות במצב כהה",
+                )}
+                <select
+                  id="brand-logo-background"
+                  className="scroll-mt-32"
+                  value={design.brands.darkLogoBackground ?? "theme"}
+                  onChange={(event) =>
+                    updateBrands(
+                      "darkLogoBackground",
+                      darkLogoBackgroundSchema.parse(event.target.value),
+                    )
+                  }
+                >
+                  <option value="theme">
+                    {text("Charcoal (default)", "פחם (ברירת מחדל)")}
+                  </option>
+                  <option value="white">{text("White", "לבן")}</option>
+                </select>
+              </label>
             </div>
             <div className={styles.brands}>
               {design.brands.items.map((brand, index) => (
                 <article className={styles.brand} key={brand.id}>
-                  <div className={styles.mark}>
+                  <div
+                    className={styles.mark}
+                    data-dark-logo-background={
+                      design.brands.darkLogoBackground ?? "theme"
+                    }
+                  >
                     <Image
                       src={
                         /^https:\/\//.test(brand.imageUrl) ||
@@ -710,14 +751,38 @@ export function StoreDesign({
             </button>
           </FormSection>
           <FormSection
-            title={text("Product motion", "תנועת מוצרים")}
+            title={text("Rail motion", "תנועת פסי הגלילה")}
             icon={<SlidersHorizontal size={20} />}
             description={text(
-              "Hover pauses the rail. Reduced-motion settings always take priority.",
-              "ריחוף עוצר את הפס. העדפת תנועה מופחתת תמיד קודמת להגדרות אלו.",
+              "The resume delay applies to all moving storefront rails. Reduced motion and manual Pause take priority.",
+              "זמן ההמתנה לחידוש חל על כל פסי הגלילה הנעים בחנות. תנועה מופחתת ועצירה ידנית קודמות להגדרה הזו.",
             )}
           >
             <div className={styles.options}>
+              <label>
+                {text(
+                  "Rail resume delay (seconds)",
+                  "זמן המתנה לחידוש תנועת הפסים (שניות)",
+                )}
+                <input
+                  id="rail-resume-delay"
+                  className="scroll-mt-32"
+                  type="number"
+                  min={MIN_RAIL_IDLE_SECONDS}
+                  max={MAX_RAIL_IDLE_SECONDS}
+                  step={1}
+                  value={design.railIdleSeconds ?? DEFAULT_RAIL_IDLE_SECONDS}
+                  onChange={(event) =>
+                    setDesign({
+                      ...design,
+                      railIdleSeconds: parseControlNumber(
+                        event.target.value,
+                        design.railIdleSeconds ?? DEFAULT_RAIL_IDLE_SECONDS,
+                      ),
+                    })
+                  }
+                />
+              </label>
               <label>
                 {text(
                   "Rail speed, pixels / second (15–60)",

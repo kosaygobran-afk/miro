@@ -997,9 +997,12 @@ html[dir="rtl"] .experience-hero-media::after {
   padding: 0;
   list-style: none;
 }
-.experience-contact-methods a {
+.experience-contact-row {
+  --contact-icon-size: 2.3rem;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: var(--contact-icon-size) minmax(0, 1fr) var(
+      --contact-icon-size
+    );
   align-items: center;
   gap: 0.75rem;
   min-block-size: 3.5rem;
@@ -1008,7 +1011,7 @@ html[dir="rtl"] .experience-hero-media::after {
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
-.experience-contact-methods a:is(:hover, :focus-visible) {
+a.experience-contact-row:is(:hover, :focus-visible) {
   border-color: var(--accent-text);
   background: var(--surface-hover);
 }
@@ -1017,64 +1020,39 @@ html[dir="rtl"] .experience-hero-media::after {
   gap: 0.12rem;
   font-size: 0.84rem;
   line-height: 1.35;
+  text-align: center;
   overflow-wrap: anywhere;
 }
-.experience-contact-method-copy strong {
+.experience-contact-method-copy :is(strong, dt) {
   color: var(--foreground);
   font-size: 0.92rem;
+  font-weight: 700;
 }
 .experience-contact-method-copy bdi {
-  justify-self: start;
+  justify-self: center;
 }
 .experience-contact-method-copy bdi,
-.experience-contact-methods a > svg {
+.experience-contact-row > svg {
   color: var(--muted-foreground);
+}
+.experience-contact-method-copy dd {
+  margin: 0;
+  white-space: pre-line;
+}
+.experience-contact-row > svg {
+  justify-self: center;
 }
 .experience-contact-icon {
   display: grid;
   place-items: center;
-  inline-size: 2.3rem;
-  block-size: 2.3rem;
+  inline-size: var(--contact-icon-size, 2.3rem);
+  block-size: var(--contact-icon-size, 2.3rem);
   flex: none;
   color: var(--accent-text);
 }
 .experience-contact-icon svg {
   inline-size: 1.15rem;
   block-size: 1.15rem;
-}
-.experience-contact-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
-  gap: 0.75rem 1rem;
-  margin-block-start: 0.9rem;
-}
-.experience-contact-details > div {
-  display: grid;
-  align-content: start;
-  gap: 0.3rem;
-  padding: 0.75rem 0.9rem;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-.experience-contact-details dt {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  font-weight: 750;
-  font-size: 0.8rem;
-}
-.experience-contact-details dt svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-  flex: none;
-  color: var(--accent-text);
-}
-.experience-contact-details dd {
-  color: var(--muted-foreground);
-  font-size: 0.88rem;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 .experience-contact-prep {
   grid-area: prep;

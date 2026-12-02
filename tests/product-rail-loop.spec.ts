@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import sharp from "sharp";
 import { DEFAULT_ANIMATION_SETTINGS } from "../src/lib/animation-settings";
 
 async function ready(
@@ -8,6 +9,16 @@ async function ready(
 ) {
   await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
   await page.goto(`/${locale}`);
+  await enableMotion(page, appearanceVersion);
+  const rail = page.locator(".sf-moving-rail-section");
+  await expect(rail.locator(".sf-moving-rail-viewport")).not.toHaveAttribute(
+    "data-static",
+    "true",
+  );
+  return rail;
+}
+
+async function enableMotion(page: Page, appearanceVersion: "1" | "2") {
   await expect(page.locator("html")).toHaveAttribute(
     "data-motion-ready",
     "true",
@@ -23,12 +34,6 @@ async function ready(
       appearanceVersion,
     },
   );
-  const rail = page.locator(".sf-moving-rail-section");
-  await expect(rail.locator(".sf-moving-rail-viewport")).not.toHaveAttribute(
-    "data-static",
-    "true",
-  );
-  return rail;
 }
 
 async function inspectLoop(rail: Locator) {
@@ -90,6 +95,240 @@ async function inspectLoop(rail: Locator) {
   });
 }
 
+async function centerLoop(track: Locator) {
+  await track.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+  });
+}
+
+async function position(track: Locator) {
+  return track.evaluate(
+    (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41,
+  );
+}
+
+test("brand artwork displays its colors at rest in every theme and appearance", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
+  await page.goto("/en");
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-motion-ready",
+    "true",
+  );
+  const rail = page.locator(".sf-company-rail");
+  const tile = rail.locator(".sf-company-mark").first();
+  const image = tile.locator("img");
+  await image.evaluate(async (element: HTMLImageElement) => {
+    // Use a bundled mark regardless of the current Store Design configuration.
+    element.src = "/images/brands/ibm.svg";
+    await element.decode();
+  });
+  await tile.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+
+  for (const appearance of ["1", "2"]) {
+    for (const theme of ["light", "medium", "dark"]) {
+      await page.evaluate(
+        ({ appearance, theme }) => {
+          document.documentElement.dataset.appearanceVersion = appearance;
+          document.documentElement.dataset.theme = theme;
+        },
+        { appearance, theme },
+      );
+      await expect(image).toHaveCSS("filter", "none");
+      await expect(image).toHaveCSS("opacity", "1");
+      let normalBackground = "";
+      for (const background of ["theme", "white"]) {
+        await rail.evaluate((element, value) => {
+          element.setAttribute("data-dark-logo-background", value);
+        }, background);
+
+        if (theme === "dark" && background === "theme") {
+          await expect(tile).toHaveCSS(
+            "background-image",
+            /^radial-gradient\(/,
+          );
+        } else if (theme === "dark") {
+          await expect(tile).toHaveCSS("background-image", "none");
+          await expect(tile).toHaveCSS(
+            "background-color",
+            "rgb(255, 255, 255)",
+          );
+        } else if (background === "theme") {
+          normalBackground = await tile.evaluate(
+            (element) => getComputedStyle(element).background,
+          );
+        } else {
+          await expect(tile).toHaveCSS("background", normalBackground);
+        }
+        const pixels = await sharp(await image.screenshot())
+          .removeAlpha()
+          .raw()
+          .toBuffer();
+        const blue = Buffer.from([5, 47, 173]);
+        expect(
+          pixels.some(
+            (_, offset) =>
+              offset % 3 === 0 &&
+              pixels.subarray(offset, offset + 3).equals(blue),
+          ),
+          `${theme} version ${appearance} with ${background} paints the original blue`,
+        ).toBe(true);
+      }
+    }
+  }
+});
+
+test("brand rail follows mouse drags in both directions and resumes after ten idle seconds", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await ready(page, "en", "2");
+  const viewport = page.locator(".sf-company-viewport");
+  const track = viewport.locator(".sf-company-track");
+  await viewport.hover();
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await centerLoop(track);
+  const initial = await position(track);
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y, { steps: 4 });
+  expect(await position(track)).toBeCloseTo(initial - 100, 0);
+  await page.mouse.move(x + 50, y, { steps: 4 });
+  expect(await position(track)).toBeCloseTo(initial + 50, 0);
+  await page.clock.fastForward(11_000);
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await page.mouse.up();
+  await page.clock.fastForward(11_000);
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(4_000);
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await viewport.hover();
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(7_000);
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await page.clock.fastForward(4_000);
+  await expect(viewport).not.toHaveAttribute("data-paused", "true");
+  await expect.poll(() => position(track)).not.toBeCloseTo(initial + 50, 0);
+  await viewport.focus();
+  await centerLoop(track);
+  const beforeKey = await position(track);
+  await page.keyboard.press("ArrowRight");
+  expect(await position(track)).toBeLessThan(beforeKey);
+});
+
+for (const pointerType of ["touch", "pen"] as const) {
+  test(`brand rail supports horizontal ${pointerType} gestures`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.clock.install();
+    await ready(page, "he", "2");
+    const viewport = page.locator(".sf-company-viewport");
+    const track = viewport.locator(".sf-company-track");
+    await viewport.scrollIntoViewIfNeeded();
+    const box = (await viewport.boundingBox())!;
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const input = await page.context().newCDPSession(page);
+    if (pointerType === "touch") {
+      await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    }
+    const gesture = async (action: "start" | "move" | "end", point: number) => {
+      if (pointerType === "touch") {
+        await input.send("Input.dispatchTouchEvent", {
+          type: { start: "touchStart", move: "touchMove", end: "touchEnd" }[
+            action
+          ] as "touchStart" | "touchMove" | "touchEnd",
+          touchPoints: action === "end" ? [] : [{ x: point, y }],
+        });
+      } else {
+        await input.send("Input.dispatchMouseEvent", {
+          type: {
+            start: "mousePressed",
+            move: "mouseMoved",
+            end: "mouseReleased",
+          }[action] as "mousePressed" | "mouseMoved" | "mouseReleased",
+          pointerType,
+          x: point,
+          y,
+          button: "left",
+          buttons: action === "end" ? 0 : 1,
+          clickCount: 1,
+        });
+      }
+    };
+
+    await gesture("start", x);
+    await expect(viewport).toHaveAttribute("data-paused", "true");
+    await centerLoop(track);
+    const initial = await position(track);
+    await gesture("move", x - 85);
+    await expect.poll(() => position(track)).toBeCloseTo(initial - 85, 0);
+    await gesture("move", x + 55);
+    await expect.poll(() => position(track)).toBeCloseTo(initial + 55, 0);
+    await gesture("end", x + 55);
+    if (pointerType === "pen") {
+      await input.send("Input.dispatchMouseEvent", {
+        type: "mouseMoved",
+        pointerType,
+        x: 0,
+        y: 0,
+      });
+    }
+    await expect(viewport).toHaveAttribute("data-paused", "true");
+    await page.clock.fastForward(11_000);
+    await expect(viewport).not.toHaveAttribute("data-paused", "true");
+  });
+}
+
+test("related products stay still after a drag and resume from that position", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.install();
+  await page.goto("/en/store/cameras/hikvision-bullet-ip-camera-4-mp-colorvu");
+  await enableMotion(page, "2");
+  const related = page.locator("[data-related-products]");
+  const viewport = related.getByRole("group", {
+    name: "More from this collection",
+  });
+  // Keep the viewport overflowing even when the catalog has only one related product.
+  await page.addStyleTag({
+    content:
+      "[data-related-products] [data-rail-viewport][id] { inline-size: 160px; }",
+  });
+  const offset = () => viewport.evaluate((element) => element.scrollLeft);
+  await viewport.scrollIntoViewIfNeeded();
+  await expect(
+    related.getByRole("button", { name: "Pause related products" }),
+  ).toBeVisible();
+  const startingOffset = await offset();
+  await expect.poll(offset).toBeGreaterThan(startingOffset);
+
+  const box = (await viewport.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  const beforeDrag = await offset();
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 4 });
+  await page.mouse.up();
+  expect(Math.abs((await offset()) - beforeDrag - 60)).toBeLessThan(3);
+  await page.mouse.move(0, 0);
+  const parked = await offset();
+  await page.clock.fastForward(9_000);
+  expect(await offset()).toBe(parked);
+  await page.clock.fastForward(2_000);
+  await expect.poll(offset).not.toBe(parked);
+});
+
 for (const locale of ["he", "en"] as const) {
   for (const appearanceVersion of ["1", "2"] as const) {
     for (const width of [390, 1672]) {
@@ -148,9 +387,44 @@ for (const locale of ["he", "en"] as const) {
       });
     }
   }
+  test(`${locale}: featured cards follow a drag without opening a product`, async ({
+    page,
+  }) => {
+    const rail = await ready(page, locale, "2");
+    const viewport = rail.locator(".sf-moving-rail-viewport");
+    const track = viewport.locator(".sf-moving-rail-track");
+    await viewport.hover();
+    await expect(viewport).toHaveAttribute("data-paused", "true");
+    await centerLoop(track);
+    const point = await viewport.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      for (const link of element.querySelectorAll("a.sf-moving-rail-media")) {
+        const card = link.getBoundingClientRect();
+        const left = Math.max(card.left, box.left + 30, 0);
+        const right = Math.min(card.right, box.right - 110, innerWidth);
+        const top = Math.max(card.top, box.top, 90);
+        const bottom = Math.min(card.bottom, box.bottom, innerHeight);
+        if (right - left > 20 && bottom - top > 20) {
+          const x = (left + right) / 2;
+          const y = (top + bottom) / 2;
+          if (link.contains(document.elementFromPoint(x, y))) return { x, y };
+        }
+      }
+      return null;
+    });
+    expect(point).not.toBeNull();
+    await page.mouse.move(point!.x, point!.y);
+    const initial = await position(track);
+    await page.mouse.down();
+    await page.mouse.move(point!.x + 95, point!.y, { steps: 5 });
+    await page.mouse.up();
+    expect(await position(track)).toBeCloseTo(initial + 95, 0);
+    await expect(page).toHaveURL(new RegExp(`/${locale}$`));
+  });
   test(`${locale}: loop retains pause, popup and static-motion alternatives`, async ({
     page,
   }) => {
+    await page.clock.install();
     const rail = await ready(page, locale, "2");
     const viewport = rail.locator(".sf-moving-rail-viewport");
     const track = rail.locator(".sf-moving-rail-track");
@@ -183,6 +457,8 @@ for (const locale of ["he", "en"] as const) {
     await expect(preview).toBeFocused();
     await rail.locator(".sf-moving-rail-toggle").focus();
     await page.mouse.move(0, 0);
+    await expect(viewport).toHaveAttribute("data-paused", "true");
+    await page.clock.fastForward(11_000);
     await expect(viewport).not.toHaveAttribute("data-paused", "true");
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(viewport).toHaveAttribute("data-static", "true");

@@ -156,8 +156,8 @@
   font-weight: 680;
 }
 :root[data-appearance-version="2"] .sf-company-mark {
+  --sf-company-tile-background: var(--background);
   border-radius: 0.85rem;
-  background: var(--background);
 }
 
 /* Every card keeps a reserved image stage and a stable price/action region. */

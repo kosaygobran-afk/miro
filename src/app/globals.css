@@ -105,6 +105,12 @@
 }
 
 :root {
+  --miro-brand-logo-dark-backplate: radial-gradient(
+    ellipse at center,
+    #424242,
+    #252525
+  );
+  --miro-brand-logo-white-backplate: #ffffff;
   --background: var(--miro-canvas);
   --surface: var(--miro-surface);
   --surface-muted: var(--miro-inset);

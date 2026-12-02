@@ -4,6 +4,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "@/components/motion/motion-link";
 import { useReducedMotion } from "@/features/store-design/use-reduced-motion";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
+import { HeadlineRail } from "./headline-rail";
 
 export type SubcategoryBarItem = {
   id: string;
@@ -41,6 +43,7 @@ export function SubcategoryBar({
   locale: "he" | "en";
 }) {
   const isRtl = locale === "he";
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const reduced = useReducedMotion();
   const railRef = useRef<HTMLDivElement | null>(null);
   const linksRef = useRef<HTMLDivElement | null>(null);
@@ -83,7 +86,7 @@ export function SubcategoryBar({
       observer.disconnect();
       rail.removeEventListener("scroll", measure);
     };
-  }, [measure, items, activeId]);
+  }, [measure, items, activeId, enhanced]);
 
   // Keep the active chip in view without scrolling the page. Chips wider
   // than the rail align to their reading start, so the label's beginning
@@ -106,7 +109,7 @@ export function SubcategoryBar({
       rail.scrollLeft += delta;
       measure();
     }
-  }, [activeId, isRtl, measure]);
+  }, [activeId, isRtl, measure, enhanced]);
 
   const step = (toward: "start" | "end") => {
     const rail = railRef.current;
@@ -130,9 +133,11 @@ export function SubcategoryBar({
     >
       <p className="sf-subcategories-label">{heading}</p>
       <div className="sf-subcategory-scroller">
-        <div
+        <HeadlineRail
           className="sf-subcategory-rail"
-          ref={railRef}
+          viewportRef={railRef}
+          enhanced={enhanced}
+          scrollLabel={isRtl ? "גלילת קטגוריות משנה" : "Scroll subcategories"}
           data-fade-left={fadeLeft || undefined}
           data-fade-right={fadeRight || undefined}
         >
@@ -158,7 +163,7 @@ export function SubcategoryBar({
               </Link>
             ))}
           </div>
-        </div>
+        </HeadlineRail>
         {overflow.start && (
           <button
             type="button"

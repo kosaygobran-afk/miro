@@ -125,6 +125,9 @@ function loadDashboard({ fail = [], saved = [], role = "customer" } = {}) {
         return saved;
       },
     },
+    "@/lib/catalog/product-image-source": {
+      isAllowedProductImageSource: Boolean,
+    },
     "@/lib/catalog/pricing": { formatPrice: () => "Price on request" },
     "@/features/catalog/store-copy": {
       storeCopy: {

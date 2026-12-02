@@ -88,6 +88,9 @@
   scrollbar-color: var(--border-control) transparent;
   padding: 0.5rem 0.25rem 1rem;
 }
+.viewport :global(.sf-moving-rail-card[data-preview-source]) {
+  touch-action: pan-x pan-y pinch-zoom;
+}
 .track {
   display: flex;
   align-items: stretch;

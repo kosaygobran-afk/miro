@@ -223,6 +223,76 @@ for (const locale of ["he", "en"] as const) {
     await expect(toggle).toBeFocused();
   });
 
+  test(`${locale}: compact navigation reflows an open menu on rotation`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 650 });
+    await page.goto(`/${locale}/login`);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-ready",
+      "true",
+    );
+    const header = page.locator(".premium-header");
+    const toggle = header.locator(".premium-mobile-toggle");
+    const panel = page.locator("#mobile-navigation");
+    const search = panel.getByRole("searchbox");
+    const links = panel.locator("nav a");
+    await expect(header.locator(".premium-wishlist-link")).toBeHidden();
+    await toggle.click();
+    await expect(panel).toBeVisible();
+    await expect(search).not.toBeFocused();
+    const routes = ["", "/home", "/services", "/about", "/contact"];
+    expect(
+      await links.evaluateAll((nodes) =>
+        nodes.map((node) => node.getAttribute("href")),
+      ),
+    ).toEqual(routes.map((route) => `/${locale}${route}`));
+
+    const start = await links.nth(0).boundingBox();
+    const next = await links.nth(1).boundingBox();
+    expect(start!.y).toBe(next!.y);
+    expect(locale === "he" ? start!.x > next!.x : start!.x < next!.x).toBe(
+      true,
+    );
+
+    for (const viewport of [
+      { width: 320, height: 650 },
+      { width: 667, height: 375 },
+      { width: 844, height: 390 },
+      { width: 820, height: 1180 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const bounds = (await panel.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(7);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width - 7);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+      expect(
+        await header
+          .locator(".premium-header-actions :is(a, button):visible")
+          .evaluateAll((controls) =>
+            controls.every((control) => {
+              const { left, right, width, height } =
+                control.getBoundingClientRect();
+              return (
+                left >= 0 && right <= innerWidth && width >= 44 && height >= 44
+              );
+            }),
+          ),
+      ).toBe(true);
+    }
+    await toggle.press("Tab");
+    await expect(search).toBeFocused();
+    const audit = await new AxeBuilder({ page })
+      .include(".premium-header")
+      .include("#mobile-navigation")
+      .analyze();
+    expect(audit.violations).toEqual([]);
+    await search.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(panel).toBeHidden();
+  });
+
   test(`${locale}: account panel contains long identity, supports keyboard and preserves logout`, async ({
     page,
   }) => {

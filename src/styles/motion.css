@@ -114,8 +114,22 @@ html:has(.mgmt-shell) .motion-navigation-progress {
     opacity: 1;
   }
 }
-.sf-company-viewport:focus-within .sf-company-track {
-  animation-play-state: paused;
+:is(.sf-company-viewport, .sf-moving-rail-viewport):not([data-static]) {
+  touch-action: pan-y pinch-zoom;
+}
+:is(.sf-company-viewport, .sf-moving-rail-viewport):not(
+  [data-static],
+  [data-rail-dragging]
+) {
+  cursor: grab;
+}
+[data-rail-dragging] {
+  cursor: grabbing;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-rail-dragging] :is(a, button) {
+  cursor: grabbing;
 }
 :root .motion-content-reveal {
   animation: motion-content-in var(--motion-content-duration)
@@ -396,6 +410,7 @@ html:has(.mgmt-shell) .motion-navigation-progress {
     :is(button:enabled, a[href], summary, [role="button"]):not(
         [aria-disabled="true"],
         [data-theme-option],
+        [data-theme-cycle],
         .animate-spin,
         .animate-pulse,
         [aria-busy="true"]
@@ -406,6 +421,7 @@ html:has(.mgmt-shell) .motion-navigation-progress {
     :is(button:enabled, a[href], summary, [role="button"]):not(
         [aria-disabled="true"],
         [data-theme-option],
+        [data-theme-cycle],
         .animate-spin,
         .animate-pulse,
         [aria-busy="true"]
@@ -431,6 +447,7 @@ html:has(.mgmt-shell) .motion-navigation-progress {
       ):not(
         [aria-disabled="true"],
         [data-theme-option],
+        [data-theme-cycle],
         .animate-spin,
         .animate-pulse,
         [aria-busy="true"]

@@ -140,7 +140,10 @@
   place-items: center;
   height: 74px;
   border-radius: 0.65rem;
-  background: #f7f8fa;
+  background: var(--miro-brand-logo-dark-backplate);
+}
+.mark[data-dark-logo-background="white"] {
+  background: var(--miro-brand-logo-white-backplate);
 }
 .mark img {
   object-fit: contain;

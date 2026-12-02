@@ -1,6 +1,16 @@
 import type { NextConfig } from "next";
 import createNextIntlPlugin from "next-intl/plugin";
 
+import legacyImagePaths from "./src/lib/catalog/legacy-product-image-paths.json";
+
+// Next accepts up to 50 remote patterns. Group the saved literal paths by host.
+const pathsByHost = new Map<string, string[]>();
+for (const { hostname, pathname } of legacyImagePaths) {
+  const paths = pathsByHost.get(hostname) ?? [];
+  paths.push(pathname);
+  pathsByHost.set(hostname, paths);
+}
+
 const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: "security",
@@ -56,11 +66,15 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  // Product images are served from the owned Supabase product-media bucket;
-  // external sources are snapshotted into owned storage on import. Anything
-  // outside the owned host fails closed instead of proxying arbitrary hosts.
+  // Existing external galleries retain their saved image paths.
   images: {
     remotePatterns: [
+      ...Array.from(pathsByHost, ([hostname, paths]) => ({
+        protocol: "https" as const,
+        hostname,
+        port: "",
+        pathname: paths.length === 1 ? paths[0] : `@(${paths.join("|")})`,
+      })),
       {
         protocol: "https",
         hostname: process.env.NEXT_PUBLIC_SUPABASE_URL

@@ -83,6 +83,15 @@ export default async function ProductsPage({
   if (catalog.error) return <CatalogUnavailable locale={locale} />;
   const savedProductIds = new Set(viewer.savedProductIds);
 
+  const featuredProducts = catalog.products
+    .filter(
+      (product) =>
+        product.railSortOrder !== null && product.railSortOrder !== undefined,
+    )
+    .sort((a, b) => (a.railSortOrder ?? 0) - (b.railSortOrder ?? 0));
+  const eagerProductIds = featuredProducts
+    .slice(0, 4)
+    .map((product) => product.id);
   const categories = catalog.categories.map((category) => ({
     ...category,
     href: `/${locale}${category.href}`,
@@ -114,7 +123,11 @@ export default async function ProductsPage({
       />
       <CompanyRail locale={locale} />
 
-      <ProductMovingRail products={catalog.products} locale={locale} />
+      <ProductMovingRail
+        featuredProducts={featuredProducts}
+        eagerProductIds={eagerProductIds}
+        locale={locale}
+      />
 
       <section
         className="sf-collection-section"
@@ -132,6 +145,7 @@ export default async function ProductsPage({
           <ProductsClient
             key={initialQuery}
             products={catalog.products}
+            eagerProductIds={eagerProductIds}
             categories={catalog.categories}
             locale={locale}
             initialQuery={initialQuery}

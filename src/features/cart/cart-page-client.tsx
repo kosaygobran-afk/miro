@@ -17,6 +17,7 @@ import { useCart } from "@/features/cart/cart-context";
 import { cartCopy } from "@/features/cart/cart-copy";
 import { ProductIdentifiers } from "@/features/catalog/product-identifiers";
 import { withLocale } from "@/lib/i18n";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { ShoppingEmptyState, ShoppingPageHeading } from "./shopping-page";
 import { cartVariantKey } from "./cart-variant-details";
 import { useCartVariantDetails } from "./use-cart-variant-details";
@@ -97,7 +98,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                       className="sf-cart-item-media"
                       aria-label={`${locale === "he" ? "פרטי מוצר" : "Product details"}: ${item.name}`}
                     >
-                      {item.imageUrl ? (
+                      {isAllowedProductImageSource(item.imageUrl) ? (
                         <Image
                           src={item.imageUrl}
                           alt=""

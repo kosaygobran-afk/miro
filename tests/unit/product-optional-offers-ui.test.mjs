@@ -37,6 +37,8 @@ runInNewContext(
         return {
           RevealImage: ({ alt, src }) => createElement("img", { alt, src }),
         };
+      if (name === "@/lib/catalog/product-image-source")
+        return { isAllowedProductImageSource: Boolean };
       return require(name);
     },
   },

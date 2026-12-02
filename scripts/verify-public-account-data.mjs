@@ -1,5 +1,6 @@
 // Read-only public/account/worker QA with disposable identities, saved records and
 // request fixtures. Never submits enquiries, checkout, payments or owner changes.
+import { selectPublicTheme } from "./lib/select-public-theme.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -200,11 +201,7 @@ async function layouts(page, path, role, options = {}) {
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const theme of ["dark", "medium", "light"]) {
-      await page.evaluate(
-        (theme) =>
-          document.querySelector(`[data-theme-option="${theme}"]`).click(),
-        theme,
-      );
+      await selectPublicTheme(page, theme);
       await page.waitForFunction(
         (theme) => document.documentElement.dataset.theme === theme,
         theme,

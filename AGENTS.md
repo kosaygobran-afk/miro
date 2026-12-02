@@ -8,6 +8,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Interactive content rails — 2026-12-02
+
+- Use `src/components/motion/use-rail-interaction.ts` for every new or updated auto-moving horizontal content rail on any page. Let people browse in both directions with mouse drag, touch swipe, pen and keyboard. Pause autoplay throughout hover, press, drag, keyboard focus and open rail previews. Resume from the current position only after the CEO-published rail idle delay, which defaults to 10 uninterrupted seconds. New interaction restarts the wait.
+- Keep explicit Pause and reduced-motion settings authoritative. Preserve vertical page scrolling, pinch zoom, ordinary card clicks and taps, and visible keyboard focus. A drag must not activate a card. Keep visual loop copies out of accessibility and keyboard navigation.
+- Reuse `HeadlineRail` for Version 2 text-only category navigation and filter rows. On overflowing rows, reveal the translucent scroll control on hover, keyboard focus or touch or pen interaction and hide it at rest. Preserve native swipe, bidirectional mouse and pen dragging, keyboard operation and normal click activation. Keep Version 1 category layouts.
+- Render brand artwork in its source colors and at full opacity in every mode, including at rest. Dark mode defaults to a charcoal logo backplate. Only the CEO can publish the optional white backplate through Store Design. Apply the additive brand background migration before White can be saved. Earlier storefront builds keep their existing design projection.
+
 ## Shared website palettes — 2026-11-28
 
 - Keep exactly three personal color modes across the storefront, customer and worker accounts, CEO/admin console, POS, and their overlays. Define colors in `src/app/globals.css`. Light uses warm white, Medium uses dove gray with pale panels, and Dark uses neutral near-black with charcoal panels. Use gold fills with dark labels and the mode’s reading accent for text or outlines. Keep status and chart series distinguishable.

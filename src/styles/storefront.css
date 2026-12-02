@@ -3245,9 +3245,11 @@ body:has(.sf-product-dialog[open]) {
 }
 .sf-moving-rail-viewport[data-static] {
   overflow-x: auto;
-  scroll-snap-type: inline mandatory;
   scrollbar-width: thin;
   mask-image: none;
+}
+.sf-moving-rail-viewport[data-static]:not([data-rail-dragging]) {
+  scroll-snap-type: inline mandatory;
 }
 .sf-moving-rail-track {
   --sf-rail-gap: clamp(0.75rem, 1.3vw, 1.05rem);

@@ -140,10 +140,11 @@ for (const locale of ["en", "he"] as const) {
     expect(axe.violations).toEqual([]);
   });
 
-  test(`${locale}: navbar utilities use glyphs and a selected underline without frames`, async ({
+  test(`${locale}: navbar utilities keep a single framed theme control`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("miro-theme", "dark"));
     await page.goto(`/${locale}`);
     await expect(page.locator("html")).toHaveAttribute(
       "data-motion-ready",
@@ -152,35 +153,16 @@ for (const locale of ["en", "he"] as const) {
 
     const header = page.locator(".premium-header");
     const cart = header.locator(".premium-cart-link");
-    const wishlist = header.locator(".premium-wishlist-link");
-    const quote = header.locator(".premium-quote-action");
-    const theme = header.locator(".premium-theme-selector");
-    const buttons = theme.locator("button");
-    const frame = (node: Element) => {
-      const style = getComputedStyle(node);
-      return {
-        border: parseFloat(style.borderTopWidth),
-        background: style.backgroundColor,
-        shadow: style.boxShadow,
-      };
-    };
-    for (const locator of [wishlist, cart, quote, theme, buttons.first()]) {
-      expect(await locator.evaluate(frame)).toEqual({
-        border: 0,
-        background: "rgba(0, 0, 0, 0)",
-        shadow: "none",
-      });
-    }
-    for (const option of ["dark", "medium", "light"]) {
-      const control = theme.locator(`[data-theme-option="${option}"]`);
-      await control.click();
-      await expect(control).toHaveAttribute("aria-pressed", "true");
-      await page.mouse.move(6, 155);
-      expect(
-        await control.evaluate(
-          (node) => getComputedStyle(node, "::after").opacity,
-        ),
-      ).toBe("1");
+    const theme = header.locator("[data-theme-cycle]");
+    await expect(theme).toHaveCount(1);
+    await expect(theme).toHaveAttribute("data-theme-cycle", "dark");
+    expect(
+      await theme.evaluate((node) => getComputedStyle(node).borderTopWidth),
+    ).toBe("1px");
+    for (const option of ["light", "medium", "dark"]) {
+      await theme.press("Enter");
+      await expect(theme).toHaveAttribute("data-theme-cycle", option);
+      await expect(theme).toBeFocused();
     }
 
     await cart.hover();
@@ -210,11 +192,9 @@ for (const locale of ["en", "he"] as const) {
             ).length,
         ),
     ).toBe(0);
-    expect(await menu.evaluate(frame)).toEqual({
-      border: 0,
-      background: "rgba(0, 0, 0, 0)",
-      shadow: "none",
-    });
+    expect(
+      await menu.evaluate((node) => getComputedStyle(node).borderTopWidth),
+    ).toBe("1px");
     expect(
       await page
         .locator(".premium-mobile-shortcuts .miro-control-label")

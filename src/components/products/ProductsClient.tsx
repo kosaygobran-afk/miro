@@ -11,6 +11,7 @@ import {
 import { Search, SlidersHorizontal, X, LayoutGrid, List } from "lucide-react";
 import { ProductGrid } from "@/components/products/ProductGrid";
 import { SubcategoryBar } from "@/components/products/subcategory-bar";
+import { HeadlineRail } from "@/components/products/headline-rail";
 import { storeCopy } from "@/features/catalog/store-copy";
 import type { Product } from "@/features/catalog/product-data";
 import { trackProductSearch } from "@/components/analytics/track";
@@ -38,6 +39,7 @@ export function ProductsClient({
   initialQuery = "",
   fixedCategory,
   savedProductIds = [],
+  eagerProductIds,
   subcategoryNavigation,
 }: {
   products: Product[];
@@ -46,6 +48,7 @@ export function ProductsClient({
   initialQuery?: string;
   fixedCategory?: string;
   savedProductIds?: string[];
+  eagerProductIds?: string[];
   subcategoryNavigation?: SubcategoryNavigation;
 }) {
   const copy = storeCopy[locale];
@@ -306,10 +309,15 @@ export function ProductsClient({
     </div>
   );
   const categoryFilters = !fixedCategory ? (
-    <div
+    <HeadlineRail
       className="sf-category-filters"
       role="group"
       aria-label={copy.category}
+      enhanced={enhanced}
+      stepLabels={[copy.scrollToStart, copy.scrollToEnd]}
+      scrollLabel={
+        locale === "he" ? "גלילת מסנני קטגוריות" : "Scroll category filters"
+      }
     >
       <button
         type="button"
@@ -342,7 +350,7 @@ export function ProductsClient({
           </span>
         </button>
       ))}
-    </div>
+    </HeadlineRail>
   ) : null;
   const summary = (
     <div className="sf-catalog-summary">
@@ -403,6 +411,7 @@ export function ProductsClient({
           products={renderedProducts}
           locale={locale}
           savedProductIds={savedProductIds}
+          eagerProductIds={eagerProductIds}
           mediaSizes={mediaSizes}
           visibleCount={limit}
           revealedFrom={revealedFrom}

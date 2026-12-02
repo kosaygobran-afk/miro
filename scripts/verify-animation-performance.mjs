@@ -53,7 +53,7 @@ try {
           (event) => {
             if (
               event.target instanceof Element &&
-              event.target.closest("[data-theme-option]")
+              event.target.closest("[data-theme-cycle]")
             )
               clicked = performance.now();
           },
@@ -79,12 +79,7 @@ try {
       });
       await page.goto(`${base}/en`, { waitUntil: "domcontentloaded" });
       await page.locator("main h1").waitFor();
-      await page.waitForFunction(
-        () =>
-          document
-            .querySelector('[data-theme-option="light"]')
-            ?.getAttribute("aria-pressed") !== null,
-      );
+      await page.locator('[data-theme-cycle="dark"]').waitFor();
       await page.waitForTimeout(1200);
       const load = await page.evaluate(() => {
         const navigation = performance.getEntriesByType("navigation")[0];
@@ -110,7 +105,7 @@ try {
           scriptCount: scripts.length,
         };
       });
-      await page.locator('[data-theme-option="light"]').click();
+      await page.locator("[data-theme-cycle]").click();
       await page.waitForTimeout(600);
       const interactions = await page.evaluate(() => ({
         themeCommitMs: window.miroLab.themeCommitMs,

@@ -796,6 +796,23 @@ for (const locale of ["he", "en"] as const) {
     await expect(
       labels.locator('.sf-badge-rail-group[aria-hidden="true"]'),
     ).toHaveCount(1);
+    const viewport = labels.locator(".sf-badge-rail-viewport");
+    await viewport.hover();
+    await expect(labels).toHaveAttribute("data-paused", "true");
+    const box = (await viewport.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const y = box.y + box.height / 2;
+    const track = labels.locator(".sf-badge-rail-track");
+    const transformBeforeDrag = await track.evaluate(
+      (element) => getComputedStyle(element).transform,
+    );
+    await page.mouse.down();
+    await page.mouse.move(x + 25, y, { steps: 3 });
+    await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
+    expect(
+      await track.evaluate((element) => getComputedStyle(element).transform),
+    ).not.toBe(transformBeforeDrag);
+    await page.mouse.up();
     const toggle = labels.locator(".sf-badge-rail-toggle");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -804,7 +821,7 @@ for (const locale of ["he", "en"] as const) {
         .locator(".sf-badge-rail-track")
         .evaluate((e) => getComputedStyle(e).animationPlayState),
     ).toBe("paused");
-    await labels.locator(".sf-badge-rail-viewport").focus();
+    await viewport.focus();
     await expect(page.locator(".sf-hover-preview")).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(labels).toHaveCount(0);
