@@ -3,6 +3,7 @@
 ## 2026-12-02 — 0.1.7 source publication checks
 
 - Prepared the accumulated launch-readiness, storefront, media, menu and Store Design changes for the existing `0.1.7` release branch and merge into `main`. The CI build uses a reserved example URL to exercise the production canonical URL requirement with a clean checkout. The Vercel production build still resolves its own public URL.
+- The first GitHub run exposed seven Supabase tests that require native WebSocket support. CI now runs Node 22, which meets the locked SDK engine requirement.
 - Verified a dependency install and production build from an isolated copy of the staged source. ESLint, Prettier, Git whitespace checks, all 507 unit tests and the disposable PostgreSQL migration and concurrency suites passed. Workstation-specific settings were saved in a local commit. Credentials, generated build and QA output, and session exports stay outside publication.
 - Release QA owns physical-device and bilingual screen-reader checks. Database operations owns the linked migration gap and worker request access follow-up. The source merge does not apply Supabase migrations or activate live commerce.
 
