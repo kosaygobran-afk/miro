@@ -84,11 +84,14 @@ values ('bb850000-0000-4000-8000-000000000001', 'payment.query',
 """
 
 
-def run(args, **kwargs):
+def run(args, *, server_log=None, **kwargs):
     env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
     result = subprocess.run(args, capture_output=True, text=True, env=env, **kwargs)
     if result.returncode:
-        raise RuntimeError(result.stderr or result.stdout)
+        message = result.stderr or result.stdout
+        if server_log and server_log.is_file():
+            message += "\n" + server_log.read_text(errors="replace")
+        raise RuntimeError(message)
     return result.stdout
 
 
@@ -97,6 +100,7 @@ def start_cluster(directory, label):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     data = str(pathlib.Path(directory) / f"{label}-data")
+    server_log = pathlib.Path(directory) / f"{label}.log"
     run([str(bin_dir / "initdb"), "-D", data, "-A", "trust", "--no-locale"])
     run(
         [
@@ -104,11 +108,12 @@ def start_cluster(directory, label):
             "-D",
             data,
             "-l",
-            str(pathlib.Path(directory) / f"{label}.log"),
+            str(server_log),
             "-o",
-            f"-p {port} -h 127.0.0.1",
+            f"-p {port} -h 127.0.0.1 -c unix_socket_directories=",
             "start",
-        ]
+        ],
+        server_log=server_log,
     )
     sql = [
         str(bin_dir / "psql"),

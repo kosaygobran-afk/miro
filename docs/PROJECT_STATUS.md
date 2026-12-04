@@ -4,6 +4,7 @@
 
 - Prepared branch `0.1.8` from the reviewed production-readiness source and updated the npm manifest and lockfile. The publication includes the auth, account privacy, catalog, commerce queue, legal drafts, simulator tooling, database tests and CI changes. Local environment files, session exports and generated output remain outside Git.
 - Checked the linked migration ledger read-only. It contains 71 of 84 local versions. Because merging `main` triggers Vercel and the directory migration is pending, the active management directory temporarily uses its prior bounded read only when the RPC is absent. An explicit permission denial remains authoritative. The SQL-backed directory takes effect when the migration is installed.
+- The first GitHub Actions run passed secret and dependency scanning and exposed a startup failure in the disposable database job. The PostgreSQL harnesses now bind over loopback only and carry server logs into startup failures. Local checks and the next PR run use the same source changes.
 - Database operations owns the 13 pending migrations, restored staging rehearsal, and worker access verification. Payment, fiscal issuance, legal copy, privacy and physical-device approvals remain with their existing owners. [Rollout ledger](production-readiness/DATABASE_ROLLOUT.md)
 
 ## 2026-12-05 — Release branch code and security review

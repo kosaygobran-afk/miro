@@ -48,10 +48,13 @@ if bin_dir is None or not pathlib.Path(bin_dir, "initdb").exists():
 initdb = str(bin_dir / "initdb")
 
 
-def run(args, **kwargs):
+def run(args, *, server_log=None, **kwargs):
     result = subprocess.run(args, capture_output=True, text=True, **kwargs)
     if result.returncode:
-        raise RuntimeError(result.stderr or result.stdout)
+        message = result.stderr or result.stdout
+        if server_log and server_log.is_file():
+            message += "\n" + server_log.read_text(errors="replace")
+        raise RuntimeError(message)
     return result.stdout
 
 
@@ -60,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     data = str(pathlib.Path(directory) / "data")
+    server_log = pathlib.Path(directory) / "postgres.log"
     run([initdb, "-D", data, "-A", "trust", "--no-locale"])
     run(
         [
@@ -67,11 +71,12 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
             "-D",
             data,
             "-l",
-            directory + "/postgres.log",
+            str(server_log),
             "-o",
-            f"-p {port} -h 127.0.0.1",
+            f"-p {port} -h 127.0.0.1 -c unix_socket_directories=",
             "start",
-        ]
+        ],
+        server_log=server_log,
     )
     sql = [
         str(bin_dir / "psql"),
