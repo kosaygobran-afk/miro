@@ -12,6 +12,7 @@ import { toAgorot } from "@/lib/commerce/money";
 import {
   ActionButton,
   CommercePage,
+  type CommerceNotice,
   CommerceRow,
   RecordTable,
   RefreshAction,
@@ -168,12 +169,394 @@ const documentTypeLabel = (value: string, locale: Locale) => {
   return labels[value]?.[locale] ?? value;
 };
 
+const readinessLabels: Record<string, { he: string; en: string }> = {
+  provider: { he: "ספק תשלומים", en: "Payment provider" },
+  environment: { he: "סביבה", en: "Environment" },
+  verification: { he: "אימות", en: "Verification" },
+  configured: { he: "מוגדר", en: "Configured" },
+  public_checkout_enabled: {
+    he: "תשלום מקוון ללקוחות",
+    en: "Public online checkout",
+  },
+  production_approved: { he: "אישור ייצור", en: "Production approval" },
+  fiscal_approved: { he: "אישור פיסקאלי", en: "Fiscal approval" },
+  official_issuance_enabled: {
+    he: "הנפקת מסמכים רשמית",
+    en: "Official document issuance",
+  },
+  gateway_enabled: { he: "שער תשלומים פעיל", en: "Gateway enabled" },
+  app_origin: { he: "כתובת האתר", en: "Application origin" },
+  provider_configuration: {
+    he: "הגדרת ספק",
+    en: "Provider configuration",
+  },
+  fiscal_issuance_approved: {
+    he: "אישור הנפקה פיסקאלית",
+    en: "Fiscal issuance approval",
+  },
+  hostedCard: { he: "כרטיס אשראי מתארח", en: "Hosted card" },
+  bit: { he: "ביט", en: "Bit" },
+  installments: { he: "תשלומים", en: "Installments" },
+  authorizeCapture: { he: "אישור וחיוב", en: "Authorize & capture" },
+  partialRefund: { he: "החזר חלקי", en: "Partial refund" },
+  tokenizedRecurring: { he: "חיוב חוזר", en: "Tokenized recurring" },
+  settlementLookup: { he: "קריאת סליקה", en: "Settlement lookup" },
+  wallets: { he: "ארנקים דיגיטליים", en: "Digital wallets" },
+  emvTerminal: { he: "מסוף EMV", en: "EMV terminal" },
+  tapOnPhone: { he: "תשלום בטלפון", en: "Tap on phone" },
+  masavDirectDebit: { he: "הוראת קבע מסב", en: "MASAV direct debit" },
+  noObligo: { he: "ללא אובליגו", en: "No-obligo" },
+  hostedSessionCancellation: {
+    he: "ביטול סשן מתארח",
+    en: "Hosted session cancellation",
+  },
+  currencies: { he: "מטבעות", en: "Currencies" },
+  methods: { he: "אמצעי תשלום", en: "Payment methods" },
+  queue: { he: "תור משימות", en: "Job queue" },
+};
+
+function readinessLabel(key: string, locale: Locale) {
+  return readinessLabels[key]?.[locale] ?? key.replaceAll("_", " ");
+}
+
+function ReadinessPanel({
+  readiness,
+  locale,
+  canRequeue,
+  onNotice,
+  onRequeued,
+}: {
+  readiness: CommerceRow;
+  locale: Locale;
+  canRequeue: boolean;
+  onNotice: (notice: CommerceNotice | null) => void;
+  onRequeued: () => void;
+}) {
+  const he = locale === "he";
+  const [requeueDraft, setRequeueDraft] = useState<{
+    jobId: string;
+    reason: string;
+  } | null>(null);
+  const [requeueing, setRequeueing] = useState(false);
+  const failures = Array.isArray(readiness.failures)
+    ? readiness.failures.filter(
+        (item): item is CommerceRow =>
+          typeof item === "object" && item !== null,
+      )
+    : [];
+  const requeue = async (outboxId: string) => {
+    if (!canRequeue || requeueing || requeueDraft?.jobId !== outboxId) return;
+    const reason = requeueDraft.reason.trim();
+    if (reason.length < 3) return;
+    setRequeueing(true);
+    onNotice(null);
+    try {
+      const response = await fetch("/api/management/commerce/outbox", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ outbox_id: outboxId, reason }),
+      });
+      if (response.status >= 500) throw new Error("unknown");
+      if (!response.ok) {
+        onNotice({
+          tone: "danger",
+          text: he ? "החזרה לתור נכשלה." : "The requeue request failed.",
+        });
+        return;
+      }
+      setRequeueDraft(null);
+      onNotice({
+        tone: "success",
+        text: he ? "המשימה הוחזרה לתור." : "Job returned to the queue.",
+      });
+      onRequeued();
+    } catch {
+      setRequeueDraft(null);
+      onNotice({
+        tone: "warning",
+        text: he
+          ? "תוצאת הפעולה אינה ודאית. בדקו את התור לפני ניסיון נוסף."
+          : "The outcome is uncertain. Check the queue before trying again.",
+      });
+      onRequeued();
+    } finally {
+      setRequeueing(false);
+    }
+  };
+  const capabilities =
+    readiness.capabilities && typeof readiness.capabilities === "object"
+      ? (readiness.capabilities as CommerceRow)
+      : null;
+  const limits =
+    readiness.limits && typeof readiness.limits === "object"
+      ? (readiness.limits as CommerceRow)
+      : null;
+  const checks = Array.isArray(readiness.checks)
+    ? readiness.checks.filter(
+        (item): item is CommerceRow =>
+          typeof item === "object" && item !== null,
+      )
+    : [];
+  const queue =
+    readiness.queue && typeof readiness.queue === "object"
+      ? (readiness.queue as CommerceRow)
+      : null;
+  const capabilityRows = capabilities
+    ? Object.entries(capabilities)
+        .filter(([, value]) => typeof value === "string")
+        .map(([key, value]) => ({ key, value }))
+    : [];
+  const wallet =
+    capabilities?.wallets && typeof capabilities.wallets === "object"
+      ? (capabilities.wallets as CommerceRow)
+      : null;
+  const noObligo =
+    capabilities?.noObligo && typeof capabilities.noObligo === "object"
+      ? (capabilities.noObligo as CommerceRow)
+      : null;
+  const fields = [
+    "provider",
+    "environment",
+    "verification",
+    "configured",
+    "public_checkout_enabled",
+    "production_approved",
+    "fiscal_approved",
+    "official_issuance_enabled",
+  ] as const;
+  return (
+    <div className={styles.stack}>
+      <dl className={styles.grid2}>
+        {fields.map((key) => (
+          <div key={key}>
+            <dt className={styles.subtle}>{readinessLabel(key, locale)}</dt>
+            <dd>
+              {typeof readiness[key] === "boolean" ? (
+                <StatusText
+                  value={readiness[key] ? "enabled" : "disabled"}
+                  locale={locale}
+                />
+              ) : (
+                <StatusText value={readiness[key]} locale={locale} />
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {checks.length ? (
+        <div>
+          <h3 className="mb-2 text-sm font-bold">
+            {he ? "בדיקות תצורה" : "Configuration checks"}
+          </h3>
+          <ul className="space-y-2">
+            {checks.map((item) => (
+              <li
+                key={String(item.key)}
+                className="flex items-center justify-between gap-3 text-sm"
+              >
+                <span>{readinessLabel(String(item.key), locale)}</span>
+                <StatusText value={item.state} locale={locale} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {capabilityRows.length || wallet || noObligo ? (
+        <div>
+          <h3 className="mb-2 text-sm font-bold">
+            {he ? "יכולות הספק" : "Provider capabilities"}
+          </h3>
+          <dl className={styles.grid2}>
+            {capabilityRows.map(({ key, value }) => (
+              <div key={key}>
+                <dt className={styles.subtle}>{readinessLabel(key, locale)}</dt>
+                <dd>
+                  <StatusText value={value} locale={locale} />
+                </dd>
+              </div>
+            ))}
+            {wallet
+              ? Object.entries(wallet)
+                  .filter(([, value]) => typeof value === "string")
+                  .map(([key, value]) => (
+                    <div key={`wallet-${key}`}>
+                      <dt className={styles.subtle}>
+                        {he ? "ארנק" : "Wallet"} · {readinessLabel(key, locale)}
+                      </dt>
+                      <dd>
+                        <StatusText value={value} locale={locale} />
+                      </dd>
+                    </div>
+                  ))
+              : null}
+            {noObligo ? (
+              <div>
+                <dt className={styles.subtle}>
+                  {readinessLabel("noObligo", locale)}
+                </dt>
+                <dd>
+                  <StatusText value={noObligo.state} locale={locale} />
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </div>
+      ) : null}
+      {limits ? (
+        <div>
+          <h3 className="mb-2 text-sm font-bold">
+            {he ? "מגבלות ספק" : "Provider limits"}
+          </h3>
+          <dl className={styles.grid2}>
+            <div>
+              <dt className={styles.subtle}>
+                {readinessLabel("currencies", locale)}
+              </dt>
+              <dd>
+                {Array.isArray(limits.currencies)
+                  ? limits.currencies.join(", ")
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className={styles.subtle}>
+                {readinessLabel("methods", locale)}
+              </dt>
+              <dd>
+                {Array.isArray(limits.methods)
+                  ? limits.methods.join(", ")
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt className={styles.subtle}>
+                {readinessLabel("installments", locale)}
+              </dt>
+              <dd>
+                {limits.installments && typeof limits.installments === "object"
+                  ? `${String((limits.installments as CommerceRow).min ?? "—")}–${String((limits.installments as CommerceRow).max ?? "—")}`
+                  : he
+                    ? "לא זמין"
+                    : "Unavailable"}
+              </dd>
+            </div>
+            <div>
+              <dt className={styles.subtle}>
+                {readinessLabel("hostedSessionCancellation", locale)}
+              </dt>
+              <dd>
+                <StatusText
+                  value={limits.hostedSessionCancellation}
+                  locale={locale}
+                />
+              </dd>
+            </div>
+          </dl>
+        </div>
+      ) : null}
+      {queue ? (
+        <div>
+          <h3 className="mb-2 text-sm font-bold">
+            {he ? "בריאות תור המשימות" : "Job queue health"}
+          </h3>
+          <dl className={styles.grid2}>
+            {[
+              ["pending", he ? "ממתינות" : "Pending"],
+              ["leased", he ? "בטיפול" : "Leased"],
+              ["quarantined", he ? "מוסגרות" : "Quarantined"],
+              [
+                "oldest_pending_age_seconds",
+                he ? "גיל הוותיקה (שניות)" : "Oldest pending (seconds)",
+              ],
+              ["next_available_at", he ? "הרצה זמינה הבאה" : "Next available"],
+            ].map(([key, label]) => (
+              <div key={key}>
+                <dt className={styles.subtle}>{label}</dt>
+                <dd>{String(queue[key] ?? "—")}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+      {failures.length ? (
+        <div>
+          <h3 className="mb-2 text-sm font-bold">
+            {he ? "משימות מוסגרות" : "Quarantined jobs"}
+          </h3>
+          <ul className="space-y-3">
+            {failures.map((failure) => {
+              const id = String(failure.id ?? "");
+              const reason =
+                requeueDraft?.jobId === id ? requeueDraft.reason : "";
+              return (
+                <li
+                  key={id}
+                  className="rounded-xl border border-[var(--border-subtle)] p-3 text-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-xs" dir="ltr">
+                      {id.slice(0, 8)} · {String(failure.effect_type ?? "—")}
+                    </span>
+                    <span className={styles.subtle}>
+                      {String(failure.attempts ?? "—")}/
+                      {String(failure.max_attempts ?? "—")} ·{" "}
+                      {String(failure.last_error_code ?? "—")}
+                    </span>
+                  </div>
+                  {canRequeue ? (
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                      <label className="flex-1 text-xs">
+                        <span className={styles.subtle}>
+                          {he ? "סיבת החזרה לתור" : "Requeue reason"}
+                        </span>
+                        <input
+                          className={styles.fieldInput}
+                          value={reason}
+                          maxLength={500}
+                          disabled={requeueing}
+                          onChange={(event) =>
+                            setRequeueDraft({
+                              jobId: id,
+                              reason: event.target.value,
+                            })
+                          }
+                        />
+                      </label>
+                      <ActionButton
+                        label={he ? "החזרה לתור" : "Requeue"}
+                        kind="danger"
+                        disabled={!id || requeueing || reason.trim().length < 3}
+                        onClick={() => void requeue(id)}
+                      />
+                    </div>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <p className={styles.helpText}>
+            {he
+              ? "רק משימה מוסגרת אחת מוחזרת בכל פעם, עם סיבה ותיעוד ביקורת. אין לאפס את כל התור."
+              : "One quarantined job is returned at a time with a reason and audit record. Never reset the whole queue."}
+          </p>
+        </div>
+      ) : null}
+      <p className={styles.helpText}>
+        {he
+          ? "אישורי ייצור, סליקה והנפקה נקבעים בצד השרת ובאישור הבעלים. ספק הבדיקה המקומי אינו אוסף כסף ואינו זמין בייצור. אין להזין סודות במסך זה."
+          : "Production, settlement and issuance approvals are server- and owner-controlled. The local mock provider never collects money and is unavailable in production. Never enter secrets on this screen."}
+      </p>
+    </div>
+  );
+}
+
 export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
   const he = locale === "he";
   const access = useCommerceAccess();
   const { rows, payload, loading, error, notice, load } =
     useCommerceSection("integrations");
   const settings = useCommerceSection("settings");
+  const [queueNotice, setQueueNotice] = useState<CommerceNotice | null>(null);
   const [draft, setDraft] = useState<{
     revision: number;
     patch: CommerceRow;
@@ -257,6 +640,11 @@ export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
       <SectionFeedback
         notice={settings.notice ?? notice}
         setNotice={settings.setNotice}
+        locale={locale}
+      />
+      <SectionFeedback
+        notice={queueNotice}
+        setNotice={setQueueNotice}
         locale={locale}
       />
       <div id="business-identity" className={styles.stack} tabIndex={-1}>
@@ -439,14 +827,13 @@ export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
             }
           >
             {readiness && typeof readiness === "object" ? (
-              <pre className={styles.helpText}>
-                {Object.entries(readiness as CommerceRow)
-                  .map(
-                    ([k, v]) =>
-                      `${k.replaceAll("_", " ")}: ${typeof v === "boolean" ? (v ? (he ? "כן" : "Yes") : he ? "לא" : "No") : String(v ?? "—")}`,
-                  )
-                  .join("\n")}
-              </pre>
+              <ReadinessPanel
+                readiness={readiness as CommerceRow}
+                locale={locale}
+                canRequeue={access.allowed("manageIntegrations")}
+                onNotice={setQueueNotice}
+                onRequeued={() => void load()}
+              />
             ) : (
               <p className={styles.subtle}>
                 {he

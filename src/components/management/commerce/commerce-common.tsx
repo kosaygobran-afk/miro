@@ -459,6 +459,22 @@ export function StatusText({
       tone: "info",
     },
     not_configured: { he: "לא מוגדר", en: "Not configured", tone: "warning" },
+    ready: { he: "מוכן", en: "Ready", tone: "success" },
+    blocked: { he: "חסום", en: "Blocked", tone: "danger" },
+    unverified: { he: "לא אומת", en: "Unverified", tone: "warning" },
+    enabled: { he: "פעיל", en: "Enabled", tone: "success" },
+    disabled: { he: "כבוי", en: "Disabled", tone: "neutral" },
+    mock_only: { he: "ספק בדיקה בלבד", en: "Mock only", tone: "warning" },
+    sandbox_verification_required: {
+      he: "נדרש אימות בסביבת בדיקה",
+      en: "Sandbox verification required",
+      tone: "warning",
+    },
+    operator_required: {
+      he: "נדרש טיפול תפעולי",
+      en: "Operator action required",
+      tone: "warning",
+    },
   };
   const copy = known[status] ?? {
     he: status.replaceAll("_", " "),

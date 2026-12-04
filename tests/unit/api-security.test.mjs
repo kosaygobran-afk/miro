@@ -21,6 +21,7 @@ function load(source, imports = {}) {
       TextDecoder,
       Request,
       Response,
+      process,
       require: (name) =>
         name === "server-only" ? {} : (imports[name] ?? require(name)),
     },
@@ -34,6 +35,12 @@ const requestOrigin = load(
     "utf8",
   ),
 );
+const trustedIngress = load(
+  await readFile(
+    new URL("../../src/lib/trusted-ingress.ts", import.meta.url),
+    "utf8",
+  ),
+);
 
 const authCalls = [];
 const shared = load(
@@ -43,6 +50,7 @@ const shared = load(
   ),
   {
     "@/lib/request-origin": requestOrigin,
+    "@/lib/trusted-ingress": trustedIngress,
     "@/lib/auth": {
       getAuthContext: () => {
         authCalls.push(1);
@@ -197,43 +205,45 @@ test("origin uses the public Host and supported HTTPS or loopback HTTP ingress",
   );
 });
 
-test("getClientIp prefers the Vercel edge header over the existing fallbacks", () => {
-  assert.equal(
-    shared.getClientIp(
-      request("https://example.com", "example.com", {
-        "x-vercel-forwarded-for": "1.2.3.4",
-      }),
-    ),
-    "1.2.3.4",
-  );
-  // Vercel edge header wins over a client-supplied x-forwarded-for.
-  assert.equal(
-    shared.getClientIp(
-      request("https://example.com", "example.com", {
-        "x-vercel-forwarded-for": "1.2.3.4",
-        "x-forwarded-for": "9.9.9.9",
-      }),
-    ),
-    "1.2.3.4",
-  );
-  assert.equal(
-    shared.getClientIp(
-      request("https://example.com", "example.com", {
-        "x-forwarded-for": "5.6.7.8, 1.1.1.1",
-      }),
-    ),
-    "5.6.7.8",
-  );
-  assert.equal(
-    shared.getClientIp(
-      request("https://example.com", "example.com", {
-        "x-real-ip": "7.7.7.7",
-      }),
-    ),
-    "7.7.7.7",
-  );
-  assert.equal(
-    shared.getClientIp(request("https://example.com", "example.com")),
-    "unknown",
-  );
+test("client IP trusts only validated Vercel ingress and ignores forwarded headers elsewhere", () => {
+  const previous = process.env.VERCEL;
+  try {
+    process.env.VERCEL = "1";
+    assert.equal(
+      shared.getClientIp(
+        request("https://example.com", "example.com", {
+          "x-vercel-forwarded-for": "1.2.3.4",
+          "x-forwarded-for": "9.9.9.9",
+        }),
+      ),
+      "1.2.3.4",
+    );
+    assert.equal(
+      shared.getClientIp(
+        request("https://example.com", "example.com", {
+          "x-vercel-forwarded-for": "not-an-ip",
+          "x-real-ip": "7.7.7.7",
+        }),
+      ),
+      "unknown",
+    );
+    process.env.VERCEL = "0";
+    assert.equal(
+      shared.getClientIp(
+        request("https://example.com", "example.com", {
+          "x-forwarded-for": "5.6.7.8, 1.1.1.1",
+          "x-real-ip": "7.7.7.7",
+          "x-vercel-forwarded-for": "1.2.3.4",
+        }),
+      ),
+      "unknown",
+    );
+    assert.equal(
+      shared.getClientIp(request("https://example.com", "example.com")),
+      "unknown",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.VERCEL;
+    else process.env.VERCEL = previous;
+  }
 });

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getLocale } from "next-intl/server";
 import { withLocale } from "@/lib/i18n";
 
@@ -17,12 +16,13 @@ export default async function Forbidden() {
             ? "לחשבון שלך אין הרשאה להיכנס לאזור הזה."
             : "Your account doesn’t have permission to open this area."}
         </p>
-        <Link
+        {/* A document navigation leaves the active authorization boundary. */}
+        <a
           className="miro-button miro-button-primary"
           href={withLocale(locale, "account")}
         >
           {he ? "חזרה לחשבון שלי" : "Back to my account"}
-        </Link>
+        </a>
       </div>
     </section>
   );

@@ -14,6 +14,8 @@ export const runtime = "nodejs";
 export async function POST(request: Request) {
   try {
     const configured = loadCommerceRuntime();
+    if (configured.provider !== "payplus")
+      throw new CommerceError("not_found", 404);
     const notification = configured.gateway.verifyNotification(
       await readBoundedBody(request),
       request.headers,

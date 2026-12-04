@@ -142,6 +142,7 @@ export async function requireCommerceActor(
   const rate = await checkManagementRateLimit(
     createAdminClient(),
     getClientIp(request),
+    actor.user?.id,
   );
   if (rate !== "ok")
     throw new CommerceError(

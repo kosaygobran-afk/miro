@@ -47,6 +47,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source:
+          "/:locale(he|en)/:page(login|check-email|forgot-password|reset-password)",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Cache-Control", value: "private, no-store" },
+        ],
+      },
+      {
         source: "/:locale/pay/:path*",
         headers: [
           { key: "Referrer-Policy", value: "no-referrer" },

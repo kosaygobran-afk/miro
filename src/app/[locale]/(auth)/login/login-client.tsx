@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { withLocale, type Locale } from "@/lib/i18n";
+import { getDirection, withLocale, type Locale } from "@/lib/i18n";
+import { clearRecoveryEmail, useRecoveryEmail } from "@/lib/recovery-email";
+import { authErrorMessage } from "@/lib/auth-feedback";
 import { createClient } from "@/lib/supabase/client";
 import { Mail, CheckCircle2, AlertCircle } from "lucide-react";
+import { PasswordField } from "@/components/auth/password-field";
 
 type LoginStatus = "idle" | "submitting" | "success" | "error";
 
@@ -18,12 +21,15 @@ interface LoginClientProps {
 
 export function LoginClient({
   locale,
-  prefilledEmail,
+  prefilledEmail: initialEmail,
   returnToCheckout,
   emailLabel,
   passwordLabel,
   submitLabel,
 }: LoginClientProps) {
+  const recoveryEmail = useRecoveryEmail("login", initialEmail);
+  const [editEmail, setEditEmail] = useState(false);
+  const prefilledEmail = editEmail ? "" : recoveryEmail;
   const configured = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
     (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
@@ -81,10 +87,11 @@ export function LoginClient({
       });
       if (error) {
         setStatus("error");
-        setMessage(error.message);
+        setMessage(authErrorMessage(locale, error));
         return;
       }
 
+      clearRecoveryEmail();
       setStatus("success");
       setMessage(
         locale === "he"
@@ -96,13 +103,7 @@ export function LoginClient({
       window.location.assign(redirectTarget);
     } catch (error) {
       setStatus("error");
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : locale === "he"
-            ? "אירעה שגיאה. נסה שוב."
-            : "Something went wrong. Please try again.",
-      );
+      setMessage(authErrorMessage(locale, error));
     }
   };
 
@@ -131,8 +132,8 @@ export function LoginClient({
           </label>
           <div className="flex items-center gap-3 p-3 bg-surface-muted border border-border-subtle rounded-lg">
             <Mail className="w-5 h-5 text-muted-foreground shrink-0" />
-            <span className="flex-1 text-foreground font-medium truncate">
-              {prefilledEmail}
+            <span className="flex-1 truncate text-start font-medium text-foreground">
+              <bdi dir="ltr">{prefilledEmail}</bdi>
             </span>
             <CheckCircle2 className="w-5 h-5 text-success-text shrink-0" />
           </div>
@@ -141,23 +142,26 @@ export function LoginClient({
               ? "הזן רק את הסיסמה החדשה שלך"
               : "Enter only your new password"}
           </p>
+          <button
+            type="button"
+            className="text-sm text-accent-text underline underline-offset-4"
+            disabled={status === "submitting"}
+            onClick={() => {
+              clearRecoveryEmail();
+              setEditEmail(true);
+            }}
+          >
+            {locale === "he" ? "הזן כתובת אחרת" : "Enter a different email"}
+          </button>
         </div>
 
-        {/* Password Field */}
-        <label className="block">
-          <span className="mb-2 block font-bold text-foreground">
-            {passwordLabel}
-          </span>
-          <input
-            className="miro-input"
-            type="password"
-            name="password"
-            autoComplete="current-password"
-            required
-            autoFocus
-            disabled={status === "submitting"}
-          />
-        </label>
+        <PasswordField
+          locale={locale}
+          label={passwordLabel}
+          autoComplete="current-password"
+          autoFocus
+          disabled={status === "submitting"}
+        />
 
         <button
           type="submit"
@@ -175,6 +179,7 @@ export function LoginClient({
         {/* Status Message */}
         <div
           role="status"
+          dir={getDirection(locale)}
           className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
         >
           {alertIcon}
@@ -195,6 +200,8 @@ export function LoginClient({
         <input
           className="miro-input"
           type="email"
+          dir="ltr"
+          autoFocus={editEmail}
           name="email"
           autoComplete="email"
           required
@@ -202,19 +209,12 @@ export function LoginClient({
         />
       </label>
 
-      <label className="block">
-        <span className="mb-2 block font-bold text-foreground">
-          {passwordLabel}
-        </span>
-        <input
-          className="miro-input"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          required
-          disabled={status === "submitting"}
-        />
-      </label>
+      <PasswordField
+        locale={locale}
+        label={passwordLabel}
+        autoComplete="current-password"
+        disabled={status === "submitting"}
+      />
 
       <button
         type="submit"
@@ -231,6 +231,7 @@ export function LoginClient({
 
       <div
         role="status"
+        dir={getDirection(locale)}
         className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
       >
         {alertIcon}

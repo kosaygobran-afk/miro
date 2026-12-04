@@ -2,9 +2,9 @@
 
 ## Source and hosted baselines
 
-Disposable PostgreSQL 17.11 replayed 80 source migrations, 40 SQL suites, nine concurrency scenarios and one targeted upgrade. The upgrade places an assigned request before `20261125100000`, confirms the old exposure, applies the migration and checks that management still sees the original request and assignee. The account-status test verifies the new policies through the `anon` and `authenticated` database roles. [Verifier](../../scripts/verify-database.py)
+Disposable PostgreSQL 17.11 replayed 84 source migrations, 43 SQL suites, four concurrency scenarios, five optional-concurrency scenarios and one targeted upgrade. The upgrade places an assigned request before `20261125100000`, confirms the old exposure, applies the migration and checks that management still sees the original request and assignee. The account-status test verifies the new policies through the `anon` and `authenticated` database roles. [Verifier](../../scripts/verify-database.py)
 
-The December 2 review reported 70 of 78 local versions in the linked history. The following list is historical. Current hosted versions and definitions require a fresh comparison. The December 2 rail and logo versions were reported present. The fractional delay migration and the new account-status migration require explicit inventory.
+The December 2 review reported 70 of 78 local versions in the linked history. The following list is historical. The December 5 read-only ledger comparison found 71 of 84 versions. All rows below remain pending except the fractional rail delay. Compare hosted function and policy definitions before applying them.
 
 | Version          | Purpose                                                             |
 | ---------------- | ------------------------------------------------------------------- |
@@ -18,8 +18,16 @@ The December 2 review reported 70 of 78 local versions in the linked history. Th
 | `20261201020000` | Active category query index                                         |
 | `20261202030000` | Fractional rail resume delay, after the original delay migration    |
 | `20261204010000` | Active-account privacy, role-price eligibility and audit visibility |
+| `20261204020000` | Outbox status, failure list and CEO-only audited requeue            |
+| `20261204030000` | Authorized, paginated management directory                          |
+| `20261204040000` | Read-only catalog quality report                                    |
+| `20261205010000` | Outbox retry limit and quarantine on exhausted leases               |
 
-The first eight rows were reported missing. The account-status change layers restrictive policies over the installed ownership and visibility policies. It adds no tables or row updates. The earlier worker migration still supplies the request-ownership predicate and validates the checkout writer it replaces. [December 2 review](../PROJECT_STATUS.md#2026-12-02--catalog-photo-restoration-and-linked-database-review)
+Thirteen rows remain pending. The account-status change layers restrictive policies over the installed ownership and visibility policies. It adds no tables or row updates. The earlier worker migration still supplies the request-ownership predicate and validates the checkout writer it replaces. The directory temporarily preserves the old bounded management read when the RPC is absent. Apply the directory migration to enable the new SQL-backed query. The outbox retry migration quarantines exhausted jobs during the next worker claim. The directory and catalog report are read-only. Confirm active management access and suspension behavior after applying the migrations. [December 2 review](../PROJECT_STATUS.md#2026-12-02--catalog-photo-restoration-and-linked-database-review)
+
+## Backup and restore rehearsal
+
+`scripts/verify-backup-restore.py` starts a disposable source cluster, applies every migration and upgrade fixture, inserts synthetic category/product/variant/outbox marker rows, writes a custom-format `pg_dump`, restores it into a second empty cluster with `pg_restore --no-owner --exit-on-error`, and verifies marker rows, stock quantity and restored function grants under synthetic database roles. The target precreates only the roles required by the dump. The final run passed. This is a local logical-restore rehearsal only: it does not prove hosted backup retention, private storage recovery, point-in-time recovery or the provider's restore procedure. Those remain database-owner actions. [Restore rehearsal](../../scripts/verify-backup-restore.py)
 
 ## Owner-approved rollout sequence
 

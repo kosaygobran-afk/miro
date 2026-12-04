@@ -17,6 +17,11 @@ export async function Footer({ locale }: { locale: Locale }) {
     ["contact", t("footer.links.contact")],
   ];
   const legal = [
+    ["shipping", t("footer.links.shipping")],
+    ["returns", t("footer.links.returns")],
+    ["warranty", t("footer.links.warranty")],
+    ["payment", t("footer.links.payment")],
+    ["support", t("footer.links.support")],
     ["privacy", t("footer.links.privacy")],
     ["terms", t("footer.links.terms")],
     ["accessibility", t("footer.links.accessibility")],

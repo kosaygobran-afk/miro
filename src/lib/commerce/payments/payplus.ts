@@ -11,6 +11,7 @@ import {
   type JsonObject,
   type PaymentCapabilities,
   type PaymentGateway,
+  type PaymentLimits,
   type PaymentSnapshot,
   type RefundSnapshot,
 } from "./index";
@@ -282,7 +283,9 @@ function validateTrustedHttpsUrl(value: string, label: string): string {
   return url.toString();
 }
 
-function configuredCapabilities(config: PayPlusConfig): PaymentCapabilities {
+export function payPlusCapabilities(
+  config: PayPlusConfig,
+): PaymentCapabilities {
   const capabilities = unconfiguredCapabilities();
   const configured = Boolean(
     config.apiKey && config.secretKey && config.paymentPageUid,
@@ -299,6 +302,28 @@ function configuredCapabilities(config: PayPlusConfig): PaymentCapabilities {
   // PayPlus module configuration does not prove wallet availability or no-obligo support.
   capabilities.noObligo = { state: "unverified" };
   return capabilities;
+}
+
+export function payPlusLimits(
+  capabilities: PaymentCapabilities,
+): PaymentLimits {
+  return {
+    currencies: ["ILS"],
+    methods: [
+      ...(capabilities.hostedCard === "enabled"
+        ? (["credit_card"] as const)
+        : []),
+      ...(capabilities.bit === "enabled" ? (["bit"] as const) : []),
+    ],
+    installments:
+      capabilities.hostedCard === "enabled" &&
+      capabilities.installments === "enabled"
+        ? { method: "credit_card", min: 2, max: 24 }
+        : null,
+    // The provider documents a disable call but its response cannot confirm
+    // whether an in-flight payment raced the disable. Sandbox evidence is required.
+    hostedSessionCancellation: "unverified",
+  };
 }
 
 export function createPayPlusGateway(options: {
@@ -336,17 +361,22 @@ export function createPayPlusGateway(options: {
   async function post(
     path: string,
     body: JsonObject,
+    requestSignal?: AbortSignal,
   ): Promise<{ response: Response; json: JsonObject }> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
+    const signal = requestSignal
+      ? AbortSignal.any([requestSignal, controller.signal])
+      : controller.signal;
     let response: Response;
     try {
+      signal.throwIfAborted();
       response = await transport(`${base}${path}`, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
         cache: "no-store",
-        signal: controller.signal,
+        signal,
       });
     } catch {
       clearTimeout(timeout);
@@ -361,15 +391,24 @@ export function createPayPlusGateway(options: {
       const reader = response.body.getReader();
       const chunks: Uint8Array[] = [];
       let size = 0;
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        size += value.byteLength;
-        if (size > 256 * 1024) {
-          await reader.cancel();
-          throw new ProviderProtocolError("PayPlus response is too large");
+      const abortRead = () => void reader.cancel().catch(() => undefined);
+      signal.addEventListener("abort", abortRead, { once: true });
+      try {
+        signal.throwIfAborted();
+        while (true) {
+          const { done, value } = await reader.read();
+          signal.throwIfAborted();
+          if (done) break;
+          size += value.byteLength;
+          if (size > 256 * 1024) {
+            await reader.cancel();
+            throw new ProviderProtocolError("PayPlus response is too large");
+          }
+          chunks.push(value);
         }
-        chunks.push(value);
+      } finally {
+        signal.removeEventListener("abort", abortRead);
+        reader.releaseLock();
       }
       const bytes = new Uint8Array(size);
       let offset = 0;
@@ -379,16 +418,18 @@ export function createPayPlusGateway(options: {
       }
       return { response, json: parseJson(new TextDecoder().decode(bytes)) };
     } catch (error) {
-      if (controller.signal.aborted) throw new ProviderRequestUnknownError();
+      if (signal.aborted) throw new ProviderRequestUnknownError();
       throw error;
     } finally {
       clearTimeout(timeout);
     }
   }
 
+  const capabilities = payPlusCapabilities(config);
   return {
     provider: "payplus",
-    capabilities: configuredCapabilities(config),
+    capabilities,
+    limits: payPlusLimits(capabilities),
 
     async createHostedSession(input) {
       assertAmountMinor(input.amountMinor);
@@ -509,7 +550,7 @@ export function createPayPlusGateway(options: {
       return { providerRequestId, hostedUrl: hosted.toString() };
     },
 
-    async queryPayment(input) {
+    async queryPayment(input, signal) {
       const hasRequest = Boolean(input.providerRequestId?.trim());
       const hasTransaction = Boolean(input.providerTransactionId?.trim());
       const hasAttempt = Boolean(input.attemptReference?.trim());
@@ -535,6 +576,7 @@ export function createPayPlusGateway(options: {
             : hasTransaction
               ? { transaction_uid: input.providerTransactionId!.trim() }
               : { more_info: input.attemptReference!.trim() },
+          signal,
         );
       } catch {
         return {
@@ -571,6 +613,10 @@ export function createPayPlusGateway(options: {
         attemptReference: stringField(transaction, "more_info"),
         merchantReference: stringField(transaction, "payment_page_uid"),
       };
+    },
+
+    async cancelHostedSession() {
+      return { state: "unsupported" };
     },
 
     verifyNotification(rawBody, requestHeaders) {
@@ -687,7 +733,7 @@ export function createPayPlusGateway(options: {
       };
     },
 
-    async queryRefund(input) {
+    async queryRefund(input, signal) {
       const effectKey = input.effectKey.trim();
       const providerRefundId = input.providerRefundId?.trim();
       if (!effectKey || effectKey.length > 100)
@@ -702,10 +748,14 @@ export function createPayPlusGateway(options: {
         // PayPlus documents more_info as a Transactions/View search criterion;
         // transaction_uid may narrow the query when the refund UID is known.
         // https://docs.payplus.co.il/reference/post_transactions-view
-        result = await post("/Transactions/View", {
-          more_info: effectKey,
-          ...(providerRefundId ? { transaction_uid: providerRefundId } : {}),
-        });
+        result = await post(
+          "/Transactions/View",
+          {
+            more_info: effectKey,
+            ...(providerRefundId ? { transaction_uid: providerRefundId } : {}),
+          },
+          signal,
+        );
       } catch {
         return unknownRefundSnapshot();
       }

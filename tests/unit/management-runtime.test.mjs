@@ -16,6 +16,7 @@ async function loadShared({ actor, allowed, createAdmin } = {}) {
   const exports = {};
   const imports = {
     "@/lib/request-origin": { hasAllowedManagementOrigin: () => true },
+    "@/lib/trusted-ingress": { getTrustedClientIp: () => "fixture" },
     "@/lib/auth": { getAuthContext: async () => actor },
     "@/lib/supabase/admin": { createAdminClient: createAdmin },
     "@/lib/permissions": { can: () => allowed },
@@ -31,7 +32,11 @@ async function loadShared({ actor, allowed, createAdmin } = {}) {
   return exports;
 }
 
-const activeCeo = { role: "ceo", status: "active" };
+const activeCeo = {
+  role: "ceo",
+  status: "active",
+  user: { id: "00000000-0000-4000-8000-000000000001" },
+};
 test("authenticated CEO gets a safe 503 when private configuration fails", async () => {
   const { withManagementAuth: auth } = await loadShared({
     actor: activeCeo,
@@ -115,6 +120,33 @@ test("management rate-limit windows start together before either one completes",
   assert.equal(await checking, "ok");
 });
 
+test("authenticated actors sharing an IP receive independent rate-limit keys", async () => {
+  const { checkManagementRateLimit } = await loadShared();
+  const keys = [];
+  const admin = {
+    async rpc(_name, args) {
+      keys.push(args.p_key);
+      return { data: true, error: null };
+    },
+  };
+
+  await checkManagementRateLimit(
+    admin,
+    "unknown",
+    "00000000-0000-4000-8000-000000000001",
+  );
+  await checkManagementRateLimit(
+    admin,
+    "unknown",
+    "00000000-0000-4000-8000-000000000002",
+  );
+
+  assert.equal(keys.length, 4);
+  assert.ok(keys.every((key) => key.includes(":actor:")));
+  assert.notEqual(keys[0], keys[2]);
+  assert.notEqual(keys[1], keys[3]);
+});
+
 test("either management rate-limit window can deny or fail closed", async () => {
   const { checkManagementRateLimit } = await loadShared();
   for (const failedWindow of ["1 minute", "1 hour"]) {
@@ -187,7 +219,7 @@ for (const route of ["requests", "customers", "users", "audit"]) {
               withManagementAuth: async () =>
                 outcome === "unauthorized"
                   ? { ok: false, response: { status: 403 } }
-                  : { ok: true, admin },
+                  : { ok: true, admin, actor: activeCeo },
             };
           return {};
         },

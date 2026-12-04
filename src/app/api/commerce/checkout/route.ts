@@ -31,7 +31,11 @@ export async function POST(request: Request) {
     if (actor && (actor.status !== "active" || actor.role !== "customer"))
       throw new CommerceError("forbidden", 403);
     const admin = createAdminClient();
-    const rate = await checkManagementRateLimit(admin, getClientIp(request));
+    const rate = await checkManagementRateLimit(
+      admin,
+      getClientIp(request),
+      actor?.user?.id,
+    );
     if (rate !== "ok")
       throw new CommerceError(
         rate === "limited" ? "rate_limited" : "commerce_unavailable",

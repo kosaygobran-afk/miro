@@ -39,14 +39,20 @@ const accounts = new Map(
     ["ceo", "ceo", "active"],
     ["suspended", "admin", "suspended"],
     ["blocked", "ceo", "blocked"],
+    ...Array.from({ length: 25 }, (_, index) => [
+      `directory-${index + 1}`,
+      "customer",
+      "active",
+    ]),
   ].map(([name, role, status], index) => [
     `management-${name}@example.test`,
     {
-      id: `00000000-0000-4000-8000-00000000001${index}`,
+      id: `00000000-0000-4000-8000-${String(index + 10).padStart(12, "0")}`,
       full_name: `Fixture ${name}`,
       phone: null,
       account_status: status,
-      created_at: "2026-01-01T00:00:00.000Z",
+      created_at:
+        index < 6 ? "2026-02-01T00:00:00.000Z" : "2026-01-01T00:00:00.000Z",
       role,
     },
   ]),
@@ -60,7 +66,7 @@ const user = (email) => ({
   user_metadata: {},
   created_at: new Date().toISOString(),
 });
-function session(email) {
+function session(email, directoryRpc) {
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
   const payload = Buffer.from(
     JSON.stringify({
@@ -69,7 +75,7 @@ function session(email) {
     }),
   ).toString("base64url");
   const access_token = `eyJhbGciOiJIUzI1NiJ9.${payload}.${randomUUID()}`;
-  sessions.set(access_token, email);
+  sessions.set(access_token, { email, directoryRpc });
   return {
     access_token,
     refresh_token: randomUUID(),
@@ -94,7 +100,10 @@ createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
-  const email = sessions.get(req.headers.authorization?.replace("Bearer ", ""));
+  const actorSession = sessions.get(
+    req.headers.authorization?.replace("Bearer ", ""),
+  );
+  const email = actorSession?.email;
   const account = accounts.get(email);
   const service = req.headers.apikey === "sb_secret_recovery_fixture";
   const invalid = () =>
@@ -105,8 +114,17 @@ createServer(async (req, res) => {
     return send(
       messages.filter((m) => m.email === url.searchParams.get("email")),
     );
-  if (url.pathname === "/test/session") return send(session(body.email));
+  if (url.pathname === "/test/session")
+    return send(session(body.email, body.directoryRpc));
   if (url.pathname === "/auth/v1/recover") {
+    if (body.email === "fixture-rate-limit@example.test")
+      return send(
+        {
+          code: "over_email_send_rate_limit",
+          msg: "Try again after 25 seconds.",
+        },
+        429,
+      );
     messages.push({
       ...body,
       redirect: url.searchParams.get("redirect_to"),
@@ -141,19 +159,44 @@ createServer(async (req, res) => {
   }
   if (service && url.pathname === "/auth/v1/admin/users")
     return send({ users: [...accounts.keys()].map(user) });
-  if (service && url.pathname.startsWith("/auth/v1/admin/users/")) {
-    const id = url.pathname.split("/").at(-1);
-    const matchedEmail = [...accounts.keys()].find(
-      (candidate) => accounts.get(candidate).id === id,
-    );
-    return matchedEmail ? send(user(matchedEmail)) : send({}, 404);
-  }
   if (url.pathname === "/auth/v1/logout") {
     sessions.delete(req.headers.authorization?.replace("Bearer ", ""));
     return send({});
   }
   if (service && url.pathname === "/rest/v1/rpc/check_rate_limit")
     return send(true);
+  if (url.pathname === "/rest/v1/rpc/management_user_directory") {
+    if (
+      account?.account_status !== "active" ||
+      !["admin", "ceo"].includes(account.role) ||
+      actorSession?.directoryRpc === "denied"
+    )
+      return send({ code: "42501", message: "Forbidden" }, 403);
+    if (actorSession?.directoryRpc === "missing")
+      return send(
+        { code: "PGRST202", message: "Directory is not installed" },
+        404,
+      );
+    const query = (body.p_query ?? "").toLowerCase();
+    const matches = [...accounts.entries()]
+      .map(([email, row]) => ({ ...row, email }))
+      .filter(
+        (row) =>
+          (!body.p_role || row.role === body.p_role) &&
+          (!body.p_status || row.account_status === body.p_status) &&
+          [row.email, row.full_name, row.phone].some((value) =>
+            (value ?? "").toLowerCase().includes(query),
+          ),
+      )
+      .sort(
+        (a, b) =>
+          b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id),
+      );
+    return send({
+      users: matches.slice(body.p_offset, body.p_offset + body.p_limit),
+      totalCount: matches.length,
+    });
+  }
   if (url.pathname === "/rest/v1/rpc/manage_account") {
     if (account?.role !== "ceo" || account.account_status !== "active")
       return send({ code: "42501", message: "Forbidden" }, 403);

@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## iOS Safari testing
+
+- Use the repository skill `$miro-ios-simulator` in `.agents/skills/miro-ios-simulator/SKILL.md` for actual iOS Safari, touch, orientation, keyboard and bilingual layout QA. Use the loopback fixture and synthetic data described in `docs/tooling/IOS_SIMULATOR.md`. Keep captures under ignored `test-results/ios-simulator/`.
+
 ## Interactive content rails — 2026-12-02
 
 - Use `src/components/motion/use-rail-interaction.ts` for every new or updated auto-moving horizontal content rail on any page. Let people browse in both directions with mouse drag, touch swipe, pen and keyboard. Pause autoplay throughout hover, press, drag, keyboard focus and open rail previews. Resume from the current position only after the CEO-published rail idle delay, which defaults to 10 uninterrupted seconds. New interaction restarts the wait.
@@ -70,8 +74,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Backend ops contract — 2026-10-19
 
-- `/api/commerce/jobs` is the outbox/intent-expiry worker. **2026-10-21 owner override:** `vercel.json` temporarily runs it once daily (`0 2 * * *`, 02:00–02:59 UTC on Hobby) to fit the free cron limit. This supersedes the previous five-minute schedule. Daily execution is for preview/development: expiry cleanup and payment/refund/document background work are delayed; the worker currently claims only one outbox job per invocation. Restore a monitored five-minute scheduler before live commerce; track the upgrade in `docs/FUTURE_UPGRADES.md`. Vercel authenticates with `Authorization: Bearer ${CRON_SECRET}`; external schedulers use `COMMERCE_JOB_AUTH_SECRET`. Both must be ≥32 chars; route logic stays timing-safe and fail-closed (401). Never widen auth beyond these two secrets.
+- `/api/commerce/jobs` is the outbox/intent-expiry worker. **2026-10-21 owner override:** `vercel.json` temporarily runs it once daily (`0 2 * * *`, 02:00–02:59 UTC on Hobby) to fit the free cron limit. This supersedes the previous five-minute schedule. The route now sequentially claims at most five jobs by default, with a 45-second work budget; `COMMERCE_JOBS_BATCH_SIZE` is capped at 10 and `COMMERCE_JOBS_BUDGET_MS` at 50,000ms. Each job is claimed only when the prior job is finished, using a 120-second lease. Daily cadence still delays reconciliation and must not be treated as live-commerce-ready; queue-age monitoring and a monitored scheduler remain open. Track the infrastructure upgrade in `docs/FUTURE_UPGRADES.md`. Vercel authenticates with `Authorization: Bearer ${CRON_SECRET}`; external schedulers use `COMMERCE_JOB_AUTH_SECRET`. Both must be ≥32 chars; route logic stays timing-safe and fail-closed (401). Never widen auth beyond these two secrets.
 - All 429 responses carry `Retry-After: 60` and the closed-code body `rate_limited`. Management routes must return the shared `tooManyRequests()` helper from `api/management/_shared.ts`, commerce paths go through `commerceFailure`, enquiries through its `failureResponse` — do not hand-roll 429 JSON.
+- `getTrustedClientIp` trusts only a valid `x-vercel-forwarded-for` when `VERCEL=1`; ignore forwarded headers in local/self-hosted mode. Pass the already-verified actor ID to `checkManagementRateLimit` for authenticated routes. Anonymous request budgets remain IP/session-based; do not treat the shared `unknown` key as a self-hosted client-IP solution.
 - `GET /api/health` is the readiness surface for schedulers/monitoring: unauthenticated, boolean-only (redacted commerce config, public `catalog_version` ping, 200/503). Do not add credentials, row data or configuration values to it, and do not create a second health endpoint.
 - Remaining backend review items are owner-gated and tracked in `docs/PROJECT_STATUS.md`: MFA for privileged roles, settlement ingest source, outbox alerting channel, EXIF policy on preserved originals.
 

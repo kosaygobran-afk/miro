@@ -9,7 +9,7 @@
 | Security            | Repository export cleanup and owner review of public history                                   | PREPARED                | Release owner reviews the source change and decides repository policy                        |
 | Database            | Clean migration replay, SQL access and inventory concurrency checks                            | FIXED                   | Database operations uses the local replay as the rehearsal baseline                          |
 | Database            | Hosted migration parity and worker isolation                                                   | OWNER APPROVAL REQUIRED | Database owner inventories the linked schema, rehearses and approves the rollout             |
-| Database            | Backup restoration and monitored schema/application recovery                                   | NOT VERIFIED            | Operations performs a disposable restore and records recovery results                        |
+| Database            | Hosted backup restoration and monitored recovery                                               | OWNER APPROVAL REQUIRED | Database operations verifies hosted recovery. The disposable restore passed                  |
 | Customer experience | Guest, customer and worker account isolation and role-price failure handling                   | FIXED                   | Engineering repeats disposable pricing and ownership checks before rollout                   |
 | Customer experience | Bilingual browse, checkout replay, lost response, shopping import and staff processing journey | NOT VERIFIED            | QA exercises the complete journey from storefront to request queue                           |
 | Customer experience | RTL/LTR, keyboards, zoom, all color modes and screen-reader workflows                          | NOT VERIFIED            | Accessibility QA runs the bilingual acceptance checklist                                     |
@@ -22,7 +22,7 @@
 | SEO                 | Canonical content, rights and search engine account acceptance                                 | OWNER APPROVAL REQUIRED | Business owner approves catalog content and public domain                                    |
 | Infrastructure      | Local build and CI basics                                                                      | FIXED                   | Release engineering adds appropriate disposable database/browser checks and branch rules     |
 | Infrastructure      | Deployment, hosting plan, scheduled capacity and alerting                                      | OWNER APPROVAL REQUIRED | Owner approves deployment and future capacity separately                                     |
-| Infrastructure      | Outbox batching, reconciliation and queue monitoring                                           | OPEN                    | Engineering implements and tests bounded claims and interrupted-run recovery                 |
+| Infrastructure      | Outbox reconciliation cadence and alerting                                                     | OPEN                    | Engineering verifies hosted recovery and alerts. Local lease recovery passed                 |
 
 ## Commercial and owner acceptance
 
@@ -36,4 +36,4 @@
 | Accounting       | Financial report reconciliation, expenses, tax and corrections                       | NOT VERIFIED            | Finance and QA verify complete scenarios and their saved artifacts             |
 | Owner acceptance | Real SMTP, authentication links and inbox delivery                                   | OWNER APPROVAL REQUIRED | Owner approves sender/domain and real delivery checks                          |
 | Owner acceptance | Product catalog cleanup, images, prices and store copy                               | OWNER APPROVAL REQUIRED | Catalog owner verifies live items and usage rights                             |
-| Owner acceptance | Physical devices and iPhone simulator                                                | POSTPONED               | Owner plans a separate device session                                          |
+| Owner acceptance | Physical devices and bilingual screen-reader acceptance                              | OWNER APPROVAL REQUIRED | QA and owner schedule the physical check. Simulator browsing passed            |

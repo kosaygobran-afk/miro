@@ -7,6 +7,7 @@ export default defineConfig({
     "auth.spec.ts",
     "management-origin.spec.ts",
     "product-seo.spec.ts",
+    "legal-pages.spec.ts",
   ],
   timeout: 30_000,
   // Concurrent first renders can corrupt Next 16.4.6's dev prerender manifest.

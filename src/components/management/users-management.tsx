@@ -2,9 +2,8 @@
 
 import { TableSkeleton } from "./ui/skeleton";
 import { Pager } from "./pager";
-import { useCollectionPage } from "./use-collection-page";
 
-import { useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import {
   AlertCircle,
   Trash2,
@@ -21,15 +20,10 @@ import { OverflowText } from "./ui/overflow-text";
 import { ScrollRegion } from "./ui/scroll-region";
 import { roleLabel, type AppRole } from "@/lib/roles";
 
-type ManagedUser = {
-  id: string;
-  email: string;
-  full_name: string | null;
-  phone: string | null;
-  account_status: "active" | "suspended" | "blocked";
-  role: AppRole;
-  created_at: string;
-};
+import type {
+  ManagedUser,
+  UserDirectoryPage,
+} from "@/lib/management-user-directory";
 
 type UserActionState = {
   type: "delete";
@@ -69,11 +63,15 @@ export function UsersManagement({
   locale,
   canControlAdmins,
   initialUsers,
+  initialTotal,
+  initialLimit,
   initialError = "",
 }: {
   locale: "he" | "en";
   canControlAdmins: boolean;
   initialUsers: ManagedUser[];
+  initialTotal: number;
+  initialLimit: number;
   initialError?: string;
 }) {
   const he = locale === "he";
@@ -81,27 +79,27 @@ export function UsersManagement({
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  function usersForFilter() {
-    return users.filter(
-      (user) =>
-        (roleFilter === "all" || user.role === roleFilter) &&
-        (statusFilter === "all" || user.account_status === statusFilter) &&
-        [user.full_name, user.email, user.phone].some((value) =>
-          value?.toLowerCase().includes(query.trim().toLowerCase()),
-        ),
-    );
-  }
   const [users, setUsers] = useState<ManagedUser[]>(initialUsers);
-  const filteredUsers = usersForFilter();
-  const { visibleItems: visibleUsers, pager } = useCollectionPage(
-    filteredUsers,
-    `${query}:${roleFilter}:${statusFilter}`,
-  );
+  const [totalCount, setTotalCount] = useState(initialTotal);
+  const [offset, setOffset] = useState(0);
+  const [limit, setLimit] = useState(initialLimit);
+  const [refresh, setRefresh] = useState(0);
+  const refreshUsers = () => setRefresh((value) => value + 1);
+  const searchParams = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+  if (query.trim()) searchParams.set("q", query.trim());
+  if (roleFilter !== "all") searchParams.set("role", roleFilter);
+  if (statusFilter !== "all") searchParams.set("status", statusFilter);
+  const directoryUrl = `/api/management/users?${searchParams}`;
+  const requestKey = `${refresh}:${directoryUrl}`;
+  const [settledRequest, setSettledRequest] = useState(requestKey);
+  const loading = requestKey !== settledRequest;
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<"success" | "error">(
     "success",
   );
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(initialError);
   const [actionState, setActionState] = useState<UserActionState>(null);
   const [pendingChange, setPendingChange] = useState<{
@@ -110,32 +108,40 @@ export function UsersManagement({
     value: string;
   } | null>(null);
 
-  const loadUsers = useCallback(
-    async (showLoading = false) => {
-      if (showLoading) setLoading(true);
-      setError("");
+  useEffect(() => {
+    if (requestKey === settledRequest) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
       try {
-        const response = await fetch("/api/management/users", {
+        const response = await fetch(directoryUrl, {
           cache: "no-store",
+          signal: controller.signal,
         });
-        const data = await response.json();
-        if (response.ok) {
-          setUsers(data.users);
-          setError("");
-        } else {
-          setError(
-            data.error ||
-              (he ? "לא ניתן לטעון משתמשים" : "Unable to load users"),
-          );
+        const data = (await response.json()) as UserDirectoryPage;
+        if (controller.signal.aborted) return;
+        if (!response.ok) throw new Error();
+        const lastOffset = Math.max(
+          0,
+          Math.floor((data.totalCount - 1) / limit) * limit,
+        );
+        if (offset > lastOffset) {
+          setOffset(lastOffset);
+          return;
         }
+        setUsers(data.users);
+        setTotalCount(data.totalCount);
+        setError("");
       } catch {
-        setError(he ? "שגיאת חיבור" : "Connection error");
-      } finally {
-        if (showLoading) setLoading(false);
+        if (controller.signal.aborted) return;
+        setError(he ? "לא ניתן לטעון משתמשים" : "Unable to load users");
       }
-    },
-    [he],
-  );
+      setSettledRequest(requestKey);
+    }, 250);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [directoryUrl, he, limit, offset, requestKey, settledRequest]);
 
   const showMessage = (text: string, type: "success" | "error" = "success") => {
     setMessage(text);
@@ -156,7 +162,7 @@ export function UsersManagement({
       const data = await response.json();
       if (response.ok) {
         showMessage(he ? "התפקיד עודכן" : "Role updated");
-        await loadUsers();
+        refreshUsers();
       } else {
         showMessage(
           data.error || (he ? "עדכון נכשל" : "Update failed"),
@@ -192,7 +198,7 @@ export function UsersManagement({
               ? "החשבון הושהה"
               : "Account suspended",
         );
-        await loadUsers();
+        refreshUsers();
       } else {
         showMessage(
           data.error || (he ? "עדכון נכשל" : "Update failed"),
@@ -259,7 +265,7 @@ export function UsersManagement({
       const data = await response.json();
       if (response.ok) {
         showMessage(he ? "המשתמש נמחק" : "User deleted");
-        await loadUsers();
+        refreshUsers();
         clearActionState();
       } else {
         showMessage(
@@ -297,46 +303,6 @@ export function UsersManagement({
 
   const adminOnly = !canControlAdmins;
 
-  if (loading) {
-    return (
-      <TableSkeleton
-        columnWidths={["18%", "23%", "10%", "12%", "37%"]}
-        minWidth="74rem"
-        columns={
-          he
-            ? ["משתמש", "פרטי קשר", "תפקיד", "סטטוס", "פעולות"]
-            : ["User", "Contact details", "Role", "Status", "Actions"]
-        }
-        leadingImage={false}
-        label={he ? "טוען נתונים…" : "Loading data…"}
-      />
-    );
-  }
-
-  if (error && users.length === 0) {
-    return (
-      <div className="users-management__error" role="alert">
-        <AlertCircle
-          className="users-management__error-icon h-5 w-5"
-          aria-hidden="true"
-        />
-        <div className="users-management__error-content">
-          <p className="users-management__error-title">
-            {he ? "שגיאה בטעינת המשתמשים" : "Failed to load users"}
-          </p>
-          <p className="users-management__error-message">{error}</p>
-          <button
-            className="miro-button miro-button-secondary users-management__retry-button"
-            onClick={() => loadUsers(true)}
-          >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            {he ? "נסה שוב" : "Retry"}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="users-management space-y-6">
       <PageHeader
@@ -350,8 +316,8 @@ export function UsersManagement({
           <button
             type="button"
             className="mgmt-button mgmt-button--secondary"
-            disabled={busy}
-            onClick={() => loadUsers(true)}
+            disabled={busy || loading}
+            onClick={refreshUsers}
           >
             <RotateCcw size={17} aria-hidden="true" />
             {he ? "רענון" : "Refresh"}
@@ -388,7 +354,10 @@ export function UsersManagement({
       />
       <Toolbar
         searchValue={query}
-        onSearchChange={setQuery}
+        onSearchChange={(value) => {
+          setQuery(value);
+          setOffset(0);
+        }}
         searchLabel={he ? "חיפוש חשבונות" : "Search accounts"}
         searchPlaceholder={
           he ? "שם, אימייל או טלפון…" : "Name, email or phone…"
@@ -399,7 +368,10 @@ export function UsersManagement({
           <select
             className="mgmt-select"
             value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
+            onChange={(event) => {
+              setRoleFilter(event.target.value);
+              setOffset(0);
+            }}
           >
             <option value="all">{he ? "כל התפקידים" : "All roles"}</option>
             {(["customer", "worker", "admin", "ceo"] as const).map((role) => (
@@ -414,7 +386,10 @@ export function UsersManagement({
           <select
             className="mgmt-select"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setOffset(0);
+            }}
           >
             <option value="all">{he ? "כל המצבים" : "All statuses"}</option>
             <option value="active">{he ? "פעיל" : "Active"}</option>
@@ -463,9 +438,32 @@ export function UsersManagement({
           )}
         </div>
 
-        {filteredUsers.length === 0 ? (
+        {loading ? (
+          <TableSkeleton
+            columnWidths={["18%", "23%", "10%", "12%", "37%"]}
+            minWidth="74rem"
+            columns={
+              he
+                ? ["משתמש", "פרטי קשר", "תפקיד", "סטטוס", "פעולות"]
+                : ["User", "Contact details", "Role", "Status", "Actions"]
+            }
+            leadingImage={false}
+            label={he ? "טוען נתונים…" : "Loading data…"}
+          />
+        ) : error ? (
+          <div className="users-management__error">
+            <p role="alert">{error}</p>
+            <button
+              type="button"
+              className="miro-button miro-button-secondary users-management__retry-button"
+              onClick={refreshUsers}
+            >
+              {he ? "נסה שוב" : "Retry"}
+            </button>
+          </div>
+        ) : users.length === 0 ? (
           <div className="users-management__empty" role="status">
-            {he ? "אין משתמשים במערכת" : "No users in the system"}
+            {he ? "לא נמצאו משתמשים" : "No matching users"}
           </div>
         ) : (
           <>
@@ -503,7 +501,7 @@ export function UsersManagement({
                   </tr>
                 </thead>
                 <tbody className="motion-content-reveal">
-                  {visibleUsers.map((user) => (
+                  {users.map((user) => (
                     <tr key={user.id}>
                       <td className="users-management__td">
                         <div className="users-management__user-info">
@@ -734,7 +732,7 @@ export function UsersManagement({
 
             {/* Mobile Card View */}
             <div className="users-management__card-list" role="list">
-              {visibleUsers.map((user) => (
+              {users.map((user) => (
                 <div
                   key={user.id}
                   className="users-management__card"
@@ -975,7 +973,18 @@ export function UsersManagement({
               ))}
             </div>
 
-            <Pager {...pager} locale={locale} busy={loading || busy} />
+            <Pager
+              totalCount={totalCount}
+              limit={limit}
+              offset={offset}
+              onOffsetChange={setOffset}
+              onLimitChange={(size) => {
+                setLimit(size);
+                setOffset(0);
+              }}
+              locale={locale}
+              busy={busy}
+            />
           </>
         )}
       </div>

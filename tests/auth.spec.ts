@@ -1,6 +1,49 @@
 import { expect, test } from "@playwright/test";
 
 for (const locale of ["he", "en"]) {
+  test(`${locale}: signup shows localized retry feedback and a sign-in action`, async ({
+    page,
+  }) => {
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "*",
+      "access-control-allow-methods": "POST, OPTIONS",
+    };
+    await page.route("**/auth/v1/signup*", async (route) => {
+      if (route.request().method() === "OPTIONS")
+        return route.fulfill({ status: 204, headers: cors });
+      return route.fulfill({
+        status: 429,
+        headers: cors,
+        json: {
+          code: "over_email_send_rate_limit",
+          msg: "For security purposes, you can only request this after 17 seconds.",
+        },
+      });
+    });
+    await page.goto(`/${locale}/signup`);
+    const panel = page.locator(".miro-auth-panel");
+    const link = panel.getByRole("link", {
+      name: locale === "he" ? "כניסה לחשבון" : "Sign In",
+    });
+    await expect(link).toHaveAttribute("href", `/${locale}/login`);
+    await expect(link).toHaveClass(/miro-button-secondary/);
+    await panel.locator('input[name="name"]').fill("Fixture User");
+    await panel.locator('input[name="email"]').fill("fixture@example.test");
+    await panel.locator('input[name="password"]').fill("Fixture-Password-42!");
+    await panel.locator('button[type="submit"]').click();
+    const status = panel.getByRole("status");
+    await expect(status).toHaveText(
+      locale === "he"
+        ? "לצורכי אבטחה, אפשר לנסות שוב בעוד 17 שניות."
+        : "For security, try again in 17 seconds.",
+    );
+    await expect(status).toHaveCSS(
+      "direction",
+      locale === "he" ? "rtl" : "ltr",
+    );
+  });
+
   for (const area of ["account", "worker", "admin"]) {
     test(`visitor cannot open ${locale}/${area}`, async ({ page }) => {
       await page.goto(`/${locale}/${area}`);

@@ -1,6 +1,7 @@
 import "server-only";
 
 export type PaymentMethod = "credit_card" | "bit" | "apple_pay" | "google_pay";
+export type PaymentCurrency = "ILS";
 export type PaymentLocale = "he" | "en";
 export type PaymentState =
   | "pending"
@@ -30,10 +31,17 @@ export interface PaymentCapabilities {
   noObligo: { state: CapabilityState; approvedMeaning?: string };
 }
 
+export interface PaymentLimits {
+  currencies: readonly PaymentCurrency[];
+  methods: readonly PaymentMethod[];
+  installments: { method: "credit_card"; min: number; max: number } | null;
+  hostedSessionCancellation: CapabilityState;
+}
+
 export interface HostedSessionInput {
   attemptId: string;
   amountMinor: number;
-  currency: "ILS";
+  currency: PaymentCurrency;
   method: PaymentMethod;
   locale: PaymentLocale;
   callbackUrl: string;
@@ -86,22 +94,33 @@ export type RefundResult =
 export interface PaymentGateway {
   readonly provider: string;
   readonly capabilities: PaymentCapabilities;
+  readonly limits: PaymentLimits;
   createHostedSession(input: HostedSessionInput): Promise<HostedSession>;
-  queryPayment(input: {
-    providerRequestId?: string;
-    providerTransactionId?: string;
-    attemptReference?: string;
-  }): Promise<PaymentSnapshot>;
+  queryPayment(
+    input: {
+      providerRequestId?: string;
+      providerTransactionId?: string;
+      attemptReference?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<PaymentSnapshot>;
+  /** Disables a hosted link. Payment status must still be queried before releasing stock. */
+  cancelHostedSession(input: {
+    providerRequestId: string;
+  }): Promise<{ state: "disabled" | "unknown" | "unsupported" }>;
   verifyNotification(rawBody: string, headers: Headers): VerifiedNotification;
   refund(input: {
     transactionId: string;
     amountMinor: number;
     effectKey: string;
   }): Promise<RefundResult>;
-  queryRefund(input: {
-    effectKey: string;
-    providerRefundId?: string;
-  }): Promise<RefundSnapshot>;
+  queryRefund(
+    input: {
+      effectKey: string;
+      providerRefundId?: string;
+    },
+    signal?: AbortSignal,
+  ): Promise<RefundSnapshot>;
 }
 
 /**

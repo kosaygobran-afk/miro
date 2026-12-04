@@ -38,7 +38,11 @@ export async function authorizeCheckout(
   if (actor && actor.status !== "active")
     throw new CommerceError("forbidden", 403);
   const admin = createAdminClient();
-  const rate = await checkManagementRateLimit(admin, getClientIp(request));
+  const rate = await checkManagementRateLimit(
+    admin,
+    getClientIp(request),
+    actor?.user?.id,
+  );
   if (rate !== "ok")
     throw new CommerceError(
       rate === "limited" ? "rate_limited" : "commerce_unavailable",
@@ -108,7 +112,7 @@ export async function startHostedCheckout(
   const result = await context.admin.rpc("commerce_start_provider_attempt", {
     p_payload: {
       ...input,
-      provider: "payplus",
+      provider: runtime.provider,
       environment: runtime.environment,
       merchant_ref: runtime.merchantRef,
       collection_kind: "provider_collected",
@@ -153,7 +157,7 @@ export async function startHostedCheckout(
       method: input.method,
       locale: input.locale,
       installments: input.installments > 1 ? input.installments : undefined,
-      callbackUrl: `${runtime.origin}/api/commerce/webhooks/payplus`,
+      callbackUrl: `${runtime.origin}${runtime.webhookPath}`,
       successUrl: `${runtime.origin}/${input.locale}/pay/${input.intent_id}`,
       failureUrl: `${runtime.origin}/${input.locale}/pay/${input.intent_id}`,
       cancelUrl: `${runtime.origin}/${input.locale}/pay/${input.intent_id}`,

@@ -3,6 +3,7 @@ import { getAuthContext, type AuthContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, type Capability } from "@/lib/permissions";
 import { NextResponse } from "next/server";
+import { getTrustedClientIp } from "@/lib/trusted-ingress";
 
 export type ManagementAuthResult =
   | {
@@ -148,11 +149,25 @@ export function mapPriceConstraintError(error: {
 export async function checkManagementRateLimit(
   admin: ReturnType<typeof createAdminClient>,
   ip: string,
+  actorId?: string,
 ): Promise<"ok" | "limited" | "error"> {
-  const buckets = [
-    { key: `mgmt:read:ip:1m:${ip}`, limit: 60, window: "1 minute" },
-    { key: `mgmt:read:ip:1h:${ip}`, limit: 300, window: "1 hour" },
-  ] as const;
+  const buckets = actorId
+    ? [
+        {
+          key: `mgmt:read:actor:1m:${actorId}`,
+          limit: 60,
+          window: "1 minute",
+        },
+        {
+          key: `mgmt:read:actor:1h:${actorId}`,
+          limit: 300,
+          window: "1 hour",
+        },
+      ]
+    : [
+        { key: `mgmt:read:ip:1m:${ip}`, limit: 60, window: "1 minute" },
+        { key: `mgmt:read:ip:1h:${ip}`, limit: 300, window: "1 hour" },
+      ];
   // The independent windows both apply to every attempt. Checking them in one
   // wave avoids an extra database round trip before each management read.
   const results = await Promise.all(
@@ -175,15 +190,5 @@ export async function checkManagementRateLimit(
 }
 
 export function getClientIp(request: Request): string {
-  // On Vercel the edge sets x-vercel-forwarded-for to the actual client IP;
-  // x-forwarded-for can be appended by intermediate hops and x-real-ip is the
-  // last resort. Never treat an arbitrary client-supplied header as trusted.
-  const forwarded =
-    request.headers.get("x-vercel-forwarded-for") ??
-    request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
+  return getTrustedClientIp(request);
 }

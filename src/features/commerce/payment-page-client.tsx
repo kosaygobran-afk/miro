@@ -491,7 +491,10 @@ export function PaymentPageClient({
       const redirect = new URL(data.redirect_url, window.location.origin);
       if (
         redirect.protocol !== "https:" &&
-        redirect.origin !== window.location.origin
+        !(
+          redirect.protocol === "http:" &&
+          redirect.origin === window.location.origin
+        )
       )
         throw new Error("invalid_redirect");
       window.location.assign(redirect.href);

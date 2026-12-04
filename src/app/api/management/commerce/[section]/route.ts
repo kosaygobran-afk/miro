@@ -106,12 +106,22 @@ export async function GET(
         p_filters: {},
       });
       checkRpcError(identity.error);
+      // Queue health is additive: an older deployed schema must not break the
+      // identity/integrations screen.
+      const [queue, failures] = await Promise.all([
+        client.rpc("commerce_outbox_status"),
+        client.rpc("commerce_outbox_failures", { p_limit: 10 }),
+      ]);
       return commerceJson({
         ...data,
         rows: [...(identity.data?.rows ?? []), ...(data?.rows ?? [])],
         revision: identity.data?.revision ?? 0,
         readiness: identity.data?.readiness,
-        runtime: commerceReadiness(),
+        runtime: {
+          ...commerceReadiness(),
+          queue: queue.error ? null : queue.data,
+          failures: failures.error ? [] : (failures.data ?? []),
+        },
       });
     }
     return commerceJson(data);

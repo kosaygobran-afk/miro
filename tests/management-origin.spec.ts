@@ -33,6 +33,77 @@ for (const { account, locale, refresh } of [
   });
 }
 
+test("the directory combines literal search, filters and pagination", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  const search = await page.request.get(usersApi, {
+    params: { q: "AGEMENT-", role: "admin", status: "active", limit: 1 },
+  });
+  expect(search.status()).toBe(200);
+  expect(await search.json()).toMatchObject({
+    users: [{ email: "management-admin@example.test", role: "admin" }],
+    totalCount: 1,
+    limit: 1,
+    offset: 0,
+  });
+  const next = await page.request.get(usersApi, {
+    params: { q: "AGEMENT-", role: "admin", status: "active", offset: 1 },
+  });
+  expect(await next.json()).toMatchObject({ users: [], totalCount: 1 });
+});
+
+test("the browser can search beyond its initial directory page", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  await page.goto("/en/admin/users");
+  const table = page.getByRole("table");
+  await expect(table).toContainText("Fixture worker");
+  await expect(table).not.toContainText("management-directory-1@example.test");
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(table).toContainText("management-directory-1@example.test");
+  await page
+    .getByRole("searchbox", { name: "Search accounts" })
+    .fill("management-directory-25@");
+  await expect(table).toContainText("management-directory-25@example.test");
+  await expect(table).not.toContainText("management-directory-1@example.test");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Showing" }),
+  ).toContainText("of 1");
+});
+
+test("the user directory stays available before the database rollout", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin", "missing");
+  await page.goto("/en/admin/users");
+  await expect(page.getByRole("table")).toContainText("Fixture worker");
+
+  const response = await page.request.get(usersApi, {
+    params: { q: "management-worker@", role: "worker", limit: 1 },
+  });
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["cache-control"]).toBe("private, no-store");
+  expect(await response.json()).toMatchObject({
+    users: [{ email: "management-worker@example.test", role: "worker" }],
+    totalCount: 1,
+  });
+});
+
+test("an explicit directory RPC denial never uses the legacy reader", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin", "denied");
+  const response = await page.request.get(usersApi);
+  expect(response.status()).toBe(403);
+  expect(await response.json()).not.toHaveProperty("users");
+});
+
 for (const account of ["guest", "customer", "worker", "suspended", "blocked"]) {
   test(`${account} cannot read the management user directory`, async ({
     page,
@@ -127,4 +198,46 @@ test("management mutations require a matching origin and retain capability restr
   expect((await page.request.patch(usersApi, { headers, data })).status()).toBe(
     403,
   );
+});
+
+test("a requeue reason applies to one job and its confirmation survives refresh", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  const ids = [
+    "832a0000-0000-4000-8000-000000000001",
+    "832b0000-0000-4000-8000-000000000002",
+  ];
+  let failures = ids.map((id) => ({ id }));
+  await page.route("**/api/management/commerce/settings?*", (route) =>
+    route.fulfill({ json: { rows: [] } }),
+  );
+  await page.route("**/api/management/commerce/integrations?*", (route) =>
+    route.fulfill({ json: { rows: [], runtime: { failures } } }),
+  );
+  const submitted: unknown[] = [];
+  await page.route("**/api/management/commerce/outbox", (route) => {
+    const body = route.request().postDataJSON();
+    submitted.push(body);
+    failures = failures.filter(({ id }) => id !== body.outbox_id);
+    return route.fulfill({ json: { requeued: true } });
+  });
+  await page.goto("/en/admin/integrations");
+  const buttons = page.getByRole("button", { name: "Requeue", exact: true });
+  await expect(buttons).toHaveCount(2);
+  await page.getByLabel("Requeue reason").first().fill("Reviewed first job");
+  await expect(buttons.first()).toBeEnabled();
+  await expect(buttons.last()).toBeDisabled();
+  await buttons.first().click();
+  await expect(buttons).toHaveCount(1);
+  await expect(page.getByText("Job returned to the queue.")).toBeVisible();
+  await page.getByLabel("Requeue reason").fill("Reviewed last job");
+  await buttons.first().click();
+  await expect(buttons).toHaveCount(0);
+  await expect(page.getByText("Job returned to the queue.")).toBeVisible();
+  expect(submitted).toEqual([
+    { outbox_id: ids[0], reason: "Reviewed first job" },
+    { outbox_id: ids[1], reason: "Reviewed last job" },
+  ]);
 });

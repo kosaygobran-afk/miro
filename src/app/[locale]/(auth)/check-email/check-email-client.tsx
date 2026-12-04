@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import Link from "@/components/motion/motion-link";
-import { withLocale, type Locale } from "@/lib/i18n";
+import { getDirection, withLocale, type Locale } from "@/lib/i18n";
+import { useRecoveryEmail } from "@/lib/recovery-email";
+import { authErrorMessage } from "@/lib/auth-feedback";
 import {
   Mail,
   Loader2,
@@ -21,22 +23,25 @@ interface CheckEmailClientProps {
   stepsSpam: string;
   stepsClick: string;
   resendLabel: string;
+  sentAgain: string;
   differentEmail: string;
   backToLogin: string;
 }
 
 export function CheckEmailClient({
   locale,
-  email,
+  email: initialEmail,
   title,
   subtitle,
   stepsInbox,
   stepsSpam,
   stepsClick,
   resendLabel,
+  sentAgain,
   differentEmail,
   backToLogin,
 }: CheckEmailClientProps) {
+  const email = useRecoveryEmail("check-email", initialEmail);
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<{
     type: "success" | "error";
@@ -49,32 +54,33 @@ export function CheckEmailClient({
     setResendMessage(null);
 
     try {
-      const response = await fetch(
-        `/api/auth/resend-reset?email=${encodeURIComponent(email)}&locale=${locale}`,
-        {
-          method: "POST",
-        },
-      );
+      const response = await fetch("/api/auth/resend-reset", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, locale }),
+      });
       const data = await response.json();
 
-      if (data.error) {
+      if (!response.ok || data.success !== true) {
         setResendMessage({
           type: "error",
-          text: data.error,
+          text:
+            typeof data.message === "string"
+              ? data.message
+              : response.status === 400 && typeof data.error === "string"
+                ? data.error
+                : authErrorMessage(locale, null, "resendFailed"),
         });
       } else {
         setResendMessage({
           type: "success",
-          text: "Email sent again successfully",
+          text: sentAgain,
         });
       }
     } catch {
       setResendMessage({
         type: "error",
-        text:
-          locale === "he"
-            ? "אירעה שגיאה. נסה שוב."
-            : "Something went wrong. Please try again.",
+        text: authErrorMessage(locale, null, "resendFailed"),
       });
     } finally {
       setResending(false);
@@ -135,7 +141,7 @@ export function CheckEmailClient({
         <div className="flex flex-col gap-3">
           <button
             onClick={handleResend}
-            disabled={resending}
+            disabled={resending || !email}
             className="miro-button miro-button-secondary w-full gap-2"
           >
             {resending ? (
@@ -159,6 +165,7 @@ export function CheckEmailClient({
                   : "text-error-text"
               }`}
               role="status"
+              dir={getDirection(locale)}
             >
               {resendMessage.type === "success" ? (
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -173,7 +180,7 @@ export function CheckEmailClient({
             className="text-sm text-accent-text hover:underline flex items-center justify-center gap-1"
             href={withLocale(locale, "forgot-password")}
           >
-            <ArrowLeft className="w-4 h-4" />
+            <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" />
             <span>{differentEmail}</span>
           </Link>
         </div>
