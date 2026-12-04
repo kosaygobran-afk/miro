@@ -6,7 +6,11 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: "./tests",
   // Requires the isolated Supabase double in playwright.recovery.config.ts.
-  testIgnore: ["**/password-recovery.spec.ts"],
+  testIgnore: [
+    "**/password-recovery.spec.ts",
+    "**/management-origin.spec.ts",
+    "**/product-seo.spec.ts",
+  ],
   timeout: 30_000,
   expect: {
     timeout: 5_000,

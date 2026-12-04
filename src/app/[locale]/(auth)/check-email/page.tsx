@@ -57,6 +57,7 @@ export default async function CheckEmailPage({
             stepsSpam={stepsSpam}
             stepsClick={stepsClick}
             resendLabel={resendLabel}
+            sentAgain={t("checkEmail.sentAgain")}
             differentEmail={differentEmail}
             backToLogin={backToLogin}
           />

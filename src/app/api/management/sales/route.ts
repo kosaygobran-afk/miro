@@ -100,6 +100,7 @@ export async function GET(request: Request) {
   const rateLimit = await checkManagementRateLimit(
     auth.admin,
     getClientIp(request),
+    auth.actor?.user?.id,
   );
   if (rateLimit === "error") {
     return errorResponse("Unable to process request", 503);
@@ -214,6 +215,7 @@ export async function POST(request: Request) {
   const rateLimit = await checkManagementRateLimit(
     auth.admin,
     getClientIp(request),
+    auth.actor?.user?.id,
   );
   if (rateLimit === "error") {
     return errorResponse("Unable to process request", 503);

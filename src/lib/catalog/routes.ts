@@ -25,5 +25,12 @@ export function getProductStorefrontHref(
   categorySlug: string,
   productSlug: string,
 ): string {
-  return `/${locale}/store/${encodeURIComponent(getCategoryKeyFromSlug(categorySlug))}/${encodeURIComponent(productSlug)}`;
+  return `/${locale}/${getProductStorefrontPath(categorySlug, productSlug)}`;
+}
+
+export function getProductStorefrontPath(
+  categorySlug: string,
+  productSlug: string,
+): string {
+  return `store/${encodeURIComponent(getCategoryKeyFromSlug(categorySlug))}/${encodeURIComponent(productSlug)}`;
 }

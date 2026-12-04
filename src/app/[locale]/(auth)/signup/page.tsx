@@ -60,7 +60,7 @@ export default async function SignupPage({
             }
           />
           <Link
-            className="mt-4 block text-sm text-accent-text hover:underline"
+            className="miro-button miro-button-secondary mt-4 w-full"
             href={withLocale(locale, "login")}
           >
             {t("login.title")}

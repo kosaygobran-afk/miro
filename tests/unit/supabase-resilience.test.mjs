@@ -90,6 +90,11 @@ function loadTrack({
         };
       if (name === "zod") return { z };
       if (name === "@/lib/request-origin") return { hasSameOrigin: () => true };
+      if (name === "@/lib/trusted-ingress")
+        return {
+          getTrustedClientIp: (request) =>
+            request.headers.get("x-vercel-forwarded-for") ?? "unknown",
+        };
       if (name === "@/lib/supabase/fetch")
         return { isSupabaseUnavailable: () => unavailable };
       if (name === "@/lib/supabase/server")

@@ -5,6 +5,7 @@ import { createFastServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseUnavailable } from "@/lib/supabase/fetch";
 import { hasSameOrigin } from "@/lib/request-origin";
 import { getAuthContext } from "@/lib/auth";
+import { getTrustedClientIp } from "@/lib/trusted-ingress";
 
 const trackSchema = z.object({
   type: z.enum([
@@ -73,17 +74,6 @@ async function checkTrackingRateLimit(
   return checks.some((check) => check.status === "limited") ? "limited" : "ok";
 }
 
-function getClientIp(request: NextRequest): string {
-  const forwarded =
-    request.headers.get("x-vercel-forwarded-for") ||
-    request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
 export async function POST(request: NextRequest) {
   // Same-origin check
   if (!hasSameOrigin(request)) {
@@ -125,7 +115,7 @@ export async function POST(request: NextRequest) {
       : null;
 
   const supabase = await createFastServerSupabaseClient();
-  const clientIp = getClientIp(request);
+  const clientIp = getTrustedClientIp(request);
   const hasAuthCookie = request.cookies
     .getAll()
     .some(({ name }) => name.startsWith("sb-"));

@@ -54,7 +54,11 @@ export async function GET(request: Request) {
 
   // Rate limiting
   const ip = getClientIp(request);
-  const rateLimit = await checkManagementRateLimit(admin, ip);
+  const rateLimit = await checkManagementRateLimit(
+    admin,
+    ip,
+    auth.actor?.user?.id,
+  );
   if (rateLimit === "error") {
     return commerceJson({ error: "Unable to process request" }, 503);
   }

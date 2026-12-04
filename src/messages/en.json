@@ -62,7 +62,12 @@
         "contact": "Contact us",
         "privacy": "Privacy",
         "terms": "Terms",
-        "accessibility": "Accessibility"
+        "accessibility": "Accessibility",
+        "shipping": "Shipping",
+        "returns": "Returns",
+        "warranty": "Warranty",
+        "payment": "Payment",
+        "support": "Support"
       },
       "copyright": "© {year} MIRO Group. Security & Communications."
     }
@@ -136,6 +141,26 @@
     "checkEmail": {
       "title": "Check Your Email",
       "description": "Check your email for the password reset link."
+    },
+    "shipping": {
+      "title": "Draft Shipping Policy",
+      "description": "Draft shipping and delivery policy for MIRO. Delivery, installation and fees require owner approval before launch."
+    },
+    "returns": {
+      "title": "Draft Returns Policy",
+      "description": "Draft returns and cancellation policy for MIRO. Consumer terms require legal review before launch."
+    },
+    "warranty": {
+      "title": "Draft Warranty Policy",
+      "description": "Draft warranty policy for MIRO. Product and installation coverage requires supplier and owner confirmation."
+    },
+    "payment": {
+      "title": "Draft Payment Policy",
+      "description": "Draft payment policy for MIRO. Online collection remains disabled until server configuration and owner approval are complete."
+    },
+    "support": {
+      "title": "Draft Support Policy",
+      "description": "Draft support policy for MIRO. Contact channels and response targets require owner approval."
     }
   },
   "pages": {
@@ -239,18 +264,94 @@
     },
     "privacy": {
       "title": "Draft Privacy Policy",
-      "content": "This draft page is not legal advice and is not approved launch copy. Before launch, MIRO must confirm business identity, data purposes, retention, processors, hosting, contact details and applicable Israeli privacy obligations."
+      "content": "This draft outlines the privacy topics the website must address. It makes no approved legal claim and is excluded from search indexing.",
+      "sections": [
+        {
+          "title": "Information the website collects",
+          "body": "Account details, enquiry and order details, and technical data such as security logs. The final policy must list each category and purpose; this draft does not."
+        },
+        {
+          "title": "Why information is used",
+          "body": "To answer enquiries, operate accounts and orders, secure the service and meet legal duties, subject to owner confirmation."
+        },
+        {
+          "title": "Sharing and processors",
+          "body": "Hosting, database, payment and email providers may process data. The actual vendors, locations and agreements are not approved in this draft."
+        },
+        {
+          "title": "Retention and rights",
+          "body": "Access, correction and deletion requests can be sent through the contact page. Retention periods require legal confirmation."
+        },
+        {
+          "title": "Cookies and analytics",
+          "body": "The site currently stores display preferences locally and records first-party usage events. A final cookie notice and consent position are not approved."
+        }
+      ]
     },
     "terms": {
       "title": "Draft Terms of Use",
-      "content": "These terms are a placeholder for development only. They must be replaced or reviewed by the business/legal owner before the site is published."
+      "content": "These terms are a development placeholder. They must be replaced or approved by the business and legal owners before publication.",
+      "sections": [
+        {
+          "title": "Website use",
+          "body": "The site is provided for information, enquiries and approved purchasing. Draft content must not be relied on as a commitment."
+        },
+        {
+          "title": "Quotes, orders and availability",
+          "body": "The site may be a preview; prices and stock remain subject to confirmation. No online payment is collected until the approved payment flow is enabled."
+        },
+        {
+          "title": "Accounts",
+          "body": "Provide accurate details, protect your password and report misuse. Accounts may be suspended under the site rules once those rules are approved."
+        },
+        {
+          "title": "Intellectual property",
+          "body": "Brand, content and media belong to their owners. Usage rights for photography and product media still require owner confirmation."
+        },
+        {
+          "title": "Liability and governing law",
+          "body": "Liability limits, consumer remedies and governing law require professional legal drafting."
+        }
+      ]
     },
     "accessibility": {
       "title": "Draft Accessibility Statement",
-      "content": "The engineering target is WCAG 2.2 AA, but legal applicability and final accessibility statement wording must be verified before launch. Manual keyboard and screen-reader testing remain required."
+      "content": "The engineering target is WCAG 2.2 AA. Legal applicability and the final statement wording still require owner and legal confirmation.",
+      "sections": [
+        {
+          "title": "Commitment and target",
+          "body": "Accessibility is treated as an engineering requirement, but this draft does not certify legal compliance."
+        },
+        {
+          "title": "Measures in the current build",
+          "body": "Keyboard navigation, visible focus, Hebrew and English direction handling, reduced-motion support and semantic structure are implemented and tested in parts of the product."
+        },
+        {
+          "title": "Known limitations",
+          "body": "Manual screen-reader and physical-device review is still scheduled. Third-party content and services may be outside the site's control."
+        },
+        {
+          "title": "Feedback and assistance",
+          "body": "Report an accessibility barrier through the contact page. The response channel and timeline require owner approval."
+        }
+      ]
     },
     "auth": {
       "noticeTitle": "Your MIRO account",
+      "feedback": {
+        "retryAfter": "For security, try again in {seconds, plural, one {# second} other {# seconds}}.",
+        "rateLimited": "Too many requests. Please wait and try again.",
+        "invalidCredentials": "The email address or password is incorrect.",
+        "emailNotConfirmed": "Confirm your email address before signing in.",
+        "invalidEmail": "Enter a valid email address.",
+        "existingAccount": "If you already have an account, sign in or reset your password.",
+        "weakPassword": "Choose a stronger password and try again.",
+        "samePassword": "Choose a password that differs from your current one.",
+        "signupUnavailable": "Account creation is currently unavailable.",
+        "expiredSession": "This session or link has expired. Start again to continue.",
+        "unexpected": "Something went wrong. Please try again.",
+        "resendFailed": "Could not send the reset link. Try again."
+      },
       "login": {
         "title": "Sign In",
         "subtitle": "Sign in to manage your account and service requests.",
@@ -346,6 +447,131 @@
       "designTitle": "MIRO design system preview",
       "catalogTitle": "Development catalog preview",
       "blockedInProduction": "This development preview is not available in production."
+    },
+    "legalDraft": {
+      "eyebrow": "Owner review",
+      "noticeTitle": "Draft for owner and legal review",
+      "notice": "This page is an engineering draft. It is not approved legal, privacy, shipping or payment copy and does not create a commitment. Do not publish it as final policy until the business and legal owners confirm every fact below.",
+      "reviewTitle": "Facts the owner must confirm before launch",
+      "reviewItems": [
+        "Registered business name, company or exempt-dealer number, address and contact details.",
+        "Applicable Israeli consumer, privacy, accessibility, tax and invoicing obligations.",
+        "Real processing purposes, retention periods, processors and hosting locations.",
+        "Actual delivery, installation, return, warranty and payment terms offered.",
+        "Final Hebrew and English wording, effective date and approval record."
+      ],
+      "contactPrefix": "Questions about this draft can be sent through the",
+      "contactCta": "contact page"
+    },
+    "shipping": {
+      "title": "Draft Shipping and Delivery Policy",
+      "content": "Delivery, installation and handover terms are not approved. This draft lists the decisions the business must make before promising service levels.",
+      "sections": [
+        {
+          "title": "Delivery area and scheduling",
+          "body": "Service areas, lead times and fees require business confirmation. This draft makes no delivery promise."
+        },
+        {
+          "title": "Installation and handover",
+          "body": "Security products may require a site survey, installation and handover. Those terms are not approved."
+        },
+        {
+          "title": "Delays and failed delivery",
+          "body": "The process for delays, an incorrect address or an unanswered delivery attempt still needs to be defined."
+        },
+        {
+          "title": "Risk and title",
+          "body": "When risk and ownership transfer requires legal confirmation."
+        }
+      ]
+    },
+    "returns": {
+      "title": "Draft Returns and Cancellation Policy",
+      "content": "Consumer cancellation rights depend on applicable law and the product. This draft does not replace a reviewed returns policy.",
+      "sections": [
+        {
+          "title": "Scope",
+          "body": "Statutory cancellation rights require confirmation. Installed, configured or custom-made items may be treated differently."
+        },
+        {
+          "title": "Requesting a return",
+          "body": "Contact the business with the order reference and product details. The intake, inspection and approval process is not yet approved."
+        },
+        {
+          "title": "Condition and refunds",
+          "body": "Condition, packaging, restocking and refund timing require owner and legal approval."
+        },
+        {
+          "title": "Exceptions",
+          "body": "Possible exceptions require legal review and must be stated clearly before launch."
+        }
+      ]
+    },
+    "warranty": {
+      "title": "Draft Warranty Policy",
+      "content": "Warranty coverage varies by product and supplier. This draft promises no blanket warranty.",
+      "sections": [
+        {
+          "title": "Manufacturer warranty",
+          "body": "Coverage, duration and service route are product-specific and must be confirmed from supplier documentation."
+        },
+        {
+          "title": "Installation warranty",
+          "body": "Any warranty for installation or configuration requires approved service terms."
+        },
+        {
+          "title": "Making a claim",
+          "body": "Contact the business with the order reference, model and a description of the fault. The claim workflow is not yet approved."
+        },
+        {
+          "title": "Statutory rights",
+          "body": "Consumer rights under applicable law are preserved; the final wording requires legal confirmation."
+        }
+      ]
+    },
+    "payment": {
+      "title": "Draft Payment Policy",
+      "content": "Online card and Bit collection is disabled unless server configuration and owner approval are complete. This page does not enable payment.",
+      "sections": [
+        {
+          "title": "Current status",
+          "body": "Enquiries and recorded orders may be quote-only. A payment page appearing in a development build does not mean live collection is approved."
+        },
+        {
+          "title": "Payment methods",
+          "body": "Cash, bank transfer, card or Bit are offered only when confirmed. A tender label in the POS records a method; it does not prove a gateway charge."
+        },
+        {
+          "title": "Documents",
+          "body": "Tax invoices and receipts are issued only after official issuance is enabled. Draft previews are not fiscal documents."
+        },
+        {
+          "title": "Refunds",
+          "body": "Refunds are reviewed by management and reconciled against the provider. No automatic refund is promised."
+        }
+      ]
+    },
+    "support": {
+      "title": "Draft Support Policy",
+      "content": "Support channels and response targets are not approved. The contact page is the only verified intake path.",
+      "sections": [
+        {
+          "title": "Contact channels",
+          "body": "Use the contact page and enquiry form. Phone, WhatsApp and emergency channels require owner confirmation."
+        },
+        {
+          "title": "Response times",
+          "body": "No service-level response time is guaranteed in this draft."
+        },
+        {
+          "title": "Security incidents",
+          "body": "Report a suspected account, payment or data incident immediately. The escalation process still needs to be defined."
+        },
+        {
+          "title": "Accessibility support",
+          "body": "Accessibility questions and assistance requests can be sent through the contact page."
+        }
+      ]
     }
   },
   "error": {

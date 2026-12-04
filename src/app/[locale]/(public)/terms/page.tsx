@@ -1,5 +1,7 @@
 import { getTranslations } from "next-intl/server";
+import { isLocale, type Locale } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
+import { LegalDraftPage } from "@/components/legal/legal-draft-page";
 
 export async function generateMetadata({
   params,
@@ -7,7 +9,10 @@ export async function generateMetadata({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "metadata.terms" });
+  const t = await getTranslations({
+    locale,
+    namespace: "metadata.terms",
+  });
   return pageMetadata({
     locale,
     path: "terms",
@@ -22,22 +27,7 @@ export default async function TermsPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
-  const { locale } = await params;
-  const t = await getTranslations({ locale, namespace: "pages.terms" });
-  const common = await getTranslations({ locale, namespace: "common" });
-  return (
-    <section className="miro-section miro-page-shell">
-      <div className="miro-container">
-        <div className="miro-page-panel miro-page-panel-narrow">
-          <p className="text-sm font-black uppercase tracking-[0.35em] text-accent-text">
-            {common("ownerReview")}
-          </p>
-          <h1 className="text-4xl font-black">{t("title")}</h1>
-          <p className="max-w-3xl text-lg text-muted-foreground">
-            {t("content")}
-          </p>
-        </div>
-      </div>
-    </section>
-  );
+  const { locale: rawLocale } = await params;
+  const locale: Locale = isLocale(rawLocale) ? rawLocale : "he";
+  return <LegalDraftPage locale={locale} page="terms" />;
 }

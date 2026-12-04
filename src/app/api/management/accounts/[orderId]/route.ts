@@ -23,6 +23,7 @@ export async function GET(
   const rateLimit = await checkManagementRateLimit(
     auth.admin,
     getClientIp(request),
+    auth.actor?.user?.id,
   );
   if (rateLimit === "error") {
     return errorResponse("Unable to process request", 503);

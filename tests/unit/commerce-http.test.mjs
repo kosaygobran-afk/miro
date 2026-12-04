@@ -31,9 +31,12 @@ async function load({
     "next/server": {
       NextResponse: { json: (body, options) => ({ body, ...options }) },
     },
-    "@/lib/auth": { getAuthContext: async () => actor },
+    "@/lib/auth": {
+      getAuthContext: async () =>
+        actor ? { ...actor, user: actor.user ?? { id: randomUUID() } } : null,
+    },
     "@/lib/permissions": { can: () => allowed },
-    "@/lib/request-origin": { hasSameOrigin: () => origin },
+    "@/lib/request-origin": { hasAllowedManagementOrigin: () => origin },
     "@/lib/supabase/server": { createServerSupabaseClient: async () => ({}) },
     "@/lib/supabase/admin": {
       createAdminClient: () => {

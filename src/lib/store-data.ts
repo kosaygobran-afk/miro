@@ -349,11 +349,12 @@ const getRolePrices = cache(async (role: UserRole, anonymous: boolean) => {
   const supabase = anonymous
     ? createPublicServerClient()
     : await createServerSupabaseClient();
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("product_prices")
     .select("product_id, price")
     .eq("role", role)
     .abortSignal(AbortSignal.timeout(CATALOG_TIMEOUT_MS));
+  if (error) return null;
   return new Map<string, number>(
     (data ?? []).map((price) => [price.product_id, Number(price.price)]),
   );
@@ -433,6 +434,7 @@ export async function getStoreCatalog(
     } = rows;
 
     if (
+      !rolePrices ||
       categoriesResult.error ||
       productsResult.error ||
       variantsResult.error ||

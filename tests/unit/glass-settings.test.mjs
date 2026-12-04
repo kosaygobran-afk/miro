@@ -71,6 +71,7 @@ async function routeFixture({
   };
   const shared = await load("src/app/api/management/_shared.ts", {
     "@/lib/request-origin": origin,
+    "@/lib/trusted-ingress": { getTrustedClientIp: () => "fixture-ip" },
     "@/lib/auth": {
       getAuthContext: async () => (role ? { role, status } : null),
     },

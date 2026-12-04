@@ -18,7 +18,7 @@ async function requestReset(
   await page.goto(`/${locale}/forgot-password`);
   await page.locator('input[name="email"]').fill(email);
   await page.locator('main button[type="submit"]').click();
-  await expect(page).toHaveURL(new RegExp(`/${locale}/check-email`));
+  await expect(page).toHaveURL(new RegExp(`/${locale}/check-email$`));
   if (resend) {
     const response = page.waitForResponse((r) =>
       r.url().includes("/api/auth/resend-reset"),
@@ -28,7 +28,15 @@ async function requestReset(
         name: locale === "he" ? "שלח שוב" : /resend/i,
       })
       .click();
-    expect((await response).ok()).toBeTruthy();
+    const resent = await response;
+    expect(resent.ok()).toBeTruthy();
+    expect(new URL(resent.url()).search).toBe("");
+    expect(resent.request().postDataJSON()).toMatchObject({ email, locale });
+    await expect(page.locator("main").getByRole("status")).toHaveText(
+      locale === "he"
+        ? "נשלח שוב בהצלחה. בדוק את תיבת הדואר שלך."
+        : "Sent again successfully. Check your inbox.",
+    );
   }
   const messages: Message[] = await (
     await request.get(`${authServer}/test/messages?email=${email}`)
@@ -42,6 +50,19 @@ async function requestReset(
   link.searchParams.set("code", message.code);
   return { email, link };
 }
+
+test("resend returns the shared rate-limit status without putting the email in the URL", async ({
+  baseURL,
+  request,
+}) => {
+  const response = await request.post("/api/auth/resend-reset", {
+    headers: { origin: baseURL! },
+    data: { email: "fixture-rate-limit@example.test", locale: "en" },
+  });
+  expect(response.status()).toBe(429);
+  expect(response.headers()["retry-after"]).toBe("60");
+  expect(await response.json()).toMatchObject({ code: "rate_limited" });
+});
 
 for (const locale of ["en", "he"]) {
   for (const resend of [false, true]) {
@@ -65,7 +86,16 @@ for (const locale of ["en", "he"]) {
       );
       await confirm.fill("New-Password-123!");
       await page.locator('main button[type="submit"]').click();
-      await expect(page).toHaveURL(new RegExp(`/${locale}/login\\?email=`));
+      await expect(page).toHaveURL(new RegExp(`/${locale}/login$`));
+      await expect(
+        page.locator("main").getByText(email, { exact: true }),
+      ).toBeVisible();
+      await page
+        .getByRole("button", {
+          name: locale === "he" ? "הזן כתובת אחרת" : "Enter a different email",
+        })
+        .click();
+      await expect(page.locator('input[name="email"]')).toBeFocused();
       const login = await request.post(
         `${authServer}/auth/v1/token?grant_type=password`,
         { data: { email, password: "New-Password-123!" } },
@@ -121,7 +151,8 @@ test("expired hash link on homepage gives a usable error without exposing tokens
   await page.goto(
     "/en#error=access_denied&error_code=otp_expired&error_description=expired",
   );
-  await expect(page).toHaveURL(/\/en\/reset-password$/);
+  // Both the homepage and the reset page hydrate before the fragment is gone.
+  await expect(page).toHaveURL(/\/en\/reset-password$/, { timeout: 15_000 });
   await expect(page.locator("main").getByRole("alert")).toContainText(
     "invalid or has expired",
   );

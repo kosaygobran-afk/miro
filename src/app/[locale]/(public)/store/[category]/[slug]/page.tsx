@@ -12,10 +12,14 @@ import { getProductVisualKind } from "@/features/catalog/product-visual-kind";
 import { storeCopy, type StoreCopy } from "@/features/catalog/store-copy";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { pageMetadata } from "@/lib/seo";
+import { cache } from "react";
+import { localizedUrl, pageMetadata } from "@/lib/seo";
 import { getStoreCatalog, getStorePageData } from "@/lib/store-data";
-import { getCategoryKeyFromSlug } from "@/lib/catalog/routes";
-import { withLocale, isLocale } from "@/lib/i18n";
+import {
+  getCategoryKeyFromSlug,
+  getProductStorefrontPath,
+} from "@/lib/catalog/routes";
+import { withLocale, isLocale, type Locale } from "@/lib/i18n";
 import { ProductViewTracker } from "@/components/analytics/ProductViewTracker";
 import { ProductDetailInteractive } from "@/components/products/ProductDetailInteractive";
 import { getProductOptionalOffers } from "@/lib/catalog/product-options-server";
@@ -33,23 +37,33 @@ interface ProductDetailPageProps {
   params: Promise<{ locale: string; category: string; slug: string }>;
 }
 
+const getProductForMetadata = cache(
+  async (locale: Locale, category: string, slug: string) => {
+    // Omit the viewer's role so SEO uses the same price seen by a guest.
+    const catalog = await getStoreCatalog(locale);
+    return catalog.products.find(
+      (product) => product.slug === slug && product.category === category,
+    );
+  },
+);
+
 export async function generateMetadata({
   params,
 }: ProductDetailPageProps): Promise<Metadata> {
-  const { locale: rawLocale, category, slug } = await params;
+  const { locale: rawLocale, category: rawCategory, slug } = await params;
   const locale = isLocale(rawLocale) ? rawLocale : "he";
+  const category = getCategoryKeyFromSlug(rawCategory);
+  const path = getProductStorefrontPath(category, slug);
   const t = await getTranslations({ locale, namespace: "metadata.products" });
-  const catalog = await getStoreCatalog(locale);
-  const product = catalog.products.find(
-    (p) => p.slug === slug && p.category === getCategoryKeyFromSlug(category),
-  );
+  const product = await getProductForMetadata(locale, category, slug);
 
   if (!product) {
     return pageMetadata({
       locale,
-      path: `store/${category}/${slug}`,
+      path,
       title: t("title"),
       description: t("description"),
+      noIndex: true,
     });
   }
 
@@ -59,7 +73,7 @@ export async function generateMetadata({
 
   return pageMetadata({
     locale,
-    path: `store/${category}/${slug}`,
+    path,
     title: seoTitle,
     description: seoDescription,
   });
@@ -135,9 +149,10 @@ export default async function ProductDetailPage({
   const category = getCategoryKeyFromSlug(rawCategory);
   const copy = storeCopy[locale] as StoreCopy;
   const Arrow = locale === "he" ? ArrowRight : ArrowLeft;
-  const [{ catalog }, contactConfig] = await Promise.all([
+  const [{ catalog }, contactConfig, publicProduct] = await Promise.all([
     getStorePageData(locale),
     getPublicContactConfig(),
+    getProductForMetadata(locale, category, slug),
   ]);
   if (catalog.error) return <CatalogUnavailable locale={locale} />;
   const product = catalog.products.find(
@@ -160,7 +175,6 @@ export default async function ProductDetailPage({
     product.variants.find((v) => v.isDefault) ??
     product.variants.find((v) => v.price !== null) ??
     product.variants[0];
-  const effectivePrice = product.priceIls;
   let optionalOffers: PublicOptionalOffer[] = [];
   let optionalOffersUnavailable = false;
   try {
@@ -172,34 +186,35 @@ export default async function ProductDetailPage({
     console.warn("Product options are temporarily unavailable");
   }
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
-  const productUrl = `${siteUrl}/${locale}/store/${category}/${slug}`;
-
+  const productUrl = localizedUrl(
+    locale,
+    getProductStorefrontPath(category, slug),
+  );
   // JSON-LD Product schema
-  const jsonLd = {
+  const jsonLd = publicProduct && {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: product.name,
-    description: product.description,
+    name: publicProduct.name,
+    description: publicProduct.description,
     url: productUrl,
     image:
-      product.images.length > 0
-        ? product.images.map((img) => img.url)
+      publicProduct.images.length > 0
+        ? publicProduct.images.map((img) => img.url)
         : undefined,
-    brand: { "@type": "Brand", name: product.brand ?? "MIRO" },
-    sku: product.modelNumber ?? product.id,
-    mpn: product.modelNumber,
+    brand: { "@type": "Brand", name: publicProduct.brand ?? "MIRO" },
+    sku: publicProduct.modelNumber ?? publicProduct.id,
+    mpn: publicProduct.modelNumber,
     offers:
-      effectivePrice !== null
+      publicProduct.priceIls !== null
         ? {
             "@type": "Offer",
             url: productUrl,
             priceCurrency: "ILS",
-            price: effectivePrice.toString(),
+            price: publicProduct.priceIls.toString(),
             availability:
-              product.stockState === "in_stock"
+              publicProduct.stockState === "in_stock"
                 ? "https://schema.org/InStock"
-                : product.stockState === "low"
+                : publicProduct.stockState === "low"
                   ? "https://schema.org/LimitedAvailability"
                   : "https://schema.org/OutOfStock",
             seller: { "@type": "Organization", name: "MIRO" },
@@ -210,13 +225,15 @@ export default async function ProductDetailPage({
 
   return (
     <>
-      <script
-        nonce={(await headers()).get("x-nonce") ?? undefined}
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
-        }}
-      />
+      {jsonLd && (
+        <script
+          nonce={(await headers()).get("x-nonce") ?? undefined}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
       <ProductViewTracker productId={product.id} locale={locale} />
       <div className="sf-storefront sf-product-detail">
         <section className="sf-product-breadcrumb">

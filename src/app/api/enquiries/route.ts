@@ -14,6 +14,7 @@ import {
   resolveCartOptionalOffers,
 } from "@/lib/catalog/product-options-cart-server";
 import { CommerceError, readCommerceJson } from "@/lib/commerce/http";
+import { getTrustedClientIp } from "@/lib/trusted-ingress";
 
 const SOURCE_VALUES = [
   "contact_page",
@@ -138,15 +139,6 @@ function requestWriteFailure(error: { code: string }, locale: "he" | "en") {
   return failureResponse("unavailable", 503, locale);
 }
 
-function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return request.headers.get("x-real-ip")?.trim() || "unknown";
-}
-
 function localeFromBody(body: unknown): "he" | "en" {
   if (body && typeof body === "object") {
     const value = (body as { locale?: unknown }).locale;
@@ -219,7 +211,7 @@ export async function POST(request: NextRequest) {
   const locale = localeFromBody(body);
 
   // Rate limit check BEFORE validation (matches original behavior)
-  const ip = getClientIp(request);
+  const ip = getTrustedClientIp(request);
   const rateLimit = await checkRateLimits(
     await createServerSupabaseClient(),
     ip,

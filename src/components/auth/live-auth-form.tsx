@@ -3,9 +3,15 @@
 import { invalidateAccountSession } from "@/lib/account-session";
 import { useRouter } from "@/components/motion/use-motion-router";
 import { useState } from "react";
-import { withLocale, type Locale } from "@/lib/i18n";
+import { getDirection, withLocale, type Locale } from "@/lib/i18n";
+import { authErrorMessage } from "@/lib/auth-feedback";
 import { createClient } from "@/lib/supabase/client";
 import { passwordRecoveryRedirect } from "@/lib/password-recovery";
+import {
+  clearRecoveryEmail,
+  rememberRecoveryEmail,
+} from "@/lib/recovery-email";
+import { PasswordField } from "./password-field";
 
 export function LiveAuthForm({
   locale,
@@ -69,7 +75,7 @@ export function LiveAuthForm({
           password,
         });
         if (error) {
-          setMessage(error.message);
+          setMessage(authErrorMessage(locale, error));
           return;
         }
 
@@ -104,7 +110,7 @@ export function LiveAuthForm({
         });
 
         if (error) {
-          setMessage(error.message);
+          setMessage(authErrorMessage(locale, error));
           return;
         }
 
@@ -146,14 +152,12 @@ export function LiveAuthForm({
         });
 
         if (error) {
-          setMessage(error.message);
+          setMessage(authErrorMessage(locale, error));
           return;
         }
 
-        // Redirect to check-email page with email in query params
-        router.push(
-          withLocale(locale, `check-email?email=${encodeURIComponent(email)}`),
-        );
+        rememberRecoveryEmail("check-email", email);
+        router.push(withLocale(locale, "check-email"));
         return;
       }
 
@@ -172,7 +176,7 @@ export function LiveAuthForm({
 
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
-        setMessage(error.message);
+        setMessage(authErrorMessage(locale, error));
         return;
       }
 
@@ -185,19 +189,11 @@ export function LiveAuthForm({
       // Sign out after password reset so user can log in with new password
       await supabase.auth.signOut();
 
-      // Redirect to login with email pre-filled
-      const loginUrl = userEmail
-        ? withLocale(locale, `login?email=${encodeURIComponent(userEmail)}`)
-        : withLocale(locale, "login");
-      router.push(loginUrl);
+      if (userEmail) rememberRecoveryEmail("login", userEmail);
+      else clearRecoveryEmail();
+      router.push(withLocale(locale, "login"));
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : locale === "he"
-            ? "אירעה שגיאה. נסה שוב."
-            : "Something went wrong. Please try again.",
-      );
+      setMessage(authErrorMessage(locale, error));
     } finally {
       setIsSubmitting(false);
     }
@@ -206,6 +202,21 @@ export function LiveAuthForm({
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       {fields.map((field) => {
+        if (
+          mode === "signup" &&
+          field.name === "password" &&
+          field.type === "password"
+        ) {
+          return (
+            <PasswordField
+              key={field.name}
+              locale={locale}
+              label={field.label}
+              autoComplete="new-password"
+              minLength={8}
+            />
+          );
+        }
         const autoCompleteValue =
           field.type === "password"
             ? mode === "login"
@@ -221,6 +232,7 @@ export function LiveAuthForm({
             <input
               className="miro-input"
               type={field.type}
+              dir={field.type === "email" ? "ltr" : undefined}
               name={field.name}
               autoComplete={autoCompleteValue}
               required
@@ -247,6 +259,7 @@ export function LiveAuthForm({
 
       <p
         role="status"
+        dir={getDirection(locale)}
         className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-sm text-muted-foreground"
       >
         {message}

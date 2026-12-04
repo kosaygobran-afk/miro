@@ -33,6 +33,8 @@ function load(file, imports = {}, globals = {}) {
     process: { env: { COMMERCE_PUBLIC_CHECKOUT_ENABLED: "true" } },
     require(name) {
       if (name === "server-only") return {};
+      if (name === "@/lib/trusted-ingress")
+        return { getTrustedClientIp: () => "fixture-ip" };
       if (name in imports) return imports[name];
       if (name.startsWith("@/") || name.startsWith("./"))
         throw new Error(`Unexpected import ${name} in ${file}`);

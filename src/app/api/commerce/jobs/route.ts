@@ -12,6 +12,18 @@ import {
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
+
+function boundedSetting(
+  value: string | undefined,
+  fallback: number,
+  maximum: number,
+) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0
+    ? Math.min(parsed, maximum)
+    : fallback;
+}
+
 export async function GET(request: Request) {
   try {
     // Two scheduler origins are accepted: an external runner presenting
@@ -35,23 +47,39 @@ export async function GET(request: Request) {
         ),
     );
     if (!authorized) throw new CommerceError("unauthorized", 401);
+    const batchSize = boundedSetting(
+      process.env.COMMERCE_JOBS_BATCH_SIZE,
+      5,
+      10,
+    );
+    const budgetMs = boundedSetting(
+      process.env.COMMERCE_JOBS_BUDGET_MS,
+      45_000,
+      50_000,
+    );
+    const deadline = Date.now() + budgetMs;
     const admin = createAdminClient();
     const expired = await admin.rpc("commerce_expire_intents", {
       p_limit: 500,
     });
     checkRpcError(expired.error);
-    const claim = await admin.rpc("commerce_claim_outbox", {
-      p_worker_id: randomUUID(),
-      p_limit: 1,
-      p_lease_seconds: 120,
-    });
-    checkRpcError(claim.error);
-    const jobs = Array.isArray(claim.data)
-      ? claim.data
-      : (claim.data?.rows ?? []);
+    const workerId = randomUUID();
+    let claimed = 0;
     let completed = 0;
     let deferred = 0;
-    for (const job of jobs) {
+    while (claimed < batchSize && Date.now() < deadline) {
+      const claim = await admin.rpc("commerce_claim_outbox", {
+        p_worker_id: workerId,
+        p_limit: 1,
+        p_lease_seconds: 120,
+      });
+      checkRpcError(claim.error);
+      const jobs = Array.isArray(claim.data)
+        ? claim.data
+        : (claim.data?.rows ?? []);
+      const job = jobs[0];
+      if (!job) break;
+      claimed++;
       let success = false;
       let code = "unsupported_effect";
       try {
@@ -106,7 +134,7 @@ export async function GET(request: Request) {
       if (success) completed++;
       else deferred++;
     }
-    return commerceJson({ completed, deferred });
+    return commerceJson({ claimed, completed, deferred });
   } catch (error) {
     return commerceFailure(error, "outbox_worker");
   }
