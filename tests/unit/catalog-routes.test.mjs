@@ -103,6 +103,7 @@ function loadPages(
   };
   const placeholder = () => null;
   const imports = {
+    react: { cache: (load) => load },
     "react/jsx-runtime": jsx,
     "@/lib/catalog/routes": routes,
     "@/features/catalog/product-category-path": productCategoryPath,
@@ -114,7 +115,10 @@ function loadPages(
     "next/headers": { headers: async () => new Headers() },
     "next/image": placeholder,
     "next-intl/server": { getTranslations: async () => (key) => key },
-    "@/lib/seo": { pageMetadata: (input) => input },
+    "@/lib/seo": {
+      pageMetadata: (input) => input,
+      localizedUrl: (locale, path) => `https://miro.example/${locale}/${path}`,
+    },
     "@/lib/store-data": {
       getStoreCatalog: async () => catalog,
       getStorePageData: async () => ({
@@ -248,6 +252,9 @@ test("category/detail pages and metadata accept both database aliases and catalo
           assert.ok(await page.default(props));
           const metadata = await page.generateMetadata(props);
           assert.ok(metadata.title.startsWith("Fixture"));
+          if (page === pages[1]) {
+            assert.equal(metadata.path, `store/${category}/5586793`);
+          }
         }
       }
     }

@@ -9,16 +9,19 @@ function resolveSiteUrl() {
     process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined) ||
+    (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
       : undefined);
 
-  const isProduction = process.env.NODE_ENV === "production";
-  const isPreviewDeploy = process.env.VERCEL_ENV === "preview";
+  const hostedProduction = process.env.VERCEL_ENV === "production";
+  const requireProductionOrigin =
+    hostedProduction ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.VERCEL_ENV !== "preview");
 
   if (!raw) {
-    // Production canonicals must never silently fall back to localhost.
-    // Preview deployments stay noindex (see devPreviewRobots) and may use the
-    // local fallback; development uses it too.
-    if (isProduction && !isPreviewDeploy) {
+    if (requireProductionOrigin) {
       throw new Error(
         "Production build requires NEXT_PUBLIC_SITE_URL (or NEXT_PUBLIC_APP_URL / VERCEL_PROJECT_PRODUCTION_URL); refusing a localhost canonical.",
       );
@@ -26,27 +29,33 @@ function resolveSiteUrl() {
     return devFallbackSiteUrl;
   }
 
-  let url: URL;
   try {
-    url = new URL(raw);
-  } catch {
-    if (isProduction && !isPreviewDeploy) {
-      throw new Error(`Invalid production site URL: ${raw}`);
+    const url = new URL(raw);
+    const local =
+      url.hostname === "localhost" ||
+      url.hostname.endsWith(".localhost") ||
+      url.hostname === "[::1]" ||
+      /^127(?:\.\d{1,3}){3}$/.test(url.hostname);
+    const allowHttp = !requireProductionOrigin || local;
+    if (
+      (url.protocol === "https:" || (allowHttp && url.protocol === "http:")) &&
+      !url.username &&
+      !url.password &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash &&
+      !(hostedProduction && local)
+    ) {
+      return url.origin;
     }
-    return devFallbackSiteUrl;
+  } catch {
+    // Configuration errors use a fixed message without printing the URL.
   }
 
-  const isLocalhost = ["localhost", "127.0.0.1"].includes(url.hostname);
-  if (
-    isProduction &&
-    !isPreviewDeploy &&
-    url.protocol !== "https:" &&
-    !isLocalhost
-  ) {
-    throw new Error(`Production site URL must be HTTPS, got: ${url.origin}`);
+  if (requireProductionOrigin) {
+    throw new Error("The production site URL must be a valid HTTPS origin.");
   }
-
-  return url.origin;
+  return devFallbackSiteUrl;
 }
 
 export function getSiteUrl() {

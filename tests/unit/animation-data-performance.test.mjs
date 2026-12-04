@@ -218,6 +218,16 @@ function loadStore({
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
+test("role-price failures make authenticated pricing unavailable while public pricing stays usable", async () => {
+  const store = loadStore({ failedTable: "product_prices" });
+  const worker = await store.getStoreCatalog("en", "worker");
+  assert.equal(worker.error, "unavailable");
+  assert.equal(worker.products.length, 0);
+  const guest = await store.getStoreCatalog("en");
+  assert.equal(guest.error, undefined);
+  assert.equal(guest.products[0].priceIls, 90);
+});
+
 test("catalogue rows and role prices start while inventory defaults are pending", async () => {
   const defaultsGate = deferred();
   const priceGate = deferred();

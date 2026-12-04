@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { getProductStorefrontPath } from "@/lib/catalog/routes";
 import { locales } from "@/lib/i18n";
 import { localizedUrl } from "@/lib/seo";
 import { getStoreCatalog } from "@/lib/store-data";
@@ -21,8 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "about",
     "contact",
     ...catalog.categories.map((category) => `store/${category.key}`),
-    ...catalog.products.map(
-      (product) => `store/${product.category}/${product.slug}`,
+    ...catalog.products.map((product) =>
+      getProductStorefrontPath(product.category, product.slug),
     ),
   ];
 
