@@ -1,5 +1,13 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## 2026-12-04 — Production readiness implementation started
+
+- Reproduced the authorized Users refresh 403 at `2cab86a`. The regular and commerce management guards now accept originless GET and HEAD with valid authorization, reject explicit foreign origins and cross-origin Fetch Metadata, and require matching origins on writes. Chromium verified the English admin and Hebrew CEO screens. The isolated production build returned private, uncached GET and HEAD responses and accepted a CEO PATCH from Chromium over loopback HTTPS.
+- Added `20261204010000_account_status_privacy.sql` after reproducing a worker's read of an internal audit event. It enforces active-account status for private account data and role prices. The earlier worker migration received a populated upgrade regression that confirms the historical request assignment remains intact while the worker loses access.
+- Made authenticated catalog reads report a role-price outage instead of calculating a different quote price. Product metadata and JSON-LD now share canonical URLs and public prices even when the signed-in UI displays worker pricing. Vercel previews receive a noindex response header. The two previously tracked Copilot exports retain private ignored local copies.
+- `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:unit` (514 passed), `npm audit` (zero findings), and an isolated `npm run build` passed. `python3 scripts/verify-database.py` passed 80 migrations, 40 SQL suites, nine concurrency cases and one populated upgrade. The isolated Chromium suite passed 33 cases. Production smoke timing and earlier dev-harness failures are recorded in the handoff.
+- Database operations owns the updated hosted inventory, backup rehearsal and approved rollout. The privacy owner owns the assessment of historical worker permissions and session export history. Accessibility QA owns the bilingual screen-reader, physical-device and POS hardware session. Business and legal approval, real SMTP, provider selection, fiscal issuance and scheduler capacity remain launch gates. [Production readiness handoff](production-readiness/FINAL_HANDOFF.md)
+
 ## 2026-12-02 — Website verification and 0.1.7 follow-up
 
 - Loaded the three Home equipment photos, first eight featured rail photos and initial four catalog grid photos eagerly. Reserved high network priority for the first eligible featured photo. Chromium reproduced and cleared the reported LCP warnings on Home, the wide storefront and the camera category.

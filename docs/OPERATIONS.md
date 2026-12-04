@@ -6,6 +6,8 @@ A worker is a customer account with a separate catalog role. It uses the same ac
 
 Apply `20261125100000_worker_customer_access.sql` after the preceding migrations and before deploying the updated app. It guards the installed checkout writer baseline and aborts if it differs, preserves request audit/validation by wrapping the installed manager function, and retains historical rows. Verify worker and customer accounts, role prices, preview checkout ownership, old links and request isolation with disposable actors. Worker online payments remain unavailable until the payment-intent path correctly supports and verifies role pricing; quote requests remain available. This does not enable payments or fiscal issuance.
 
+The subsequent `20261204010000_account_status_privacy.sql` restricts private account reads and saves to active accounts, role pricing to the current active role, and internal audit events to active management. Reconcile the hosted migration ledger and confirm the installed worker ownership policy before approval. [Production database rollout](production-readiness/DATABASE_ROLLOUT.md)
+
 ## Development
 
 - Use Next.js dev server with `npm run dev`
