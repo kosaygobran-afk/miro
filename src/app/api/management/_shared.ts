@@ -1,4 +1,4 @@
-import { hasSameOrigin } from "@/lib/request-origin";
+import { hasAllowedManagementOrigin } from "@/lib/request-origin";
 import { getAuthContext, type AuthContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { can, type Capability } from "@/lib/permissions";
@@ -16,10 +16,7 @@ export async function withManagementAuth(
   request: Request,
   capability: Capability,
 ): Promise<ManagementAuthResult> {
-  // Management reads are not exempt: every management request must originate
-  // from the same site, otherwise a cross-origin actor could trigger reads
-  // and rate-bucket consumption against an authenticated session.
-  if (!hasSameOrigin(request)) {
+  if (!hasAllowedManagementOrigin(request)) {
     return {
       ok: false,
       response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),

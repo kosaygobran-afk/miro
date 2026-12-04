@@ -33,7 +33,7 @@ async function load({
     },
     "@/lib/auth": { getAuthContext: async () => actor },
     "@/lib/permissions": { can: () => allowed },
-    "@/lib/request-origin": { hasSameOrigin: () => origin },
+    "@/lib/request-origin": { hasAllowedManagementOrigin: () => origin },
     "@/lib/supabase/server": { createServerSupabaseClient: async () => ({}) },
     "@/lib/supabase/admin": {
       createAdminClient: () => {

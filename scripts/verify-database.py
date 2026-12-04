@@ -46,8 +46,14 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
           grant execute on function auth.role() to anon, authenticated, service_role;
         """)
         for migration in sorted((root / "supabase/migrations").glob("*.sql")):
+            upgrade_fixture = root / "supabase/tests/upgrades" / f"{migration.name.split('_', 1)[0]}.sql"
+            if upgrade_fixture.is_file():
+                run(sql + ["-v", "verify_upgrade=false", "-f", str(upgrade_fixture)])
             run(sql + ["-f", str(migration)])
             print("PASS migration", migration.name)
+            if upgrade_fixture.is_file():
+                run(sql + ["-v", "verify_upgrade=true", "-f", str(upgrade_fixture)])
+                print("PASS upgrade", upgrade_fixture.name)
         runpy.run_path(str(root / "supabase/tests/pos_concurrency.py"))["verify_pos_concurrency"](sql, run)
         runpy.run_path(str(root / "supabase/tests/optional_offers_concurrency.py"))["verify_optional_offers_concurrency"](sql, run)
         for test in sorted((root / "supabase/tests").glob("*.sql")):

@@ -190,12 +190,12 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const actor = await getAuthContext();
-  if (!actor || actor.status !== "active" || !isCeo(actor.role)) {
+  if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (!hasSameOrigin(request)) {
+  const actor = await getAuthContext();
+  if (!actor || actor.status !== "active" || !isCeo(actor.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -227,12 +227,12 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const actor = await getAuthContext();
-  if (!actor || actor.status !== "active" || !isCeo(actor.role)) {
+  if (!hasSameOrigin(request)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  if (!hasSameOrigin(request)) {
+  const actor = await getAuthContext();
+  if (!actor || actor.status !== "active" || !isCeo(actor.role)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

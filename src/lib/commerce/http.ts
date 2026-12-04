@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { getAuthContext } from "@/lib/auth";
 import { can, type Capability } from "@/lib/permissions";
-import { hasSameOrigin } from "@/lib/request-origin";
+import { hasAllowedManagementOrigin } from "@/lib/request-origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
@@ -132,7 +132,7 @@ export async function requireCommerceActor(
   request: Request,
   capability: Capability,
 ) {
-  if (!["GET", "HEAD"].includes(request.method) && !hasSameOrigin(request))
+  if (!hasAllowedManagementOrigin(request))
     throw new CommerceError("forbidden", 403);
   const client = await createServerSupabaseClient();
   const actor = await getAuthContext(client);

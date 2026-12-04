@@ -15,7 +15,7 @@ async function loadShared({ actor, allowed, createAdmin } = {}) {
   }).outputText;
   const exports = {};
   const imports = {
-    "@/lib/request-origin": { hasSameOrigin: () => true },
+    "@/lib/request-origin": { hasAllowedManagementOrigin: () => true },
     "@/lib/auth": { getAuthContext: async () => actor },
     "@/lib/supabase/admin": { createAdminClient: createAdmin },
     "@/lib/permissions": { can: () => allowed },

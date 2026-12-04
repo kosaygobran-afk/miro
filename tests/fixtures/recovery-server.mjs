@@ -5,8 +5,54 @@ import { createHash, randomUUID } from "node:crypto";
 const messages = [];
 const sessions = new Map();
 const passwords = new Map();
+const category = {
+  id: "00000000-0000-4000-8000-000000000021",
+  slug: "security-cameras",
+  name_en: "Fixture cameras",
+  name_he: "מצלמות בדיקה",
+  parent_id: null,
+};
+const product = {
+  id: "00000000-0000-4000-8000-000000000022",
+  category_id: category.id,
+  slug: "fixture-camera",
+  name_en: "Fixture camera",
+  name_he: "מצלמת בדיקה",
+  status: "active",
+  is_active: true,
+  price: 100,
+};
+const variant = {
+  id: "00000000-0000-4000-8000-000000000023",
+  product_id: product.id,
+  sku: "FIXTURE-CAM",
+  is_active: true,
+  is_default: true,
+  stock_qty: 5,
+  price_override: null,
+};
+const accounts = new Map(
+  [
+    ["customer", "customer", "active"],
+    ["worker", "worker", "active"],
+    ["admin", "admin", "active"],
+    ["ceo", "ceo", "active"],
+    ["suspended", "admin", "suspended"],
+    ["blocked", "ceo", "blocked"],
+  ].map(([name, role, status], index) => [
+    `management-${name}@example.test`,
+    {
+      id: `00000000-0000-4000-8000-00000000001${index}`,
+      full_name: `Fixture ${name}`,
+      phone: null,
+      account_status: status,
+      created_at: "2026-01-01T00:00:00.000Z",
+      role,
+    },
+  ]),
+);
 const user = (email) => ({
-  id: "00000000-0000-4000-8000-000000000001",
+  id: accounts.get(email)?.id ?? "00000000-0000-4000-8000-000000000001",
   email,
   aud: "authenticated",
   role: "authenticated",
@@ -15,10 +61,11 @@ const user = (email) => ({
   created_at: new Date().toISOString(),
 });
 function session(email) {
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
   const payload = Buffer.from(
     JSON.stringify({
       sub: user(email).id,
-      exp: Math.floor(Date.now() / 1000) + 3600,
+      exp: expiresAt,
     }),
   ).toString("base64url");
   const access_token = `eyJhbGciOiJIUzI1NiJ9.${payload}.${randomUUID()}`;
@@ -27,6 +74,7 @@ function session(email) {
     access_token,
     refresh_token: randomUUID(),
     token_type: "bearer",
+    expires_at: expiresAt,
     expires_in: 3600,
     user: user(email),
   };
@@ -47,6 +95,8 @@ createServer(async (req, res) => {
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
   const email = sessions.get(req.headers.authorization?.replace("Bearer ", ""));
+  const account = accounts.get(email);
+  const service = req.headers.apikey === "sb_secret_recovery_fixture";
   const invalid = () =>
     send({ code: "otp_expired", msg: "Invalid or expired link" }, 400);
 
@@ -89,10 +139,79 @@ createServer(async (req, res) => {
     if (req.method === "PUT") passwords.set(email, body.password);
     return send(user(email));
   }
+  if (service && url.pathname === "/auth/v1/admin/users")
+    return send({ users: [...accounts.keys()].map(user) });
+  if (service && url.pathname.startsWith("/auth/v1/admin/users/")) {
+    const id = url.pathname.split("/").at(-1);
+    const matchedEmail = [...accounts.keys()].find(
+      (candidate) => accounts.get(candidate).id === id,
+    );
+    return matchedEmail ? send(user(matchedEmail)) : send({}, 404);
+  }
   if (url.pathname === "/auth/v1/logout") {
     sessions.delete(req.headers.authorization?.replace("Bearer ", ""));
     return send({});
   }
+  if (service && url.pathname === "/rest/v1/rpc/check_rate_limit")
+    return send(true);
+  if (url.pathname === "/rest/v1/rpc/manage_account") {
+    if (account?.role !== "ceo" || account.account_status !== "active")
+      return send({ code: "42501", message: "Forbidden" }, 403);
+    const target = [...accounts.values()].find(({ id }) => id === body.target);
+    if (!target) return send({ code: "22023", message: "Unknown user" }, 400);
+    if (body.new_role) target.role = body.new_role;
+    if (body.new_status) target.account_status = body.new_status;
+    return send(null);
+  }
+  if (
+    url.pathname === "/rest/v1/profiles" ||
+    url.pathname === "/rest/v1/user_roles"
+  ) {
+    const readDirectory =
+      service ||
+      (account?.account_status === "active" &&
+        ["admin", "ceo"].includes(account.role));
+    const visible = readDirectory
+      ? [...accounts.values()]
+      : account
+        ? [account]
+        : [];
+    const profiles = url.pathname.endsWith("/profiles");
+    const filter = url.searchParams.get(profiles ? "id" : "user_id");
+    const matching = visible.filter(
+      ({ id }) => !filter?.startsWith("eq.") || filter === `eq.${id}`,
+    );
+    const rows = profiles
+      ? matching.map(
+          ({ id, full_name, phone, account_status, created_at }) => ({
+            id,
+            full_name,
+            phone,
+            account_status,
+            created_at,
+          }),
+        )
+      : matching.map(({ id, role }) => ({ user_id: id, role }));
+    return send(
+      req.headers.accept?.includes("vnd.pgrst.object")
+        ? (rows[0] ?? null)
+        : rows,
+    );
+  }
+  if (req.method === "GET" && url.pathname === "/rest/v1/categories")
+    return send([category]);
+  if (req.method === "GET" && url.pathname === "/rest/v1/products")
+    return send([product]);
+  if (req.method === "GET" && url.pathname === "/rest/v1/product_variants")
+    return send([variant]);
+  if (req.method === "GET" && url.pathname === "/rest/v1/product_prices")
+    return send(
+      account?.role === "worker" &&
+        account.account_status === "active" &&
+        url.searchParams.get("role") === "eq.worker"
+        ? [{ product_id: product.id, price: 72 }]
+        : [],
+    );
   if (url.pathname.startsWith("/rest/v1/")) {
     return send(req.headers.accept?.includes("vnd.pgrst.object") ? null : []);
   }

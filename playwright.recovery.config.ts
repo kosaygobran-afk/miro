@@ -2,9 +2,15 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: ["password-recovery.spec.ts", "auth.spec.ts"],
+  testMatch: [
+    "password-recovery.spec.ts",
+    "auth.spec.ts",
+    "management-origin.spec.ts",
+    "product-seo.spec.ts",
+  ],
   timeout: 30_000,
-  workers: 2,
+  // Concurrent first renders can corrupt Next 16.4.6's dev prerender manifest.
+  workers: 1,
   use: { baseURL: "http://127.0.0.1:3100", ...devices["Desktop Chrome"] },
   webServer: [
     {
@@ -22,7 +28,11 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54331",
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-public-key",
-        SUPABASE_SECRET_KEY: "test-private-key",
+        SUPABASE_SECRET_KEY: "sb_secret_recovery_fixture",
+        NEXT_PUBLIC_SITE_URL: "",
+        NEXT_PUBLIC_APP_URL: "",
+        VERCEL_PROJECT_PRODUCTION_URL: "miro.example",
+        VERCEL_ENV: "preview",
       },
     },
   ],

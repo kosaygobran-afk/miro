@@ -42,9 +42,7 @@ const shared = load(
     "utf8",
   ),
   {
-    "@/lib/request-origin": {
-      hasSameOrigin: requestOrigin.hasSameOrigin,
-    },
+    "@/lib/request-origin": requestOrigin,
     "@/lib/auth": {
       getAuthContext: () => {
         authCalls.push(1);
@@ -71,33 +69,135 @@ const shared = load(
   },
 );
 
-function request(origin, host, extraHeaders = {}) {
-  return new Request("https://example.com/", {
-    headers: { origin, host, ...extraHeaders },
+function request(origin, host, extraHeaders = {}, method = "GET") {
+  const scheme = origin?.startsWith("http://") ? "http" : "https";
+  return new Request(`${scheme}://example.com/`, {
+    method,
+    headers: {
+      ...(origin === undefined ? {} : { origin }),
+      host,
+      ...extraHeaders,
+    },
   });
 }
 
-test("management GET requires same origin and does not reach auth cross-origin", async () => {
+test("management origin checks reject cross-origin reads before auth", async () => {
   authCalls.length = 0;
-  const crossOrigin = await shared.withManagementAuth(
-    request("https://evil.com", "example.com"),
-    "viewAnalytics",
-  );
-  assert.equal(crossOrigin.ok, false);
-  assert.equal(crossOrigin.response.status, 403);
+  for (const probe of [
+    request("https://outside.example", "example.com"),
+    request(undefined, "example.com", { "sec-fetch-site": "same-site" }),
+    request("https://example.com", "example.com", {
+      "sec-fetch-site": "cross-site",
+    }),
+  ]) {
+    const result = await shared.withManagementAuth(probe, "viewAnalytics");
+    assert.equal(result.ok, false);
+    assert.equal(result.response.status, 403);
+  }
   assert.equal(authCalls.length, 0, "auth must not run for cross-origin reads");
-
-  authCalls.length = 0;
-  const sameOrigin = await shared.withManagementAuth(
-    request("https://example.com", "example.com"),
-    "viewAnalytics",
-  );
-  assert.equal(authCalls.length, 1, "auth runs for same-origin reads");
-  assert.equal(sameOrigin.ok, false); // stubbed actor is inactive
-  assert.equal(sameOrigin.response.status, 403);
 });
 
-test("getClientIp trusts the Vercel edge header first, then falls back safely", () => {
+test("normal management reads reach auth with or without Origin", async () => {
+  authCalls.length = 0;
+  const reads = [
+    request("https://example.com", "example.com"),
+    request(undefined, "example.com", { "sec-fetch-site": "same-origin" }),
+    request(undefined, "example.com", { "sec-fetch-site": "none" }),
+    request(undefined, "example.com", {}, "HEAD"),
+  ];
+  for (const read of reads) {
+    const result = await shared.withManagementAuth(read, "viewAnalytics");
+    assert.equal(result.ok, false);
+    assert.equal(result.response.status, 403);
+  }
+  assert.equal(authCalls.length, reads.length, "every read checks the session");
+});
+
+test("management writes require an explicit serialized same-origin header", () => {
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    for (const origin of [
+      undefined,
+      "",
+      "null",
+      "https://outside.example",
+      "https://example.com/path",
+      "https://example.com, https://outside.example",
+    ]) {
+      const write = request(origin, "example.com", {}, method);
+      assert.equal(requestOrigin.hasAllowedManagementOrigin(write), false);
+      assert.equal(requestOrigin.hasSameOrigin(write), false);
+    }
+    const write = request("https://example.com", "example.com", {}, method);
+    assert.equal(requestOrigin.hasAllowedManagementOrigin(write), true);
+    assert.equal(requestOrigin.hasSameOrigin(write), true);
+  }
+});
+
+test("origin uses the public Host and supported HTTPS or loopback HTTP ingress", () => {
+  const { hasSameOrigin } = requestOrigin;
+  const forwarding = {
+    "x-forwarded-host": "outside.example",
+    "x-forwarded-proto": "http",
+  };
+  assert.equal(
+    hasSameOrigin(request("https://example.com", "example.com", forwarding)),
+    true,
+  );
+  assert.equal(
+    hasSameOrigin(
+      request("https://outside.example", "example.com", forwarding),
+    ),
+    false,
+  );
+  assert.equal(
+    hasSameOrigin(request("http://example.com", "example.com", forwarding)),
+    false,
+  );
+  assert.equal(
+    hasSameOrigin(request("https://example.com", "example.com/path")),
+    false,
+  );
+  assert.equal(
+    hasSameOrigin(request("http://127.0.0.1:3000", "127.0.0.1:3000")),
+    true,
+  );
+  assert.equal(
+    hasSameOrigin(request("http://127.0.0.1:3001", "127.0.0.1:3000")),
+    false,
+  );
+  assert.equal(hasSameOrigin(request("http://[::1]:3000", "[::1]:3000")), true);
+  assert.equal(
+    hasSameOrigin(request("https://localhost:3000", "localhost:3000")),
+    false,
+  );
+  assert.equal(
+    hasSameOrigin(
+      request("https://localhost:3000", "localhost:3000", {
+        "sec-fetch-site": "same-origin",
+      }),
+    ),
+    true,
+  );
+  assert.equal(
+    hasSameOrigin(
+      request("https://localhost:3000", "localhost:3000", {
+        "sec-fetch-site": "same-site",
+      }),
+    ),
+    false,
+  );
+  assert.equal(
+    hasSameOrigin(
+      new Request("https://localhost:3000", {
+        method: "POST",
+        headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+      }),
+    ),
+    false,
+  );
+});
+
+test("getClientIp prefers the Vercel edge header over the existing fallbacks", () => {
   assert.equal(
     shared.getClientIp(
       request("https://example.com", "example.com", {
