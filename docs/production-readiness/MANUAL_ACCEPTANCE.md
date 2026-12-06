@@ -2,7 +2,7 @@
 
 ## Device and accessibility session
 
-Physical iPhone, iPhone simulator, Android and tablet testing are postponed until the approved acceptance session. Collect the device, OS version, browser, locale and build for each run. Use synthetic users and catalog fixtures.
+The December 4 iPhone 17 / iOS 26.2 simulator run covered read-only bilingual storefront navigation/search and auth/recovery basics. It did not cover the disposable guest/customer/worker checkout, management workspaces or POS flows below. No physical-device acceptance is claimed. Collect the device, OS version, browser, locale and build for each run. Use synthetic users and catalog fixtures.
 
 | Surface                     | Verify in Hebrew and English                                                                                                                                                                  |
 | --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

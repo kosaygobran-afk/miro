@@ -115,6 +115,8 @@ export async function withSafari(udid, run) {
       evaluate,
       readPage: () => evaluate(readPage),
       screenshot: () => request("/screenshot"),
+      actions: (actions) => request("/actions", "POST", { actions }),
+      releaseActions: () => request("/actions", "DELETE"),
     });
   } finally {
     try {

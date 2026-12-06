@@ -76,6 +76,53 @@ export function tooManyRequests(): NextResponse {
   );
 }
 
+export class ManagementBodyTooLargeError extends Error {
+  constructor() {
+    super("Management request body is too large.");
+    this.name = "ManagementBodyTooLargeError";
+  }
+}
+
+/** Enforce upload limits while streaming so chunked requests cannot bypass them. */
+export async function readBoundedManagementBody(
+  request: Request,
+  maxBytes: number,
+): Promise<Uint8Array<ArrayBuffer>> {
+  const declaredLength = request.headers.get("content-length");
+  if (
+    declaredLength &&
+    (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maxBytes)
+  )
+    throw new ManagementBodyTooLargeError();
+  if (!request.body) return new Uint8Array(new ArrayBuffer(0));
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new ManagementBodyTooLargeError();
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const body = new Uint8Array(new ArrayBuffer(size));
+  let offset = 0;
+  for (const chunk of chunks) {
+    body.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return body;
+}
+
 export function mapPostgresError(error: {
   code?: string;
   message?: string;

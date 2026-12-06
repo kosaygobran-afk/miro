@@ -554,21 +554,27 @@ function enquiryHarness(options = {}) {
       }),
     },
     "@/lib/supabase/admin": {
-      createAdminClient: () => ({
-        async rpc(name, payload) {
-          calls.push({ name, payload });
-          if (!payload.p_request) {
+      createAdminClient: () => {
+        if (options.adminUnavailable) throw new Error("Missing server key");
+        return {
+          async rpc(name, payload) {
+            calls.push({ name, payload });
+            if (name === "check_rate_limit") {
+              return { data: true, error: null };
+            }
+            if (!payload.p_request) {
+              return {
+                data: options.replay ?? null,
+                error: options.replayError ?? null,
+              };
+            }
             return {
-              data: options.replay ?? null,
-              error: options.replayError ?? null,
+              data: options.emptyWrite ? null : "request-id",
+              error: null,
             };
-          }
-          return {
-            data: options.emptyWrite ? null : "request-id",
-            error: null,
-          };
-        },
-      }),
+          },
+        };
+      },
     },
     "@/lib/auth": { getAuthContext: async () => options.actor ?? null },
     "@/lib/request-origin": origin,
@@ -584,6 +590,14 @@ function enquiryHarness(options = {}) {
   });
   return { ...route, calls };
 }
+
+test("enquiries fail closed with a JSON response when the server limiter key is unavailable", async () => {
+  const h = enquiryHarness({ adminUnavailable: true });
+  const response = await h.POST(request("enquiries", enquiryBody()));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, "unavailable");
+  assert.deepEqual(h.calls, []);
+});
 
 test("quote-only enquiry rebuilds selected product metadata and exact totals from fresh server prices", async () => {
   const h = enquiryHarness();

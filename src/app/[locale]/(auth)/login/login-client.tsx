@@ -65,7 +65,7 @@ export function LoginClient({
     const emailRaw = formData.get("email");
     const passwordRaw = formData.get("password");
     const email =
-      prefilledEmail ?? (typeof emailRaw === "string" ? emailRaw.trim() : "");
+      prefilledEmail || (typeof emailRaw === "string" ? emailRaw.trim() : "");
     const password = typeof passwordRaw === "string" ? passwordRaw : "";
 
     try {

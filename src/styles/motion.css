@@ -117,6 +117,12 @@ html:has(.mgmt-shell) .motion-navigation-progress {
 :is(.sf-company-viewport, .sf-moving-rail-viewport):not([data-static]) {
   touch-action: pan-y pinch-zoom;
 }
+/* A press freezes the loop before React commits data-paused, so the card
+   under the finger cannot drift during a tap. */
+:is(.sf-company-viewport, .sf-moving-rail-viewport)[data-rail-pressing]
+  > :is(.sf-company-track, .sf-moving-rail-track) {
+  animation-play-state: paused;
+}
 :is(.sf-company-viewport, .sf-moving-rail-viewport):not(
   [data-static],
   [data-rail-dragging]

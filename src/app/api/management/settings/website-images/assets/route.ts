@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import sharp from "sharp";
 import {
   errorResponse,
+  ManagementBodyTooLargeError,
+  readBoundedManagementBody,
   withManagementAuth,
 } from "@/app/api/management/_shared";
 import {
@@ -20,11 +22,20 @@ export async function POST(request: Request) {
   const auth = await withManagementAuth(request, "manageSettings");
   if (!auth.ok) return auth.response;
 
-  const contentLength = Number(request.headers.get("content-length"));
-  if (contentLength > MAX_UPLOAD_BYTES + 16 * 1024) {
-    return errorResponse("File exceeds the 4 MB limit", 413);
+  let form: FormData | null;
+  try {
+    const bytes = await readBoundedManagementBody(
+      request,
+      MAX_UPLOAD_BYTES + 16 * 1024,
+    );
+    form = await new Response(bytes, {
+      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+    }).formData();
+  } catch (error) {
+    if (error instanceof ManagementBodyTooLargeError)
+      return errorResponse("File exceeds the 4 MB limit", 413);
+    form = null;
   }
-  const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File) || file.size === 0) {
     return errorResponse("Image required", 400);

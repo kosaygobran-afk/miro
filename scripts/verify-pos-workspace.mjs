@@ -81,12 +81,41 @@ try {
         if (theme) localStorage.setItem("miro-theme", theme);
       });
       const page = await context.newPage();
+      page.on("request", async (request) => {
+        if (!request.url().includes("/api/management/pos/catalog")) return;
+        const requestHeaders = await request.allHeaders();
+        report.requests.push({
+          engine,
+          stage: "POS catalog request",
+          url: request.url(),
+          method: request.method(),
+          origin: requestHeaders.origin ?? null,
+          fetchSite: requestHeaders["sec-fetch-site"] ?? null,
+        });
+      });
+      page.on("response", async (response) => {
+        if (!response.url().includes("/api/management/pos/catalog")) return;
+        const responseHeaders = await response.allHeaders();
+        report.requests.push({
+          engine,
+          stage: "POS catalog response",
+          url: response.url(),
+          status: response.status(),
+          allowOrigin: responseHeaders["access-control-allow-origin"] ?? null,
+          location: responseHeaders.location ?? null,
+        });
+      });
       page.on("console", (message) => {
         if (message.type() === "error")
           report.requests.push({ engine, error: message.text() });
       });
       page.on("pageerror", (error) =>
-        report.runtimeErrors.push({ engine, message: error.message }),
+        report.runtimeErrors.push({
+          engine,
+          stage,
+          message: error.message,
+          stack: error.stack,
+        }),
       );
       page.on("requestfailed", (request) =>
         report.requests.push({
@@ -106,11 +135,11 @@ try {
           : ["dark", "medium", "light"])
           for (const width of process.env.POS_FAST
             ? [1440]
-            : [320, 390, 768, 1440]) {
+            : [320, 390, 768, 1440, 1920]) {
             stage = `${engine} ${locale} ${theme} ${width}`;
             await page.setViewportSize({
               width,
-              height: width === 1440 ? 1000 : 850,
+              height: width >= 1440 ? 1000 : 850,
             });
             await page.goto(`${base}/${locale}/admin/pos?__qa_theme=${theme}`, {
               waitUntil: "domcontentloaded",
@@ -547,6 +576,9 @@ try {
         await cart
           .getByRole("button", { name: "Complete sale", exact: true })
           .click();
+        await page
+          .getByRole("button", { name: "Received — record", exact: true })
+          .click();
         await expect(shell.getByRole("alert")).toBeVisible();
         releaseScan();
         await expect(
@@ -566,6 +598,9 @@ try {
         await page.goto(`${base}/en/pay/${pendingId}`, {
           waitUntil: "networkidle",
         });
+        const paymentStatusAlert = page
+          .locator('[role="alert"]')
+          .filter({ hasText: "Payment status could not be verified" });
         await expect(
           page.getByText("Payment confirmed", { exact: true }),
         ).toBeVisible();
@@ -707,7 +742,7 @@ try {
         await page
           .getByRole("button", { name: "Pay by card", exact: true })
           .click();
-        await expect(page.getByRole("alert")).toContainText(
+        await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
         assert.equal(attemptedLegs.length, 1);
@@ -717,7 +752,7 @@ try {
           }),
         ).toHaveCount(0);
         await page.reload({ waitUntil: "networkidle" });
-        await expect(page.getByRole("alert")).toContainText(
+        await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
         failStatus = false;
@@ -751,7 +786,7 @@ try {
         await page
           .getByRole("button", { name: "Check status", exact: true })
           .click();
-        await expect(page.getByRole("alert")).toContainText(
+        await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
         await expect(

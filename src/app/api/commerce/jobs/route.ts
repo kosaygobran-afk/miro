@@ -57,6 +57,11 @@ export async function GET(request: Request) {
       45_000,
       50_000,
     );
+    const operationBudgetMs = boundedSetting(
+      process.env.COMMERCE_JOB_OPERATION_BUDGET_MS,
+      20_000,
+      30_000,
+    );
     const deadline = Date.now() + budgetMs;
     const admin = createAdminClient();
     const expired = await admin.rpc("commerce_expire_intents", {
@@ -83,9 +88,18 @@ export async function GET(request: Request) {
       let success = false;
       let code = "unsupported_effect";
       try {
+        // A claimed effect must settle before the worker's remaining budget.
+        const operationRemainingMs = Math.min(
+          operationBudgetMs,
+          deadline - Date.now(),
+        );
+        if (operationRemainingMs <= 0)
+          throw new CommerceError("worker_budget_exhausted", 503);
+        const operationSignal = AbortSignal.timeout(operationRemainingMs);
         if (job.effect_type === "payment.query") {
           const result = await reconcileAttempt(
             job.payload?.attempt_id ?? job.aggregate_id,
+            operationSignal,
           );
           success = [
             "captured",
@@ -98,6 +112,7 @@ export async function GET(request: Request) {
         } else if (job.effect_type === "payment.refund.reconcile") {
           const result = await reconcileRefund(
             job.payload?.refund_id ?? job.aggregate_id,
+            operationSignal,
           );
           success = ["succeeded", "failed"].includes(result?.state);
           code = "refund_pending";
@@ -108,13 +123,16 @@ export async function GET(request: Request) {
         ) {
           await persistDraftArtifact(
             job.payload?.document_id ?? job.aggregate_id,
+            "a4",
+            operationSignal,
           );
           success = true;
         } else if (job.effect_type === "document.create") {
-          const draft = await admin.rpc(
+          const draftQuery = admin.rpc(
             "commerce_create_document_draft_for_order",
             { p_order_id: job.aggregate_id },
           );
+          const draft = await draftQuery.abortSignal(operationSignal);
           checkRpcError(draft.error);
           success = true;
         }

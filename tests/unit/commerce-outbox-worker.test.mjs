@@ -8,6 +8,7 @@ import ts from "typescript";
 async function loadWorker({
   batchSize = "2",
   budgetMs = "45000",
+  operationBudgetMs = "20000",
   clockStep = 0,
   jobs = [],
 } = {}) {
@@ -24,6 +25,7 @@ async function loadWorker({
   const exports = {};
   const claims = [];
   const finishes = [];
+  const operationSignals = [];
   let now = 0;
   let offset = 0;
   let adminCreated = false;
@@ -54,7 +56,17 @@ async function loadWorker({
       },
     },
     "@/lib/commerce/checkout-service": {
-      reconcileAttempt: async () => ({ state: "captured" }),
+      reconcileAttempt: async (_attemptId, signal) => {
+        operationSignals.push(signal);
+        if (jobs[offset - 1]?.slow) {
+          await new Promise((_, reject) => {
+            const abort = () => reject(signal.reason);
+            if (signal.aborted) abort();
+            else signal.addEventListener("abort", abort, { once: true });
+          });
+        }
+        return { state: "captured" };
+      },
     },
     "@/lib/commerce/refund-service": {
       reconcileRefund: async () => ({ state: "succeeded" }),
@@ -85,9 +97,11 @@ async function loadWorker({
         COMMERCE_JOB_AUTH_SECRET: "a".repeat(32),
         COMMERCE_JOBS_BATCH_SIZE: batchSize,
         COMMERCE_JOBS_BUDGET_MS: budgetMs,
+        COMMERCE_JOB_OPERATION_BUDGET_MS: operationBudgetMs,
       },
     },
     Buffer,
+    AbortSignal,
     Date: {
       now() {
         const value = now;
@@ -100,6 +114,7 @@ async function loadWorker({
     get: exports.GET,
     claims,
     finishes,
+    operationSignals,
     adminCreated: () => adminCreated,
   };
 }
@@ -139,7 +154,7 @@ test("worker stops claiming when the invocation budget is reached", async () => 
   const worker = await loadWorker({
     jobs: [job("a"), job("b")],
     budgetMs: "100",
-    clockStep: 60,
+    clockStep: 45,
   });
   const response = await worker.get(
     new Request("https://miro.example/api/commerce/jobs", {
@@ -152,6 +167,26 @@ test("worker stops claiming when the invocation budget is reached", async () => 
     { claimed: 1, completed: 1, deferred: 0 },
   );
   assert.equal(worker.claims.length, 1);
+});
+
+test("worker aborts a slow active reconciliation and defers its lease", async () => {
+  const worker = await loadWorker({
+    jobs: [{ ...job("slow"), slow: true }],
+    operationBudgetMs: "1",
+  });
+  const response = await worker.get(
+    new Request("https://miro.example/api/commerce/jobs", {
+      headers: { authorization: `Bearer ${"a".repeat(32)}` },
+    }),
+  );
+
+  assert.deepEqual(
+    { ...response.body },
+    { claimed: 1, completed: 0, deferred: 1 },
+  );
+  assert.equal(worker.operationSignals.length, 1);
+  assert.equal(worker.finishes[0].p_success, false);
+  assert.equal(worker.finishes[0].p_error_code, "effect_outcome_unknown");
 });
 
 test("unauthorized invocation fails before creating the privileged client", async () => {

@@ -4,6 +4,7 @@ Requires PostgreSQL server binaries on PATH or Homebrew PostgreSQL 17.
 Never connects to the linked Supabase project.
 """
 
+import argparse
 import os
 import pathlib
 import runpy
@@ -13,6 +14,34 @@ import subprocess
 import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[1]
+
+
+# Read-only linked history captured on 2026-12-05. Reconstruct its migration
+# shape in disposable PostgreSQL, then replay the security pair first.
+RELEASE_018_LAST_MIGRATION = "20261205010000"
+RELEASE_018_PENDING = (
+    "20261125100000",  # Worker request isolation must precede account privacy.
+    "20261204010000",
+    "20261125050000",
+    "20261125060000",
+    "20261125070000",
+    "20261125080000",
+    "20261127010000",
+    "20261201010000",
+    "20261201020000",
+    "20261204020000",
+    "20261204030000",
+    "20261204040000",
+    "20261205010000",
+)
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--rehearse-018-rollout",
+    action="store_true",
+    help="Reconstruct the 0.1.8 linked migration ledger before replaying pending migrations.",
+)
+args = parser.parse_args()
 
 
 def discover_bin_dir():
@@ -49,7 +78,8 @@ initdb = str(bin_dir / "initdb")
 
 
 def run(args, *, server_log=None, **kwargs):
-    result = subprocess.run(args, capture_output=True, text=True, **kwargs)
+    env = {key: value for key, value in os.environ.items() if not key.startswith("PG")}
+    result = subprocess.run(args, capture_output=True, text=True, env=env, **kwargs)
     if result.returncode:
         message = result.stderr or result.stdout
         if server_log and server_log.is_file():
@@ -105,12 +135,14 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
           grant execute on function auth.role() to anon, authenticated, service_role;
         """,
         )
-        for migration in sorted((root / "supabase/migrations").glob("*.sql")):
-            upgrade_fixture = (
-                root
-                / "supabase/tests/upgrades"
-                / f"{migration.name.split('_', 1)[0]}.sql"
-            )
+        migrations = {
+            path.name.split("_", 1)[0]: path
+            for path in sorted((root / "supabase/migrations").glob("*.sql"))
+        }
+
+        def apply_migration(version):
+            migration = migrations[version]
+            upgrade_fixture = root / "supabase/tests/upgrades" / f"{version}.sql"
             if upgrade_fixture.is_file():
                 run(sql + ["-v", "verify_upgrade=false", "-f", str(upgrade_fixture)])
             run(sql + ["-f", str(migration)])
@@ -118,6 +150,27 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
             if upgrade_fixture.is_file():
                 run(sql + ["-v", "verify_upgrade=true", "-f", str(upgrade_fixture)])
                 print("PASS upgrade", upgrade_fixture.name)
+
+        if args.rehearse_018_rollout:
+            installed = [
+                version
+                for version in migrations
+                if version <= RELEASE_018_LAST_MIGRATION
+                and version not in RELEASE_018_PENDING
+            ]
+            if len(installed) != 71:
+                raise RuntimeError("The 0.1.8 rehearsal baseline must contain 71 migrations")
+            for version in installed:
+                apply_migration(version)
+            print("PASS reproduced 71-version linked migration ledger")
+            for version in RELEASE_018_PENDING:
+                apply_migration(version)
+            for version in migrations:
+                if version > RELEASE_018_LAST_MIGRATION:
+                    apply_migration(version)
+        else:
+            for version in migrations:
+                apply_migration(version)
         runpy.run_path(str(root / "supabase/tests/pos_concurrency.py"))[
             "verify_pos_concurrency"
         ](sql, run)

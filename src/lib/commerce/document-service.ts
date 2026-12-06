@@ -151,21 +151,26 @@ export function documentSnapshotFromRow(row: Row): FiscalDocumentSnapshot {
   };
 }
 
-export async function readDraftDocument(id: string) {
+export async function readDraftDocument(id: string, signal?: AbortSignal) {
   const admin = createAdminClient();
-  const result = await admin
+  const query = admin
     .from("fiscal_documents")
     .select(
       "id,document_type,state,created_at,business_snapshot,customer_snapshot,subtotal_agorot,vat_agorot,total_agorot,document_snapshot",
     )
-    .eq("id", id)
-    .maybeSingle();
+    .eq("id", id);
+  if (signal) query.abortSignal(signal);
+  const result = await query.maybeSingle();
   checkRpcError(result.error);
   if (!result.data) throw new CommerceError("not_found", 404);
   return documentSnapshotFromRow(result.data);
 }
-export async function renderStoredDraft(id: string, layout: DocumentLayout) {
-  return renderDraftDocument(await readDraftDocument(id), layout);
+export async function renderStoredDraft(
+  id: string,
+  layout: DocumentLayout,
+  signal?: AbortSignal,
+) {
+  return renderDraftDocument(await readDraftDocument(id, signal), layout);
 }
 export async function renderStoredDraftHtml(
   id: string,
@@ -178,19 +183,26 @@ export async function renderStoredDraftHtml(
 export async function persistDraftArtifact(
   id: string,
   layout: DocumentLayout = "a4",
+  signal?: AbortSignal,
 ) {
+  signal?.throwIfAborted();
   const admin = createAdminClient();
-  const rendered = await renderStoredDraft(id, layout);
+  const rendered = await renderStoredDraft(id, layout, signal);
+  signal?.throwIfAborted();
   const storageKey = `documents/${id}/${rendered.sourceHash}-${PAPER_TEMPLATE_VERSION}-${layout}.pdf`;
-  const prior = await admin
+  const priorQuery = admin
     .from("fiscal_document_artifacts")
     .select("id,sha256,storage_key")
     .eq("document_id", id)
-    .eq("storage_key", storageKey)
-    .maybeSingle();
+    .eq("storage_key", storageKey);
+  if (signal) priorQuery.abortSignal(signal);
+  const prior = await priorQuery.maybeSingle();
   checkRpcError(prior.error);
   if (prior.data) return prior.data;
+  signal?.throwIfAborted();
   let bytes = rendered.pdfBytes;
+  // Storage's SDK has no per-call abort signal. Its shared fetch deadline caps
+  // the request; an interrupted upload is recovered through this stable key.
   const uploaded = await admin.storage
     .from(COMMERCE_PRIVATE_BUCKET)
     .upload(storageKey, bytes, {
@@ -199,6 +211,7 @@ export async function persistDraftArtifact(
       upsert: false,
     });
   if (uploaded.error) {
+    signal?.throwIfAborted();
     // A lost upload acknowledgement is reconciled by reading the same private
     // immutable key; an existing original is never overwritten.
     const existing = await admin.storage
@@ -208,7 +221,8 @@ export async function persistDraftArtifact(
       throw new CommerceError("document_artifact_unavailable", 503);
     bytes = new Uint8Array(await existing.data.arrayBuffer());
   }
-  const registered = await admin.rpc("commerce_register_document_artifact", {
+  signal?.throwIfAborted();
+  const registerQuery = admin.rpc("commerce_register_document_artifact", {
     p_payload: {
       document_id: id,
       artifact_kind: "preview_pdf",
@@ -218,6 +232,8 @@ export async function persistDraftArtifact(
       sha256: pdfSha256(bytes),
     },
   });
+  if (signal) registerQuery.abortSignal(signal);
+  const registered = await registerQuery;
   checkRpcError(registered.error);
   return registered.data;
 }

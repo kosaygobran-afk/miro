@@ -71,11 +71,18 @@ function trackRequest({
 
 function loadTrack({
   unavailable = false,
+  adminUnavailable = false,
   rpcImpl = async () => ({ data: true, error: null }),
   authContext = null,
   authThrows = false,
 } = {}) {
-  const calls = { clients: 0, auth: 0, rpc: [], inserts: [] };
+  const calls = {
+    clients: 0,
+    limiterClients: 0,
+    auth: 0,
+    rpc: [],
+    inserts: [],
+  };
   const exports = {};
 
   runInNewContext(trackSource, {
@@ -97,6 +104,19 @@ function loadTrack({
         };
       if (name === "@/lib/supabase/fetch")
         return { isSupabaseUnavailable: () => unavailable };
+      if (name === "@/lib/supabase/admin")
+        return {
+          createFastAdminClient() {
+            calls.limiterClients += 1;
+            if (adminUnavailable) throw new Error("missing service key");
+            return {
+              rpc(name, args) {
+                calls.rpc.push({ name, args });
+                return rpcImpl(args);
+              },
+            };
+          },
+        };
       if (name === "@/lib/supabase/server")
         return {
           createFastServerSupabaseClient: async () => {
@@ -305,6 +325,7 @@ test("tracking returns immediately when the breaker is open", async () => {
   assert.deepEqual(jsonBody(response), { ok: true });
   assert.equal(calls.clients, 0);
   assert.equal(calls.auth, 0);
+  assert.equal(calls.limiterClients, 0);
   assert.equal(calls.rpc.length, 0);
   assert.equal(calls.inserts.length, 0);
 });
@@ -364,9 +385,21 @@ test("tracking skips remote auth for anonymous sessions and keeps the fast clien
   assert.deepEqual(jsonBody(response), { ok: true });
   assert.equal(calls.auth, 0);
   assert.equal(calls.clients, 1);
+  assert.equal(calls.limiterClients, 1);
   assert.equal(calls.inserts.length, 1);
   assert.equal(calls.inserts[0].row.user_id, null);
   assert.equal(calls.inserts[0].row.event_type, "product_view");
+});
+
+test("tracking stays fail-open when its private rate-limit client is unavailable", async () => {
+  const { exports, calls } = loadTrack({ adminUnavailable: true });
+
+  const response = await exports.POST(trackRequest());
+  assert.deepEqual(jsonBody(response), { ok: true });
+  assert.equal(calls.clients, 1);
+  assert.equal(calls.limiterClients, 1);
+  assert.equal(calls.rpc.length, 0);
+  assert.equal(calls.inserts.length, 0);
 });
 
 test("tracking attributes authenticated events when a Supabase cookie exists", async () => {

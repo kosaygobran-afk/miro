@@ -1,13 +1,41 @@
 # Production Readiness Pass 2 Progress
 
-Updated: 2026-12-04
+Updated: 2026-12-05
 
 ## Checkout
 
-- Branch: `release/production-readiness-2026-12-04`
-- Starting commit: `e9dd621684fe874a9724d43a1dc21c9feb908308`
-- External-review baseline: `2cab86a8f365ce1f42edcf20bcd39a52b9c5c17d`
-- The worktree was already dirty at task start. Existing owner changes were preserved. This pass did not commit, push, deploy, apply hosted migrations, change production records, collect real money, issue fiscal documents or deliver real email.
+- Branch: `review/0.1.8-engineering-acceptance`
+- Starting commit: `64b22dca8aa54f03b2a7e94c57f44ba8e1df8629` (0.1.8 merge on main)
+- External-review baseline: `64b22dca8aa54f03b2a7e94c57f44ba8e1df8629`
+- This follow-through keeps all source and test changes local and uncommitted. It did not push, deploy, apply hosted migrations, change production records, collect real money, issue fiscal documents, or deliver real email.
+
+## 2026-12-05 external-review follow-through
+
+- Added a disposable PostgREST/Auth gateway and persisted browser journey for guest, customer, and worker checkout requests. Hebrew and English flows verified current server prices, optional offers, changed-price recalculation, stale-stock rejection, guest cart import, second-session cart sync, lost-response retry, request ownership, customer isolation, management visibility/status updates, and the absence of orders/payment attempts. Seven synthetic requests and audit events were verified in PostgreSQL.
+- Added streaming byte limits to four management multipart upload handlers and bounded JSON category artwork. Added tests for at-limit, chunked-over-limit, and declared-length rejection.
+- Restricted direct `check_rate_limit` execution to `service_role` in an additive migration. Enquiries and analytics now use private server clients for limiter RPCs; SQL tests verify the public/authenticated denial boundary. The migration is rollout-gated after the matching application version.
+- Added a per-active-job timeout/abort signal to outbox reconciliation, refund, and document work. Added a test for timeout during active reconciliation. The document Storage SDK upload still relies on the shared transport deadline and idempotent artifact key.
+- Fixed the POS cart line at 320px and floating workspace z-order overflow. A 320px screenshot showed controls squeezed the product label to zero width; the cart now stacks product details and wraps controls. Repeated activation had allowed workspace windows to overtake modal dialogs; compact ordering now keeps them below the modal layer.
+- Created [the current acceptance matrix](CURRENT_ACCEPTANCE_MATRIX.md), updated database/security/manual-device handoffs, and kept open hosted, management, catalog, email, iOS, accessibility, performance, provider, and approval items explicit.
+
+## Current follow-through evidence
+
+| Check                                                                                                                                                                    | Result                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run test:unit` before the workspace z-order regression was added                                                                                                    | 534 passed; focused workspace ordering regression then passed 3/3. A full post-change unit run is still required.                         |
+| `npm run format:check`                                                                                                                                                   | Passed after the limiter edits. Rerun after final docs and workspace changes.                                                             |
+| `npm run lint`                                                                                                                                                           | Passed after the limiter edits. Rerun after final workspace changes.                                                                      |
+| `npm run typecheck`                                                                                                                                                      | Passed after the limiter edits. Rerun after final workspace changes.                                                                      |
+| Shopper integration: `SHOPPING_REVIEW=1 MIRO_POSTGREST_BIN="$PWD/test-results/acceptance/tools/postgrest-local" python3 scripts/verify-commerce-integration.py`          | Passed: HE/EN guest, customer and worker flows; seven persisted request rows/audits; no payment records or browser errors.                |
+| POS Chromium: `POS_REVIEW=1 POS_ENGINES=chromium MIRO_POSTGREST_BIN="$PWD/test-results/acceptance/tools/postgrest-local" python3 scripts/verify-commerce-integration.py` | Passed: 30 locale/theme/width cases, four flows, 15 axe scans.                                                                            |
+| POS WebKit                                                                                                                                                               | All 30 locale/theme/width cases passed. The interaction run surfaced one WebKit fetch access-control page error; diagnosis is still open. |
+| POS Firefox                                                                                                                                                              | Not started: installed Playwright Firefox Nightly exits before browser startup with `Could not find profile folder`.                      |
+| `npm audit --audit-level=low`                                                                                                                                            | Passed: zero vulnerabilities.                                                                                                             |
+| `node scripts/scan-secrets.mjs`                                                                                                                                          | Passed: 1,117 repository files screened; no matches.                                                                                      |
+| `git diff --check`                                                                                                                                                       | Passed before the final workspace and documentation edits; rerun before handoff.                                                          |
+| `python3 scripts/verify-database.py --rehearse-018-rollout`                                                                                                              | Passed on 85 local migrations, 44 SQL suites and nine concurrency cases. No hosted database was modified.                                 |
+
+See [the current acceptance matrix](CURRENT_ACCEPTANCE_MATRIX.md) for the authoritative requirement-by-requirement status and owner actions. The older “Final Local Evidence” and “Remaining Engineering Work” sections below describe the December 4 checkpoint and are historical.
 
 ## Completed In This Pass
 

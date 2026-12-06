@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { createFastAdminClient } from "@/lib/supabase/admin";
 import { createFastServerSupabaseClient } from "@/lib/supabase/server";
 import { isSupabaseUnavailable } from "@/lib/supabase/fetch";
 import { hasSameOrigin } from "@/lib/request-origin";
@@ -115,6 +116,13 @@ export async function POST(request: NextRequest) {
       : null;
 
   const supabase = await createFastServerSupabaseClient();
+  let limiter: SupabaseClient;
+  try {
+    limiter = createFastAdminClient();
+  } catch {
+    // Analytics is optional; a missing server key drops the event safely.
+    return NextResponse.json({ ok: true });
+  }
   const clientIp = getTrustedClientIp(request);
   const hasAuthCookie = request.cookies
     .getAll()
@@ -123,7 +131,9 @@ export async function POST(request: NextRequest) {
   // Auth attribution and rate limiting are independent. Resolve them together
   // and only verify the session when the browser actually sent one.
   const [rateLimit, userId] = await Promise.all([
-    checkTrackingRateLimit(supabase, sessionId, clientIp),
+    checkTrackingRateLimit(limiter, sessionId, clientIp).catch(
+      () => "error" as const,
+    ),
     hasAuthCookie
       ? getAuthContext(supabase)
           .then((actor) => actor?.user.id ?? null)

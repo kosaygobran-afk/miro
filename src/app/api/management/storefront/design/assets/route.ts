@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import {
   withManagementAuth,
   errorResponse,
+  ManagementBodyTooLargeError,
+  readBoundedManagementBody,
 } from "@/app/api/management/_shared";
 import {
   EXTENSION_BY_TYPE,
@@ -19,7 +21,20 @@ import {
 export async function POST(request: Request) {
   const auth = await withManagementAuth(request, "manageSettings");
   if (!auth.ok) return auth.response;
-  const form = await request.formData().catch(() => null);
+  let form: FormData | null;
+  try {
+    const bytes = await readBoundedManagementBody(
+      request,
+      PRODUCT_MEDIA_MAX_BYTES + 16 * 1024,
+    );
+    form = await new Response(bytes, {
+      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+    }).formData();
+  } catch (error) {
+    if (error instanceof ManagementBodyTooLargeError)
+      return errorResponse("Request exceeds the upload limit", 413);
+    form = null;
+  }
   const file = form?.get("file");
   if (!(file instanceof File) || file.size <= 0)
     return errorResponse("Image required", 400);

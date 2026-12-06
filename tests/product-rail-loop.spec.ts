@@ -108,6 +108,28 @@ async function position(track: Locator) {
   );
 }
 
+async function visibleProductLink(viewport: Locator) {
+  return viewport.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    for (const link of element.querySelectorAll<HTMLAnchorElement>(
+      "a.sf-moving-rail-media, a.sf-moving-rail-card[data-preview-source]",
+    )) {
+      const card = link.getBoundingClientRect();
+      const left = Math.max(card.left, bounds.left, 0);
+      const right = Math.min(card.right, bounds.right, innerWidth);
+      const top = Math.max(card.top, bounds.top, 0);
+      const bottom = Math.min(card.bottom, bounds.bottom, innerHeight);
+      if (right - left < 28 || bottom - top < 28) continue;
+      const x = Math.round((left + right) / 2);
+      const y = Math.round((top + bottom) / 2);
+      if (link.contains(document.elementFromPoint(x, y))) {
+        return { x, y, href: link.href };
+      }
+    }
+    return null;
+  });
+}
+
 test("brand artwork displays its colors at rest in every theme and appearance", async ({
   page,
 }) => {
@@ -296,7 +318,10 @@ test("related products stay still after a drag and resume from that position", a
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
-  await page.goto("/en/store/cameras/hikvision-bullet-ip-camera-4-mp-colorvu");
+  await page.goto(
+    process.env.PRODUCT_RAIL_DETAIL_PATH ??
+      "/en/store/cameras/hikvision-bullet-ip-camera-4-mp-colorvu",
+  );
   await enableMotion(page, "2");
   const related = page.locator("[data-related-products]");
   const viewport = related.getByRole("group", {
@@ -331,6 +356,167 @@ test("related products stay still after a drag and resume from that position", a
   await page.clock.fastForward(2_000);
   await expect.poll(offset).not.toBe(parked);
 });
+
+test("product rail touch flick settles without stealing vertical scroll or taps", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = await ready(page, "en", "2");
+  const viewport = rail.locator(".sf-moving-rail-viewport");
+  const track = viewport.locator(".sf-moving-rail-track");
+  await viewport.scrollIntoViewIfNeeded();
+  const box = (await viewport.boundingBox())!;
+  const x = Math.round(box.x + Math.min(box.width - 30, 330));
+  const y = Math.round(box.y + box.height / 2);
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await centerLoop(track);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
+  await expect(track).toHaveCSS("animation-play-state", "paused");
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  const start = await position(track);
+  await page.waitForTimeout(60);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x - 36, y }],
+  });
+  await page.waitForTimeout(60);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x - 76, y }],
+  });
+  await page.waitForTimeout(50);
+  const released = await position(track);
+  expect(released).toBeLessThan(start - 70);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+  await expect.poll(() => position(track)).toBeLessThan(released - 20);
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
+  await expect(viewport).not.toHaveAttribute("data-rail-pressing", "true");
+  await page.waitForTimeout(850);
+  const settled = await position(track);
+  await page.waitForTimeout(250);
+  expect(await position(track)).toBeCloseTo(settled, 0);
+  await expect(viewport).toHaveAttribute("data-paused", "true");
+
+  const verticalStart = await page.evaluate(() => window.scrollY);
+  const viewportBox = (await viewport.boundingBox())!;
+  const touchX = Math.round(viewportBox.x + viewportBox.width / 2);
+  const touchY = Math.round(viewportBox.y + viewportBox.height / 2);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: touchX, y: touchY }],
+  });
+  await page.waitForTimeout(50);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: touchX, y: touchY - 90 }],
+  });
+  await page.waitForTimeout(50);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(verticalStart + 30);
+
+  const tapPoint = await visibleProductLink(viewport);
+  expect(tapPoint).not.toBeNull();
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: tapPoint!.x, y: tapPoint!.y }],
+  });
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(page).toHaveURL(tapPoint!.href);
+});
+
+test("product rail held touch does not fling after the finger stops", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = await ready(page, "en", "2");
+  const viewport = rail.locator(".sf-moving-rail-viewport");
+  const track = viewport.locator(".sf-moving-rail-track");
+  await viewport.scrollIntoViewIfNeeded();
+  const box = (await viewport.boundingBox())!;
+  const x = Math.round(box.x + Math.min(box.width - 30, 330));
+  const y = Math.round(box.y + box.height / 2);
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await centerLoop(track);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  await page.waitForTimeout(40);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x - 40, y }],
+  });
+  await page.waitForTimeout(40);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x - 84, y }],
+  });
+  await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
+  // Keep the finger stationary beyond the release window before lifting.
+  await page.waitForTimeout(220);
+  // A small vertical adjustment cannot refresh an old horizontal release speed.
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: x - 84, y: y + 12 }],
+  });
+  await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
+  const held = await position(track);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
+  await page.waitForTimeout(450);
+  expect(await position(track)).toBeCloseTo(held, 0);
+});
+
+for (const version of ["1", "2"] as const) {
+  test(`v${version}: a tap on a moving product opens the touched link`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const rail = await ready(page, "en", version);
+    const viewport = rail.locator(".sf-moving-rail-viewport");
+    await viewport.scrollIntoViewIfNeeded();
+    const track = viewport.locator(".sf-moving-rail-track");
+    const initial = await position(track);
+    await expect.poll(() => position(track)).not.toBe(initial);
+    const input = await page.context().newCDPSession(page);
+    await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const tap = await visibleProductLink(viewport);
+    expect(tap).not.toBeNull();
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x: tap!.x, y: tap!.y }],
+    });
+    await expect(track).toHaveCSS("animation-play-state", "paused");
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+    await expect(page).toHaveURL(tap!.href);
+  });
+}
 
 for (const locale of ["he", "en"] as const) {
   for (const appearanceVersion of ["1", "2"] as const) {

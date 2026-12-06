@@ -5,6 +5,8 @@ import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
+  ManagementBodyTooLargeError,
+  readBoundedManagementBody,
 } from "@/app/api/management/_shared";
 import { revalidatePath } from "next/cache";
 import {
@@ -82,7 +84,20 @@ export async function POST(request: Request) {
 
   // Handle multipart/form-data (file upload)
   if (contentType.includes("multipart/form-data")) {
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      const bytes = await readBoundedManagementBody(
+        request,
+        CATEGORY_ICON_MAX_BYTES + 16 * 1024,
+      );
+      formData = await new Response(bytes, {
+        headers: { "Content-Type": contentType },
+      }).formData();
+    } catch (error) {
+      return error instanceof ManagementBodyTooLargeError
+        ? errorResponse("Category icon exceeds the upload limit", 413)
+        : errorResponse("Invalid input", 400);
+    }
     const file = formData.get("file") as File | null;
     const categoryId = formData.get("category_id") as string | null;
 
@@ -241,7 +256,19 @@ export async function POST(request: Request) {
   }
 
   // Handle JSON (external URL)
-  const body = await request.json().catch(() => null);
+  let body: unknown = null;
+  if (/^application\/json(?:;|$)/i.test(contentType.trim())) {
+    try {
+      const bytes = await readBoundedManagementBody(request, 16 * 1024);
+      body = JSON.parse(
+        new TextDecoder("utf-8", { fatal: true }).decode(bytes),
+      );
+    } catch (error) {
+      return error instanceof ManagementBodyTooLargeError
+        ? errorResponse("Request exceeds the input limit", 413)
+        : errorResponse("Invalid input", 400);
+    }
+  }
   const parsed = uploadCategoryIconSchema.safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());

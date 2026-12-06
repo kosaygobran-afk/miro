@@ -27,11 +27,31 @@ The shared client-IP helper now trusts only a syntactically valid `x-vercel-forw
 
 Unit coverage verifies valid/malformed/missing/forged headers, actor isolation behind the same unknown IP, rate-limit storage errors, and authorization ordering. This does not establish a trusted client-IP contract for a future self-hosted proxy; anonymous requests there share the `unknown` bucket and require a reviewed ingress adapter or edge limiter before public exposure. The existing SQL limiter performs opportunistic pruning; production retention/volume still needs monitoring. IP-based records are operational data and remain subject to the privacy/retention review.
 
+The `check_rate_limit(text, integer, interval)` RPC is an internal server
+primitive. Migration `20261205020000_service_only_rate_limiter.sql` revokes
+direct execution from `PUBLIC`, `anon`, and `authenticated`, retaining only
+`service_role`. `supabase/tests/tax_requests.sql` verifies direct calls fail
+under anonymous/authenticated roles and the service-role sliding window still
+works. Enquiry and analytics handlers now call the limiter through their
+private server client; the analytics route keeps event writes best-effort.
+Apply this privilege change only after the matching application version is
+serving, as documented in [database rollout](DATABASE_ROLLOUT.md).
+
+Management multipart uploads for product media, category icons, website images,
+and Store Design assets enforce declared and streamed byte limits before
+parsing. The chunked-body regression confirms an oversized request is stopped
+even without a trustworthy `Content-Length`; JSON category artwork is bounded
+as well. Existing image type, pixel, animation and remote-image validation
+remain in place. This is local source/test evidence only; hosted storage
+policies, image-worker resource exhaustion, preserved-original EXIF handling,
+and cross-account signed-link behavior still need owner-approved runtime
+verification.
+
 ## Repository exposure and remaining review
 
 - The two previously tracked `copilot-session-77797a8d-7f56-40f5-b44b-ccbbd23a20e6` exports included workstation paths and work notes. The local files are retained under ignore rules. The proposed source removes them from tracking. Repository history and any prior public copies remain in the owner's review scope.
 - `scripts/scan-secrets.mjs` now screens tracked and pending non-ignored text files for private-key markers, provider token shapes, signed JWTs and credentialed PostgreSQL URLs. It skips binary files and allows specific synthetic values in their fixture paths. CI grants the checkout read-only repository access. The scan reports filenames and pattern categories without printing matched values. It is pattern-based and cannot prove the absence of every secret format or scan historical blobs; an identified exposed credential requires prompt revocation or rotation.
-- Engineering still owns self-hosted ingress configuration, remaining storage scopes and upload review, privileged session revocation checks and MFA readiness. The privacy owner owns IP retention review, hosted request permission review and incident assessment. Prior permitted access is evidence about the policy. Access logs are required to determine whether a record was actually opened.
+- Engineering still owns self-hosted ingress configuration, the complete service-role/RLS and storage-scope review, privileged session revocation checks and MFA readiness. The privacy owner owns IP retention review, hosted request permission review, historical repository exposure assessment and incident assessment. Prior permitted access is evidence about the policy. Access logs are required to determine whether a record was actually opened.
 
 ## Outbox operations and email transport
 

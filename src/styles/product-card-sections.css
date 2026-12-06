@@ -312,6 +312,12 @@
     .sf-moving-rail-card[data-preview-source] {
     touch-action: pan-x pan-y pinch-zoom;
   }
+
+  /* A long press that opens the preview must not also raise Safari's image
+     share sheet while the finger is still down. */
+  :root:has([data-preview-pressing="true"]) .sf-hover-preview img {
+    -webkit-touch-callout: none;
+  }
 }
 
 /* Source-action preservation supplies the actual room above its button row.

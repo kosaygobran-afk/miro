@@ -1,20 +1,19 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { supabaseFetch } from "./fetch";
+import { supabaseFetch, supabaseFetchFast } from "./fetch";
 
 let adminClient: SupabaseClient | null = null;
+let fastAdminClient: SupabaseClient | null = null;
 
-export function createAdminClient(): SupabaseClient {
-  if (adminClient) return adminClient;
-
+function createPrivateClient(fetcher: typeof fetch): SupabaseClient {
   const privateKey = process.env.SUPABASE_SECRET_KEY;
   if (!privateKey) {
     throw new Error("A Supabase private server key is not configured.");
   }
 
   if (!/^(sb_secret_|eyJ)/.test(privateKey)) {
-    throw new Error("The Supabase private server key has an invalid format.");
+    throw new Error("The Supabase server key has an invalid format.");
   }
 
   if (
@@ -27,19 +26,26 @@ export function createAdminClient(): SupabaseClient {
     );
   }
 
-  adminClient = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    privateKey,
-    {
-      global: { fetch: supabaseFetch },
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, privateKey, {
+    global: { fetch: fetcher },
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
     },
-  );
+  });
+}
 
+export function createAdminClient(): SupabaseClient {
+  if (adminClient) return adminClient;
+  adminClient = createPrivateClient(supabaseFetch);
   return adminClient;
+}
+
+/** Fast service-role client for non-critical analytics and limiter reads. */
+export function createFastAdminClient(): SupabaseClient {
+  if (fastAdminClient) return fastAdminClient;
+  fastAdminClient = createPrivateClient(supabaseFetchFast);
+  return fastAdminClient;
 }
 
 export function getAdminClient(): SupabaseClient {

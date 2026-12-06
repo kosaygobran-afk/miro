@@ -86,7 +86,9 @@ export async function POST(request: Request) {
     const parsed = input.safeParse(
       JSON.parse(await readBoundedBody(request, 1_048_576)),
     );
-    if (!parsed.success) return respond({ error: "invalid_input" }, 400);
+    if (!parsed.success) {
+      return respond({ error: "invalid_input" }, 400);
+    }
 
     if (!(await hasAuthCookie()))
       return respond({ error: "unauthorized" }, 401);

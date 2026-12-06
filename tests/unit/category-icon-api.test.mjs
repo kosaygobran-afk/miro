@@ -81,6 +81,9 @@ function loadRoute({ authorized = true } = {}) {
     "next/cache": { revalidatePath: (path) => calls.revalidated.push(path) },
     "@/lib/image-safety": imageSafety,
     "@/app/api/management/_shared": {
+      ManagementBodyTooLargeError: class ManagementBodyTooLargeError extends Error {},
+      readBoundedManagementBody: async (request) =>
+        new Uint8Array(await request.arrayBuffer()),
       withManagementAuth: async () =>
         authorized
           ? { ok: true, admin, actor: { user: { id: "fixture-admin" } } }
@@ -94,6 +97,7 @@ function loadRoute({ authorized = true } = {}) {
   runInNewContext(routeSource, {
     exports: route,
     URL,
+    TextDecoder,
     process: { env: {} },
     require: (name) => imports[name] ?? nativeRequire(name),
   });

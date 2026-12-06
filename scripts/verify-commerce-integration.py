@@ -4,10 +4,14 @@ The HTTP fixture exposes only auth/profile role lookups, management RPCs, and th
 rate-limit RPC. It uses synthetic keys and actors; it never loads repository env
 files or contacts linked Supabase/storage services.
 """
+import base64
+import hashlib
+import hmac
 import json
 import os
 import pathlib
 import shutil
+import secrets
 import socket
 import subprocess
 import tempfile
@@ -21,8 +25,27 @@ if not pathlib.Path(INITDB).exists():
 BIN = pathlib.Path(INITDB).parent
 PSQL = str(BIN / "psql")
 
+SHOPPING_REVIEW = os.getenv("SHOPPING_REVIEW") == "1"
+POSTGREST = os.getenv("MIRO_POSTGREST_BIN") or shutil.which("postgrest")
+if SHOPPING_REVIEW and not POSTGREST:
+    raise SystemExit("Set MIRO_POSTGREST_BIN to the local PostgREST executable.")
+
+def fixture_jwt(secret, role, actor_id=None):
+    def encode(value):
+        return base64.urlsafe_b64encode(value).rstrip(b"=")
+    claims = {"role": role, "exp": int(time.time()) + 3600}
+    if actor_id:
+        claims["sub"] = actor_id
+    signing_input = b".".join((
+        encode(b'{"alg":"HS256","typ":"JWT"}'),
+        encode(json.dumps(claims).encode()),
+    ))
+    signature = encode(hmac.new(secret.encode(), signing_input, hashlib.sha256).digest())
+    return (signing_input + b"." + signature).decode()
+
 def run(args, **kwargs):
-    result = subprocess.run(args, capture_output=True, text=True, **kwargs)
+    env = kwargs.pop("env", {key: value for key, value in os.environ.items() if not key.startswith("PG")})
+    result = subprocess.run(args, capture_output=True, text=True, env=env, **kwargs)
     if result.returncode:
         raise RuntimeError(result.stderr or result.stdout)
     return result.stdout
@@ -59,9 +82,9 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
     pg_port, fixture_port, next_port = free_port(), free_port(), free_port()
     data = temp / "pgdata"
     run([INITDB, "-D", str(data), "-A", "trust", "--no-locale"])
-    run([str(BIN / "pg_ctl"), "-D", str(data), "-l", str(temp / "postgres.log"), "-o", f"-p {pg_port} -h 127.0.0.1", "start"])
+    run([str(BIN / "pg_ctl"), "-D", str(data), "-l", str(temp / "postgres.log"), "-o", f"-p {pg_port} -h 127.0.0.1 -c unix_socket_directories=", "start"])
     psql = [PSQL, "-h", "127.0.0.1", "-p", str(pg_port), "-d", "postgres", "-v", "ON_ERROR_STOP=1"]
-    fixture = next_server = None
+    fixture = next_server = postgrest = None
     fixture_log = temp / "fixture.log"
     next_log = temp / "next.log"
     try:
@@ -71,8 +94,15 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
           create role service_role bypassrls;
           create schema auth;
           create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb default '{}'::jsonb);
-          create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-          create function auth.role() returns text language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claim.role',true),''), nullif(current_setting('role',true),'none')) $$;
+          create function auth.uid() returns uuid language sql stable as $$
+            select coalesce(nullif(current_setting('request.jwt.claim.sub', true), ''),
+              nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
+          $$;
+          create function auth.role() returns text language sql stable as $$
+            select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''),
+              nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'role',
+              nullif(current_setting('role', true), 'none'))
+          $$;
           grant usage on schema auth, public to anon, authenticated, service_role;
           grant execute on function auth.uid() to anon, authenticated, service_role;
           grant execute on function auth.role() to anon, authenticated, service_role;
@@ -80,27 +110,36 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
         for migration in sorted((ROOT / "supabase/migrations").glob("*.sql")):
             run(psql + ["-f", str(migration)])
         actors = {
-            "admin": {"id": "00000000-0000-0000-0000-000000009901", "email": "fixture-admin@local.test", "name": "Fixture Admin", "token": "fixture-admin-token"},
-            "ceo": {"id": "00000000-0000-0000-0000-000000009902", "email": "fixture-ceo@local.test", "name": "Fixture CEO", "token": "fixture-ceo-token"},
-            "inactive": {"id": "00000000-0000-0000-0000-000000009903", "email": "fixture-inactive@local.test", "name": "Fixture Inactive Admin", "token": "fixture-inactive-token"},
+            "admin": {"id": "00000000-0000-4000-8000-000000009901", "email": "fixture-admin@local.test", "name": "Fixture Admin", "token": "fixture-admin-token"},
+            "ceo": {"id": "00000000-0000-4000-8000-000000009902", "email": "fixture-ceo@local.test", "name": "Fixture CEO", "token": "fixture-ceo-token"},
+            "inactive": {"id": "00000000-0000-4000-8000-000000009903", "email": "fixture-inactive@local.test", "name": "Fixture Inactive Admin", "token": "fixture-inactive-token"},
         }
-        if os.getenv("ACCESS_REVIEW"):
-            actors["worker"] = {"id": "00000000-0000-0000-0000-000000009905", "email": "fixture-worker@local.test", "name": "Fixture Worker", "token": "fixture-worker-token"}
-        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW"):
-            actors["customer"] = {"id": "00000000-0000-0000-0000-000000009904", "email": "fixture-customer@local.test", "name": "Fixture Customer", "token": "fixture-customer-token"}
+        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+            actors["worker"] = {"id": "00000000-0000-4000-8000-000000009905", "email": "fixture-worker@local.test", "name": "Fixture Worker", "token": "fixture-worker-token"}
+        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+            actors["customer"] = {"id": "00000000-0000-4000-8000-000000009904", "email": "fixture-customer@local.test", "name": "Fixture Customer", "token": "fixture-customer-token"}
+        if SHOPPING_REVIEW:
+            actors["other"] = {
+                "id": "00000000-0000-4000-8000-000000009906",
+                "email": "fixture-other@local.test",
+                "name": "Fixture Other",
+            }
+            jwt_secret = secrets.token_urlsafe(48)
+            for actor in actors.values():
+                actor["token"] = fixture_jwt(jwt_secret, "authenticated", actor["id"])
         seed = "insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) values " + ",".join(
             f"('{a['id']}','{a['email']}',now(),'{{\"full_name\":\"{a['name']}\"}}'::jsonb)" for a in actors.values()
         ) + ";"
-        seed += " update public.user_roles set role='admin' where user_id='00000000-0000-0000-0000-000000009901'; update public.user_roles set role='ceo' where user_id='00000000-0000-0000-0000-000000009902'; update public.profiles set account_status='active' where id in ('00000000-0000-0000-0000-000000009901','00000000-0000-0000-0000-000000009902'); update public.user_roles set role='admin' where user_id='00000000-0000-0000-0000-000000009903'; update public.profiles set account_status='suspended' where id='00000000-0000-0000-0000-000000009903';"
-        if os.getenv("ACCESS_REVIEW"):
-            seed += " update public.user_roles set role='worker' where user_id='00000000-0000-0000-0000-000000009905';"
+        seed += f" update public.user_roles set role='admin' where user_id='{actors['admin']['id']}'; update public.user_roles set role='ceo' where user_id='{actors['ceo']['id']}'; update public.profiles set account_status='active' where id in ('{actors['admin']['id']}','{actors['ceo']['id']}'); update public.user_roles set role='admin' where user_id='{actors['inactive']['id']}'; update public.profiles set account_status='suspended' where id='{actors['inactive']['id']}';"
+        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+            seed += f" update public.user_roles set role='worker' where user_id='{actors['worker']['id']}';"
         run(psql, input=seed)
         if os.getenv("DOCUMENT_PREVIEW_REVIEW"):
             # Synthetic stored draft for preview readback; never linked business records.
             identity = {"legal_name":"Fixture document business", "trade_name":"Fixture documents", "entity_kind":"company", "registration_number":"EXAMPLE-REG", "vat_number":"EXAMPLE-VAT", "address":{"street":"12 Example Street","city":"Example City","postal_code":"0000000","country":"IL"}, "phone":"+972-00-000-0000","email":"fixture@example.invalid","document_language":"he"}
             snapshot = {"items":[{"description":"Stored draft fixture / מסמך בדיקה", "sku":"STORED-IPC-42","quantity":1,"unit_price_agorot":11800,"discount_agorot":0,"net_agorot":10000,"vat_agorot":1800,"gross_agorot":11800}], "payment_references":[]}
             encode = lambda value: "'" + json.dumps(value, ensure_ascii=False).replace("'", "''") + "'::jsonb"
-            run(psql, input="insert into public.fiscal_documents(id,document_type,state,business_snapshot,customer_snapshot,subtotal_agorot,vat_agorot,total_agorot,document_snapshot,idempotency_effect_key,created_by) values ('00000000-0000-4000-8000-000000009941','quote','draft'," + encode(identity) + "," + encode({"name":"Sample customer / לקוח לדוגמה"}) + ",10000,1800,11800," + encode(snapshot) + ",'document-preview-fixture','00000000-0000-0000-0000-000000009902');")
+            run(psql, input="insert into public.fiscal_documents(id,document_type,state,business_snapshot,customer_snapshot,subtotal_agorot,vat_agorot,total_agorot,document_snapshot,idempotency_effect_key,created_by) values ('00000000-0000-4000-8000-000000009941','quote','draft'," + encode(identity) + "," + encode({"name":"Sample customer / לקוח לדוגמה"}) + ",10000,1800,11800," + encode(snapshot) + ",'document-preview-fixture','00000000-0000-4000-8000-000000009902');")
         if os.getenv("POS_REVIEW"):
             run(psql + ["-f", str(ROOT / "scripts/pos-review-fixtures.sql")])
         env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL") if key in os.environ}
@@ -110,12 +149,14 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "COMMERCE_FIXTURE_URL": f"http://127.0.0.1:{fixture_port}",
             "COMMERCE_TEST_PUBLISHABLE_KEY": "sb_publishable_commerce_fixture",
             "COMMERCE_TEST_SECRET_KEY": "sb_secret_commerce_fixture",
+            "COMMERCE_TEST_ORIGIN": f"http://127.0.0.1:{next_port}",
             "NEXT_PUBLIC_SUPABASE_URL": f"http://127.0.0.1:{fixture_port}",
             "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_commerce_fixture",
             "NEXT_PUBLIC_SUPABASE_ANON_KEY": "sb_publishable_commerce_fixture",
             "SUPABASE_SECRET_KEY": "sb_secret_commerce_fixture",
             "NEXT_PUBLIC_SITE_URL": f"http://127.0.0.1:{next_port}",
             "NEXT_TELEMETRY_DISABLED": "1", "NODE_ENV": "development",
+            "VERCEL": "1",
         })
         if os.getenv("POS_FAST"):
             env["POS_FAST"] = os.environ["POS_FAST"]
@@ -125,8 +166,35 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             env["COMMERCE_OUTPUT_DIR"] = os.environ["COMMERCE_OUTPUT_DIR"]
         if os.getenv("COMMERCE_RENDERER_FIXTURE_DIR"):
             env["COMMERCE_RENDERER_FIXTURE_DIR"] = os.environ["COMMERCE_RENDERER_FIXTURE_DIR"]
+        fixture_script = "commerce-fixture-server.mjs"
+        if SHOPPING_REVIEW:
+            run(psql + ["-f", str(ROOT / "scripts/shopping-review-fixtures.sql")])
+            run(psql, input="""
+              create role authenticator login noinherit;
+              grant anon, authenticated, service_role to authenticator;
+            """)
+            rest_port = free_port()
+            rest_url = f"http://127.0.0.1:{rest_port}"
+            rest_log = temp / "postgrest.log"
+            with rest_log.open("w") as log:
+                postgrest = subprocess.Popen(
+                    [POSTGREST], stdout=log, stderr=subprocess.STDOUT,
+                    env=env | {
+                        "PGRST_DB_URI": f"postgresql://authenticator@127.0.0.1:{pg_port}/postgres",
+                        "PGRST_DB_SCHEMAS": "public",
+                        "PGRST_DB_ANON_ROLE": "anon",
+                        "PGRST_JWT_SECRET": jwt_secret,
+                        "PGRST_SERVER_HOST": "127.0.0.1",
+                        "PGRST_SERVER_PORT": str(rest_port),
+                    },
+                )
+            wait_http(rest_url, postgrest, rest_log)
+            env["COMMERCE_POSTGREST_URL"] = rest_url
+            env["COMMERCE_TEST_SERVICE_JWT"] = fixture_jwt(jwt_secret, "service_role")
+            env["COMMERCE_TEST_ANON_JWT"] = fixture_jwt(jwt_secret, "anon")
+            fixture_script = "commerce-postgrest-gateway.mjs"
         with fixture_log.open("w") as log:
-            fixture = subprocess.Popen(["node", str(ROOT / "scripts/commerce-fixture-server.mjs")], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
+            fixture = subprocess.Popen(["node", str(ROOT / "scripts" / fixture_script)], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         wait_http(f"http://127.0.0.1:{fixture_port}/fixture/health", fixture, fixture_log)
         app_dir = temp / "next-app"
         app_dir.mkdir()
@@ -158,6 +226,8 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
                 script = "verify-shared-themes.mjs"
             if os.getenv("ACCESS_REVIEW"):
                 script = "verify-management-access.mjs"
+            if SHOPPING_REVIEW:
+                script = "verify-shopping-journey.mjs"
             result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
             print(result)
         except Exception as error:
@@ -169,7 +239,7 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             raise RuntimeError(f"{error}\nfixture log:\n{fixture_tail}\nNext log copied to commerce-last-next.log") from error
         print(f"PASS disposable PostgreSQL → local Supabase HTTP fixture → actual {'production' if production else 'development'} Next commerce routes → browser cookie request")
     finally:
-        for process in (next_server, fixture):
+        for process in (next_server, fixture, postgrest):
             if process and process.poll() is None:
                 process.terminate()
                 try:

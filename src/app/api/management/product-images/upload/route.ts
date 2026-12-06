@@ -4,6 +4,8 @@ import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
+  ManagementBodyTooLargeError,
+  readBoundedManagementBody,
 } from "@/app/api/management/_shared";
 import {
   IMAGE_MIME_BY_TYPE,
@@ -41,7 +43,20 @@ export async function POST(request: Request) {
   if (!auth.ok) return auth.response;
   const { admin, actor } = auth;
 
-  const form = await request.formData().catch(() => null);
+  let form: FormData | null;
+  try {
+    const bytes = await readBoundedManagementBody(
+      request,
+      PRODUCT_MEDIA_MAX_BYTES + 32 * 1024,
+    );
+    form = await new Response(bytes, {
+      headers: { "Content-Type": request.headers.get("content-type") ?? "" },
+    }).formData();
+  } catch (error) {
+    if (error instanceof ManagementBodyTooLargeError)
+      return errorResponse("Request exceeds the upload limit", 413);
+    form = null;
+  }
   if (!form) {
     return errorResponse("Invalid input", 400);
   }

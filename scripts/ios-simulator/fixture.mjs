@@ -36,6 +36,7 @@ const products = [
     name_he: "מצלמת בדיקה",
     image_url: "/images/catalog/dome-01.svg",
     model_number: "SIM-CAM",
+    is_featured: true,
   },
   {
     id: id(5),
@@ -46,12 +47,23 @@ const products = [
     name_he: "קורא בדיקה",
     image_url: "/images/catalog/lock-01.svg",
     model_number: "SIM-READER",
+    is_featured: true,
+  },
+  {
+    id: id(6),
+    category_id: id(1),
+    subcategory_id: id(2),
+    slug: "fixture-outdoor-camera",
+    name_en: "Fixture outdoor camera",
+    name_he: "מצלמת חוץ לבדיקה",
+    image_url: "/images/catalog/dome-01.svg",
+    model_number: "SIM-OUTDOOR",
+    is_featured: false,
   },
 ].map((product) => ({
   ...product,
   status: "active",
   is_active: true,
-  is_featured: true,
   tracking_mode: "tracked",
   short_description_en: "Synthetic product for local Safari QA.",
   short_description_he: "מוצר סינתטי לבדיקות ספארי מקומיות.",
@@ -82,10 +94,9 @@ const tables = {
   products,
   product_variants: variants,
   product_images: images,
-  storefront_rail_items: products.map((product, sort_order) => ({
-    product_id: product.id,
-    sort_order,
-  })),
+  storefront_rail_items: products
+    .filter((product) => product.is_featured)
+    .map((product, sort_order) => ({ product_id: product.id, sort_order })),
   store_catalog_version: [{ id: 1, version: 1 }],
 };
 const rpc = {

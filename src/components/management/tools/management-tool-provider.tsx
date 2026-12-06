@@ -20,10 +20,12 @@ import {
   type ManagementToolsContextShape,
 } from "./tool-types";
 import { FloatingToolWindows } from "./floating-tool-windows";
+import { raiseWorkspaceWindow } from "./workspace-window-utils";
 
 export const TOOL_STORAGE_KEY_PREFIX = "miro.management.tools.";
 
-export const TOOL_BASE_Z_INDEX = 80; // layer: page content < topbar overlays < floating tools (80+) < modals (>=120)
+export const TOOL_BASE_Z_INDEX = 80; // Floating tools stay below modal overlays (>=120).
+const TOOL_MAX_Z_INDEX = TOOL_BASE_Z_INDEX + MANAGEMENT_TOOLS.length - 1;
 
 function defaultToolState(id: ManagementToolId): ManagementToolState {
   const defaultSize =
@@ -116,8 +118,11 @@ function loadForUser(
             }
           : null,
         zIndex:
-          typeof entry.zIndex === "number"
-            ? Math.max(entry.zIndex, TOOL_BASE_Z_INDEX)
+          typeof entry.zIndex === "number" && Number.isSafeInteger(entry.zIndex)
+            ? Math.min(
+                Math.max(entry.zIndex, TOOL_BASE_Z_INDEX),
+                TOOL_MAX_Z_INDEX,
+              )
             : TOOL_BASE_Z_INDEX,
       };
     }
@@ -236,22 +241,24 @@ export function ManagementToolProvider({
 
   const bringToFront = useCallback((id: ManagementToolId) => {
     setToolStates((prev) => {
-      const maxZ = Math.max(
-        ...MANAGEMENT_TOOLS.map((toolId) => prev[toolId].zIndex),
+      const order = raiseWorkspaceWindow<ManagementToolId>(
+        MANAGEMENT_TOOLS.map((toolId) => ({
+          id: toolId,
+          zIndex: prev[toolId].zIndex,
+        })),
+        id,
+        TOOL_BASE_Z_INDEX,
       );
-      // Renormalize zIndex if it grows too large (base + 50)
-      if (maxZ > TOOL_BASE_Z_INDEX + 50) {
-        const offset = prev[id].zIndex - TOOL_BASE_Z_INDEX;
-        return {
-          ...prev,
-          [id]: {
-            ...prev[id],
-            zIndex: TOOL_BASE_Z_INDEX + offset,
-          },
-        };
+      if (
+        order.every(({ id: toolId, zIndex }) => prev[toolId].zIndex === zIndex)
+      )
+        return prev;
+
+      const next = { ...prev };
+      for (const { id: toolId, zIndex } of order) {
+        next[toolId] = { ...prev[toolId], zIndex };
       }
-      if (prev[id].zIndex > maxZ) return prev;
-      return { ...prev, [id]: { ...prev[id], zIndex: maxZ + 1 } };
+      return next;
     });
   }, []);
 

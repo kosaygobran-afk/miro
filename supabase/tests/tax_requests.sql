@@ -338,27 +338,31 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claim.sub','',true); -- anon has no JWT
 do $$ begin
-  -- under-limit allowed, exactly at the limit denied
-  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 1 denied'; end if;
-  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 2 denied'; end if;
-  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 3 denied'; end if;
-  if public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Over-limit call allowed'; end if;
-  -- denied calls must not consume budget: still denied
-  if public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Denied call consumed budget wrongly'; end if;
-
-  -- keys are independent buckets
-  if not public.check_rate_limit('tr-rl-2', 1, interval '1 minute') then raise exception 'Independent key denied'; end if;
-
-  -- invalid input rejected
-  begin perform public.check_rate_limit('', 1, interval '1 minute'); raise exception 'Empty key accepted'; exception when sqlstate '22023' then null; end;
-  begin perform public.check_rate_limit('tr-rl-1', 0, interval '1 minute'); raise exception 'Zero limit accepted'; exception when sqlstate '22023' then null; end;
-  begin perform public.check_rate_limit('tr-rl-1', 1, interval '0'); raise exception 'Zero window accepted'; exception when sqlstate '22023' then null; end;
-
-  -- clients have no direct table access
+  begin
+    perform public.check_rate_limit('attacker:arbitrary-key', 2147483647, interval '100 years');
+    raise exception 'Anon can invoke the internal rate limiter';
+  exception when insufficient_privilege then null; end;
   begin
     perform 1 from public.rate_limit_events limit 1;
     raise exception 'Anon can read rate_limit_events';
   exception when insufficient_privilege then null; end;
+end $$;
+
+-- The route handlers call the limiter with a server-role client. Verify its
+-- sliding-window behavior and input validation under that trusted role.
+reset role;
+set local role service_role;
+select set_config('request.jwt.claim.sub','',true);
+do $$ begin
+  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 1 denied'; end if;
+  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 2 denied'; end if;
+  if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Call 3 denied'; end if;
+  if public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Over-limit call allowed'; end if;
+  if public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then raise exception 'Denied call consumed budget wrongly'; end if;
+  if not public.check_rate_limit('tr-rl-2', 1, interval '1 minute') then raise exception 'Independent key denied'; end if;
+  begin perform public.check_rate_limit('', 1, interval '1 minute'); raise exception 'Empty key accepted'; exception when sqlstate '22023' then null; end;
+  begin perform public.check_rate_limit('tr-rl-1', 0, interval '1 minute'); raise exception 'Zero limit accepted'; exception when sqlstate '22023' then null; end;
+  begin perform public.check_rate_limit('tr-rl-1', 1, interval '0'); raise exception 'Zero window accepted'; exception when sqlstate '22023' then null; end;
 end $$;
 
 -- window expiry resets the counter (backdate the events as the table owner)
@@ -367,21 +371,22 @@ update public.rate_limit_events
 set occurred_at = clock_timestamp() - interval '10 minutes'
 where key = 'tr-rl-1';
 
-set local role anon;
+set local role service_role;
 do $$ begin
   if not public.check_rate_limit('tr-rl-1', 3, interval '1 minute') then
     raise exception 'Window expiry did not reset the limit';
   end if;
 end $$;
 
--- authenticated callers share the same path
+-- Authenticated clients cannot bypass the request path by invoking the limiter.
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000300',true);
 do $$ begin
-  if not public.check_rate_limit('tr-rl-auth', 1, interval '1 minute') then
-    raise exception 'Authenticated call denied';
-  end if;
+  begin
+    perform public.check_rate_limit('tr-rl-auth', 1, interval '1 minute');
+    raise exception 'Authenticated client can invoke the internal rate limiter';
+  exception when insufficient_privilege then null; end;
 end $$;
 
 -- server-side management routes call the limiter with the service-role client

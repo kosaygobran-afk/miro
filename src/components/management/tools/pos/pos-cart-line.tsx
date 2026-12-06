@@ -77,7 +77,12 @@ export function PosCartLine({
       )}
     >
       {/* Main line content */}
-      <div className={cn("flex items-start gap-3", he ? "rtl" : "ltr")}>
+      <div
+        className={cn(
+          "flex flex-col gap-3 lg:flex-row lg:items-start",
+          he ? "rtl" : "ltr",
+        )}
+      >
         {/* Product info */}
         <div className={cn("flex-1 min-w-0")}>
           <div className="flex items-baseline gap-2 flex-wrap">
@@ -162,8 +167,8 @@ export function PosCartLine({
         {/* Controls */}
         <div
           className={cn(
-            "flex items-center gap-2 shrink-0",
-            "lg:flex-col lg:items-end",
+            "flex w-full flex-wrap items-center justify-between gap-2",
+            "lg:w-auto lg:shrink-0 lg:flex-col lg:items-end lg:justify-start",
           )}
         >
           {/* Quantity Stepper */}

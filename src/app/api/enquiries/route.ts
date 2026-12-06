@@ -155,9 +155,9 @@ function buildRateLimitKey(ip: string): string {
 // Check rate limits at API level (before validation) to match original behavior
 // and ensure invalid requests still count towards the limit.
 async function checkRateLimits(
-  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
   ip: string,
 ): Promise<"ok" | "limited" | "error"> {
+  const admin = createAdminClient();
   const buckets = [
     { key: `enquiry:ip:1m:${ip}`, limit: 5, window: "1 minute" },
     { key: `enquiry:ip:1h:${ip}`, limit: 30, window: "1 hour" },
@@ -168,7 +168,7 @@ async function checkRateLimits(
   // limited bucket rate-limits the request.
   const checks = await Promise.all(
     buckets.map(async (bucket) => {
-      const { data: allowed, error } = await supabase.rpc("check_rate_limit", {
+      const { data: allowed, error } = await admin.rpc("check_rate_limit", {
         p_key: bucket.key,
         p_limit: bucket.limit,
         p_window: bucket.window,
@@ -212,10 +212,7 @@ export async function POST(request: NextRequest) {
 
   // Rate limit check BEFORE validation (matches original behavior)
   const ip = getTrustedClientIp(request);
-  const rateLimit = await checkRateLimits(
-    await createServerSupabaseClient(),
-    ip,
-  );
+  const rateLimit = await checkRateLimits(ip).catch(() => "error" as const);
   if (rateLimit === "error") {
     // Never silently allow unlimited submissions when the limiter is down.
     return failureResponse("unavailable", 503, locale);

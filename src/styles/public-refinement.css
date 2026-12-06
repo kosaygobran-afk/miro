@@ -2476,7 +2476,10 @@
   &[data-looping="true"] .sf-badge-rail-viewport:not([data-rail-dragging]) {
     cursor: grab;
   }
-  &[data-paused="true"] .sf-badge-rail-track {
+  &[data-paused="true"] .sf-badge-rail-track,
+  &[data-looping="true"]
+    .sf-badge-rail-viewport[data-rail-pressing]
+    > .sf-badge-rail-track {
     animation-play-state: paused;
   }
 }

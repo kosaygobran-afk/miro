@@ -327,6 +327,9 @@ async function imageRoute(
       "next/server": { NextResponse: Response },
       "next/cache": { revalidatePath() {} },
       "@/app/api/management/_shared": {
+        ManagementBodyTooLargeError: class ManagementBodyTooLargeError extends Error {},
+        readBoundedManagementBody: async (request) =>
+          new Uint8Array(await request.arrayBuffer()),
         withManagementAuth: async (_request, capability) => {
           assert.equal(capability, "manageCatalog");
           return authorized

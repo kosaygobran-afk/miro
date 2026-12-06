@@ -28,6 +28,17 @@ Use `boot <UDID>` or set `MIRO_SIM_UDID` to choose a specific simulator. The com
 
 `serve` copies the current app into a disposable directory, reuses installed Node dependencies and passes only a small set of inherited environment variables. The read-only synthetic backend serves anonymous catalog data, including `SIM-CAM`, `SIM-READER` and a camera subcategory. Both listeners bind to `127.0.0.1`. Next may fetch MIRO's public Heebo font during compilation, as in ordinary development. Restart `serve` after source edits so the snapshot includes them. Use `MIRO_SIM_PORT` to change port 3210. For an existing trusted local HTTPS fixture, set `MIRO_SIM_ORIGIN=https://localhost:<port>` before `open`. Keep the certificate checks and application security settings enabled.
 
+For the browser rail regressions, use the disposable camera detail page for the related-products case and give Playwright its own output directory. Playwright clears its output directory at startup, and the default `test-results` directory also holds the running simulator snapshot.
+
+```sh
+PLAYWRIGHT_REUSE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:3210 \
+  PRODUCT_RAIL_DETAIL_PATH=/en/store/cameras/fixture-camera \
+  npx playwright test tests/product-rail-loop.spec.ts tests/product-card-sections.spec.ts \
+  --workers=1 --output=test-results/playwright-rail-fixture
+```
+
+Close Safari WebDriver before sending IDB gestures. Open the test URL again in ordinary Safari and read fresh accessibility frames after scrolling or changing orientation. For a product tap, choose a visible point inside the media link’s accessibility frame. For a long press, check that the preview’s Close button appears and that Safari’s native image menu stays closed.
+
 Stop `serve` with Ctrl-C. Run `npm run simulator -- shutdown` when the selected device can be stopped. For recordings, run `xcrun simctl io "$MIRO_SIM_UDID" recordVideo --codec=h264 test-results/ios-simulator/session.mov` and stop that process with Ctrl-C. For a short log sample, run `xcrun simctl spawn "$MIRO_SIM_UDID" log show --last 1m --predicate 'process == "MobileSafari"'`. Keep evidence local and use synthetic inputs.
 
 ## Codex MCP

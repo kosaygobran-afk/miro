@@ -193,16 +193,20 @@ export async function startHostedCheckout(
 }
 
 /** Query the server-side provider record; return URLs and webhook claims never mark paid. */
-export async function reconcileAttempt(attemptId: string) {
+export async function reconcileAttempt(
+  attemptId: string,
+  signal?: AbortSignal,
+) {
   const runtime = loadCommerceRuntime();
   const admin = createAdminClient();
-  const found = await admin
+  const attemptQuery = admin
     .from("payment_attempts")
     .select(
       "id,provider,environment,merchant_ref,request_uid,transaction_uid,amount_agorot,currency,state",
     )
-    .eq("id", attemptId)
-    .single();
+    .eq("id", attemptId);
+  if (signal) attemptQuery.abortSignal(signal);
+  const found = await attemptQuery.single();
   checkRpcError(found.error);
   const attempt = found.data;
   if (
@@ -216,6 +220,7 @@ export async function reconcileAttempt(attemptId: string) {
     attempt.request_uid
       ? { providerRequestId: attempt.request_uid }
       : { attemptReference: attempt.id },
+    signal,
   );
   if (
     ["unknown", "refunded", "partially_refunded"].includes(snapshot.state) ||
@@ -239,7 +244,7 @@ export async function reconcileAttempt(attemptId: string) {
       }),
     )
     .digest("hex");
-  const applied = await admin.rpc("commerce_provider_result", {
+  const appliedQuery = admin.rpc("commerce_provider_result", {
     p_attempt_id: attemptId,
     p_event_key: `query-${eventKey}`,
     p_result: {
@@ -256,6 +261,8 @@ export async function reconcileAttempt(attemptId: string) {
       safe_metadata: { query_reference: attempt.id },
     },
   });
+  if (signal) appliedQuery.abortSignal(signal);
+  const applied = await appliedQuery;
   checkRpcError(applied.error);
   return applied.data;
 }
