@@ -8,6 +8,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+## Continue release engineering
+
+- Start with [the current engineering handoff](docs/production-readiness/NEXT_ENGINEERING_HANDOFF.md) when resuming website work from another computer. Use [the owner launch guide](docs/production-readiness/OWNER_LAUNCH_GUIDE.md) for manual acceptance, hosted configuration and provider decisions. The dated project log records each verification environment.
+
 ## iOS Safari testing
 
 - Use the repository skill `$miro-ios-simulator` in `.agents/skills/miro-ios-simulator/SKILL.md` for actual iOS Safari, touch, orientation, keyboard and bilingual layout QA. Use the loopback fixture and synthetic data described in `docs/tooling/IOS_SIMULATOR.md`. Keep captures under ignored `test-results/ios-simulator/`.

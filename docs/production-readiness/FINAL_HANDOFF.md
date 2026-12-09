@@ -1,5 +1,7 @@
 # Production readiness handoff
 
+For the current branch, remaining engineering work and owner decisions, start with the [December 9 engineering handoff](NEXT_ENGINEERING_HANDOFF.md) and [owner launch guide](OWNER_LAUNCH_GUIDE.md). This file records the earlier implementation passes.
+
 ## Implemented in the first pass
 
 - Management and commerce origin handling, user directory refresh, and CEO mutation checks. [Security report](SECURITY_REPORT.md)

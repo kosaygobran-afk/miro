@@ -1,4 +1,12 @@
-> **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
+> Continue on another computer with the [engineering handoff](production-readiness/NEXT_ENGINEERING_HANDOFF.md). Use the [owner launch guide](production-readiness/OWNER_LAUNCH_GUIDE.md) for manual work, providers and sign-off.
+
+## Release 0.1.9 continuation handoff — 2026-12-09
+
+- Wrote a cross-workstation engineering handoff and a separate owner guide covering remaining implementation, manual acceptance, service configuration and launch approvals. Linked both from the repository entry points and updated stale readiness summaries against the remote release baseline at `96e67a0`.
+- GitHub Actions reported success and Vercel reported deployment completion for the baseline. The public health request returned HTTP 200 with database readiness true and commerce configuration and official issuance false. [Baseline CI](https://github.com/kosaygobran-afk/miro/actions/runs/47699513377)
+- A clean `npm ci` under Node 22.23.5, `npm run build` on Next.js 16.4.6 with the example canonical URL, and `python3 scripts/verify-database.py --rehearse-018-rollout` passed. Two full `npm run test:unit` runs had 535 passes and two outbox fixture cancellations. The cancellation reproduced with `node --test tests/unit/commerce-outbox-worker.test.mjs`. Engineering owns reproducing and stabilizing that test on Node 22.
+- Scoped Prettier, Git whitespace checks, the repository secret scan and all 47 relative links in the new guides passed.
+- Database operations owns a fresh hosted migration inventory and reviewed rollout. QA owns physical devices, bilingual accessibility and POS hardware. The business owner owns catalog corrections, legal/privacy review, provider selection and the release decision. See the owner guide for actions and evidence.
 
 ## Product rail touch and database verification — 2026-12-06
 

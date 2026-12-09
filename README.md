@@ -4,13 +4,13 @@ MIRO is a Hebrew-first security and communications storefront built with Next.js
 
 ## Requirements
 
-- Node.js LTS compatible with Next.js 16
+- Node.js 22, the version used in CI
 - npm, using the committed `package-lock.json`
 
 ## First Run
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -19,7 +19,6 @@ Open:
 - Hebrew: `http://localhost:3000/he`
 - English: `http://localhost:3000/en`
 - Development design preview: `http://localhost:3000/design-system`
-- Development catalog preview: `http://localhost:3000/catalog-preview`
 
 ## Useful Commands
 
@@ -40,8 +39,8 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-Public pages work without Supabase credentials through the local fallback catalog. Authentication and live catalog reads require a configured Supabase project; service-role access is server-only.
+The app can build without Supabase credentials. Catalog and authentication flows require a configured project or a disposable fixture. Service-role access is server-only.
 
 ## Current Status
 
-Start with the [MIRO project plan](docs/PROJECT_PLAN.md) for shipped features, pending work and the pilot checklist. See the [project status log](docs/PROJECT_STATUS.md) for dated verification and deployment details.
+Use the [engineering handoff](docs/production-readiness/NEXT_ENGINEERING_HANDOFF.md) to continue on another computer. The [owner launch guide](docs/production-readiness/OWNER_LAUNCH_GUIDE.md) covers manual tasks, provider setup and approvals. The [project status log](docs/PROJECT_STATUS.md) records verification and deployments.

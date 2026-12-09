@@ -1,5 +1,7 @@
 # Production Readiness Pass 2 Progress
 
+The [current engineering handoff](NEXT_ENGINEERING_HANDOFF.md) records the published checkpoint and next tasks. The sections below preserve the working state and evidence from the earlier passes.
+
 Updated: 2026-12-05
 
 ## Checkout

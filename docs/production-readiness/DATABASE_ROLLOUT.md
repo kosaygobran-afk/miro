@@ -4,7 +4,7 @@
 
 Disposable PostgreSQL 17.11 replayed 85 source migrations, 44 SQL suites, nine concurrency cases, and the targeted release-ledger rehearsal. The upgrade places an assigned request before `20261125100000`, confirms the old exposure, applies the migration and checks that management still sees the original request and assignee. The account-status test verifies the new policies through the `anon` and `authenticated` database roles. The rate-limit test verifies direct `check_rate_limit` calls fail for `anon` and `authenticated` and still work for `service_role`. [Verifier](../../scripts/verify-database.py)
 
-The December 2 review reported 70 of 78 local versions in the linked history. The following list is historical. The December 5 read-only ledger comparison found 71 of 84 versions. Those 84 versions had 13 pending entries; this source pass adds an 85th migration, so fourteen current source versions are absent from that snapshot if hosted state has not changed. Refresh the ledger before scheduling any rollout. All rows below remain pending except the fractional rail delay. Compare hosted function and policy definitions before applying them.
+The December 2 review reported 70 of 78 local versions in the linked history. The December 5 read-only comparison found 71 of 84 versions. The published source adds an 85th migration. Use the table as a reconciliation list and refresh the linked ledger before scheduling any rollout. Earlier notes mention the fractional rail change separately. Verify its ledger entry and function definitions along with the other versions.
 
 | Version          | Purpose                                                             |
 | ---------------- | ------------------------------------------------------------------- |

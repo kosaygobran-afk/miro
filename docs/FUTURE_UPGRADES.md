@@ -6,7 +6,7 @@ Status: deferred by the owner on 2026-10-21 to keep the preview within Vercel's 
 
 Current configuration: `vercel.json` schedules `/api/commerce/jobs` once daily at `0 2 * * *` (02:00 UTC; Hobby execution can fall within that hour). The previous `*/5 * * * *` schedule prevented deployment under Hobby's daily-only cron limit.
 
-Tradeoff: expiry cleanup waits for the daily run. Payment/refund reconciliation and document jobs share an outbox whose worker currently claims only one job per invocation, so a backlog can take multiple days to drain. This schedule does not meet live-commerce operational needs.
+Expiry cleanup waits for the daily run. Payment and refund reconciliation and document jobs share an outbox. Each invocation processes a bounded batch, with five jobs and 45 seconds by default. A backlog can outlast the daily run. Live commerce requires the monitored scheduler below.
 
 - [ ] **Owner:** select hosting eligible for commercial use before the MIRO business launch. Vercel Hobby is restricted to personal, noncommercial use; changing cron frequency does not change those terms.
 - [ ] **Owner/developer:** choose Vercel with a plan supporting frequent cron, or an authenticated external scheduler, and restore a five-minute cadence. Review current pricing/terms when making this choice.
