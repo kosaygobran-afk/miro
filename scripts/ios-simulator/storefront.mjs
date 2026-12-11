@@ -42,7 +42,14 @@ const fixture = {
   },
 };
 
-async function checkLocale(browser, origin, evidence, locale, result) {
+async function checkLocale(
+  browser,
+  origin,
+  evidence,
+  locale,
+  result,
+  shopping,
+) {
   const expected = fixture[locale];
   const home = `/${locale}`;
   const category = `${home}/store/cameras`;
@@ -179,20 +186,140 @@ async function checkLocale(browser, origin, evidence, locale, result) {
   );
   await element(`main a[href="${product}"]`);
   await capture("subcategory");
+
+  if (shopping) {
+    await browser.navigate(origin + product);
+    await expectPage(product, expected.product);
+    // This mode already verified the synthetic catalog marker above.
+    await browser.evaluate(`
+      localStorage.removeItem("miro-cart-v1");
+      localStorage.removeItem("miro-wishlist-v1");
+    `);
+    await browser.navigate(origin + product);
+    await expectPage(product, expected.product);
+    await element('html[data-motion-ready="true"]');
+
+    const save = ".sf-detail-purchase .sf-wishlist-button";
+    await click(`${save}[aria-pressed="false"]:enabled`);
+    await element(`${save}[aria-pressed="true"]`);
+    await click(".sf-detail-purchase .sf-add-cart-button:enabled");
+    await element(".premium-cart-link .premium-cart-count");
+
+    const cart = `${home}/cart`;
+    const wishlist = `${home}/wishlist`;
+    const checkout = `${home}/checkout`;
+    await browser.navigate(origin + wishlist);
+    await expectPage(wishlist);
+    await element(`main a[href="${product}"]`);
+    await capture("wishlist");
+
+    await browser.navigate(origin + cart);
+    await expectPage(cart);
+    await element(".sf-cart-item a[href]");
+    const variantSku = await waitForSafari(
+      "enriched fixture cart SKU",
+      async () => {
+        const text = await browser.evaluate(
+          'return document.querySelector(".sf-cart-identifiers")?.textContent',
+        );
+        return text?.includes("SIM-CAM") && "SIM-CAM";
+      },
+    );
+    const increase = ".sf-cart-stepper button:last-of-type";
+    await click(increase);
+    const quantity = await waitForSafari("updated cart quantity", async () => {
+      const quantity = await browser.evaluate(
+        'return document.querySelector(".sf-cart-stepper output")?.textContent.trim()',
+      );
+      return quantity === "2" && quantity;
+    });
+    await capture("cart");
+
+    await click(`main a[href="${checkout}"]`);
+    await expectPage(checkout);
+    await element(".sf-checkout-payment-note");
+    await element(".sf-checkout-summary li");
+    const form = ".sf-checkout-page form";
+    const address = `${form} input[autocomplete="street-address"]`;
+    assert.equal(
+      await browser.evaluate(
+        "return document.querySelector(arguments[0])?.required",
+        address,
+      ),
+      true,
+    );
+    assert.equal(
+      await browser.evaluate(
+        "return document.querySelector(arguments[0])?.checkValidity()",
+        form,
+      ),
+      false,
+      "An empty request must remain invalid.",
+    );
+    assert.equal(
+      await browser.evaluate(
+        `const select = document.querySelector(arguments[0]);
+         if (!select) return false;
+         select.value = "pickup";
+         select.dispatchEvent(new Event("change", { bubbles: true }));
+         return true;`,
+        `${form} select`,
+      ),
+      true,
+    );
+    await waitForSafari(
+      "pickup removes delivery address",
+      async () => !(await browser.evaluate(visibleElement, address)),
+    );
+    await capture("pickup");
+
+    const signIn = `${home}/login?next=checkout`;
+    await click(`main a[href="${signIn}"]`);
+    await expectPage(signIn);
+    await element('main input[autocomplete="current-password"]');
+    await capture("checkout-sign-in");
+    result.shopping = {
+      wishlistSaved: true,
+      cartQuantity: Number(quantity),
+      cartVariantSku: variantSku,
+      checkoutDeliveryAddressRequired: true,
+      pickupAddressHidden: true,
+      emptyRequestInvalid: true,
+      signInPath: signIn,
+    };
+  }
 }
 
-export function verifyStorefront(udid, origin, evidence) {
+export function verifyStorefront(
+  udid,
+  origin,
+  evidence,
+  { shopping = false, locale: requestedLocale } = {},
+) {
+  if (requestedLocale) assert.match(requestedLocale, /^(en|he)$/);
+  const locales = requestedLocale ? [requestedLocale] : ["en", "he"];
   return withSafari(udid, async (browser) => {
     const report = { capabilities: browser.capabilities, locales: {} };
     try {
-      for (const locale of ["en", "he"]) {
+      for (const locale of locales) {
         const result = {};
         report.locales[locale] = result;
         try {
-          await checkLocale(browser, origin, evidence, locale, result);
+          await checkLocale(
+            browser,
+            origin,
+            evidence,
+            locale,
+            result,
+            shopping,
+          );
           console.log(
             `${locale}: home, theme, navigation, search, product and category passed.`,
           );
+          if (shopping)
+            console.log(
+              `${locale}: wishlist, cart, checkout form and sign-in passed.`,
+            );
         } catch (error) {
           report.error = `${locale}: ${error.message}`;
           try {

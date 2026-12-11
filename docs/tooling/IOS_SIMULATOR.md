@@ -15,6 +15,7 @@ In another terminal:
 
 ```sh
 npm run simulator -- storefront
+npm run simulator -- storefront --shopping
 npm run simulator -- open /he
 npm run simulator -- open /en/store/cameras
 npm run simulator -- open /he/store/cameras/fixture-camera
@@ -26,7 +27,13 @@ Use `boot <UDID>` or set `MIRO_SIM_UDID` to choose a specific simulator. The com
 
 `storefront` verifies the synthetic English and Hebrew journeys in one Safari WebDriver session on the selected simulator. It checks page direction and viewport overflow, cycles all three themes, opens the navigation, searches the catalog by SKU and Hebrew name, follows the localized results, verifies the loaded product image, and follows the category and subcategory links. It writes measurements and screenshots to a fresh `test-results/ios-simulator/storefront-*/` directory. Run it in portrait and repeat in landscape for orientation coverage. The journey activates controls and enters search text through the DOM. Use `smoke` and the simulator input tools for gestures and software-keyboard checks.
 
+`storefront --shopping` also checks guest wishlist state, cart quantity, address validation, pickup and the sign-in link from checkout. The test verifies the synthetic catalog before clearing its fixture's cart and wishlist storage. It checks checkout before submission. These interactions use DOM WebDriver.
+
+Set `MIRO_SIM_LOCALE=en` or `MIRO_SIM_LOCALE=he` to run one language in a fresh Apple WebDriver session when investigating a driver interruption.
+
 `serve` copies the current app into a disposable directory, reuses installed Node dependencies and passes only a small set of inherited environment variables. The read-only synthetic backend serves anonymous catalog data, including `SIM-CAM`, `SIM-READER` and a camera subcategory. Both listeners bind to `127.0.0.1`. Next may fetch MIRO's public Heebo font during compilation, as in ordinary development. Restart `serve` after source edits so the snapshot includes them. Use `MIRO_SIM_PORT` to change port 3210. For an existing trusted local HTTPS fixture, set `MIRO_SIM_ORIGIN=https://localhost:<port>` before `open`. Keep the certificate checks and application security settings enabled.
+
+Use `serve --production` to compare an optimized local build with the development fixture. If Safari repeatedly reloads, check the route from the Mac and open the plain native `smoke` fixture. Inspect WebContent crash summaries and confirm the same route in a fresh simulator session before drawing conclusions about the application. [iOS acceptance results](../production-readiness/IOS_ACCEPTANCE.md)
 
 For the browser rail regressions, use the disposable camera detail page for the related-products case and give Playwright its own output directory. Playwright clears its output directory at startup, and the default `test-results` directory also holds the running simulator snapshot.
 

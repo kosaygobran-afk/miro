@@ -389,20 +389,18 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
     type: "touchMove",
     touchPoints: [{ x: x - 76, y }],
   });
-  await page.waitForTimeout(50);
-  const released = await position(track);
-  expect(released).toBeLessThan(start - 70);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
   });
   await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
   await expect(viewport).toHaveAttribute("data-paused", "true");
-  await expect.poll(() => position(track)).toBeLessThan(released - 20);
+  // The release flushes the final 76px of drag before applying touch momentum.
+  await expect.poll(() => position(track)).toBeLessThan(start - 96);
   await expect(page).toHaveURL(/\/en$/);
   await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
   await expect(viewport).not.toHaveAttribute("data-rail-pressing", "true");
-  await page.waitForTimeout(850);
+  await page.waitForTimeout(1_150);
   const settled = await position(track);
   await page.waitForTimeout(250);
   expect(await position(track)).toBeCloseTo(settled, 0);
@@ -441,6 +439,50 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
     touchPoints: [],
   });
   await expect(page).toHaveURL(tapPoint!.href);
+});
+
+test("a product rail keeps a horizontal touch pull through vertical drift", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = await ready(page, "en", "2");
+  const viewport = rail.locator(".sf-moving-rail-viewport");
+  const track = viewport.locator(".sf-moving-rail-track");
+  await viewport.scrollIntoViewIfNeeded();
+  const box = (await viewport.boundingBox())!;
+  const x = Math.round(box.x + Math.min(box.width - 30, 315));
+  const y = Math.round(box.y + box.height / 2);
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await centerLoop(track);
+  const scrollY = await page.evaluate(() => window.scrollY);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+  });
+  const start = await position(track);
+  // A slightly steeper first sample is common when a thumb rolls onto the rail.
+  for (const [dragX, driftY] of [
+    [12, 13],
+    [40, 35],
+    [72, 73],
+    [120, 90],
+  ]) {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - dragX, y: y - driftY }],
+    });
+  }
+  await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
+  await expect.poll(() => position(track)).toBeCloseTo(start - 120, 0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
+  await expect(page).toHaveURL(/\/en$/);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
 });
 
 test("product rail held touch does not fling after the finger stops", async ({

@@ -6,6 +6,7 @@ import { authErrorMessage, isAuthRateLimited } from "@/lib/auth-feedback";
 import { getMessages, type Locale } from "@/lib/i18n";
 import { passwordRecoveryRedirect } from "@/lib/password-recovery";
 import { readBoundedBody } from "@/lib/commerce/http";
+import { deliverMockEmail } from "@/lib/email/transport";
 
 const resendInput = z.object({
   email: z.string().trim().max(254).email(),
@@ -61,5 +62,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: message }, { status: 400 });
   }
 
+  await deliverMockEmail(email, { kind: "password_reset_requested", locale });
   return NextResponse.json({ success: true });
 }

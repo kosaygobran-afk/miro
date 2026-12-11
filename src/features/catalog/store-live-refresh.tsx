@@ -90,20 +90,26 @@ export function StoreLiveRefresh({
     };
     // The subscribed row contains only a version and timestamp; private
     // product fields never enter the public Realtime publication.
-    const channel = client
-      .channel("store-catalog-version")
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "store_catalog_version",
-        },
-        (payload) => observeVersion(payload.new.version, true),
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") void checkVersion();
-      });
+    let channel: ReturnType<typeof client.channel> | undefined;
+    try {
+      channel = client.channel("store-catalog-version");
+      channel
+        .on(
+          "postgres_changes",
+          {
+            event: "UPDATE",
+            schema: "public",
+            table: "store_catalog_version",
+          },
+          (payload) => observeVersion(payload.new.version, true),
+        )
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED") void checkVersion();
+        });
+    } catch {
+      // Some browsers throw while opening a blocked WebSocket. The version
+      // poll and focus listener still provide the normal recovery path.
+    }
     const poll = setInterval(checkVersion, 15000);
     document.addEventListener("visibilitychange", checkVersion);
     window.addEventListener("focus", checkVersion);
@@ -114,7 +120,7 @@ export function StoreLiveRefresh({
       clearInterval(poll);
       document.removeEventListener("visibilitychange", checkVersion);
       window.removeEventListener("focus", checkVersion);
-      void client.removeChannel(channel);
+      if (channel) void client.removeChannel(channel).catch(() => undefined);
     };
   }, [reconcilePromotions, refreshRouter]);
 

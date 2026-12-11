@@ -11,6 +11,7 @@ import {
   type SalesBucket,
   type TopMover,
 } from "@/components/management/overview-panel";
+import { formatRelativeTime } from "@/components/management/overview-panel.copy";
 import { privateMetadata } from "@/components/auth/private-closed-page";
 
 export const generateMetadata = privateMetadata("admin");
@@ -54,6 +55,7 @@ export default async function AdminOverviewPage({
 
   // All dashboard dates are computed here server-side so the render stays pure.
   const now = new Date();
+  const nowIso = now.toISOString();
   const businessDay = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jerusalem",
     year: "numeric",
@@ -83,7 +85,6 @@ export default async function AdminOverviewPage({
     return (
       <OverviewPanel
         locale={safeLocale}
-        nowIso={now.toISOString()}
         kpis={emptyPanel()}
         attention={emptyPanel()}
         operations={emptyPanel()}
@@ -381,6 +382,7 @@ export default async function AdminOverviewPage({
       customerName: sale.customer_name,
       total: sale.total ?? 0,
       createdAt: sale.created_at,
+      createdAtLabel: formatRelativeTime(sale.created_at, nowIso, safeLocale),
       recordedByName: sale.recorded_by
         ? (profileNames.get(sale.recorded_by) ?? null)
         : null,
@@ -426,6 +428,11 @@ export default async function AdminOverviewPage({
             actorIsSystem: event.user_id == null,
             entityName: resolved ?? detailName,
             createdAt: event.created_at,
+            createdAtLabel: formatRelativeTime(
+              event.created_at,
+              nowIso,
+              safeLocale,
+            ),
           };
         }),
       },
@@ -436,7 +443,6 @@ export default async function AdminOverviewPage({
   return (
     <OverviewPanel
       locale={safeLocale}
-      nowIso={now.toISOString()}
       kpis={kpis}
       attention={attention}
       operations={operations}

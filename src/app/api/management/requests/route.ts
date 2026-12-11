@@ -10,6 +10,7 @@ import {
 } from "@/app/api/management/_shared";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
+import { deliverMockEmail, mockEmailEnabled } from "@/lib/email/transport";
 
 const REQUEST_STATUSES = [
   "new",
@@ -281,5 +282,29 @@ export async function PATCH(request: Request) {
   });
   if (error) return mapPostgresError(error);
 
+  if (status !== "spam" && mockEmailEnabled()) {
+    try {
+      const { data: saved } = await auth.admin
+        .from("service_requests")
+        .select("name,email,locale,status")
+        .eq("id", id)
+        .eq("status", status)
+        .abortSignal(AbortSignal.timeout(2_000))
+        .maybeSingle();
+      if (saved) {
+        await deliverMockEmail(
+          saved.email,
+          {
+            kind: "request_status_changed",
+            locale: saved.locale === "en" ? "en" : "he",
+            data: { name: saved.name, reference: id, status },
+          },
+          `request:${id}:${status}`,
+        );
+      }
+    } catch {
+      // The saved status is authoritative when mock capture is unavailable.
+    }
+  }
   return NextResponse.json({ ok: true });
 }

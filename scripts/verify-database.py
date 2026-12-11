@@ -19,6 +19,7 @@ root = pathlib.Path(__file__).resolve().parents[1]
 # Read-only linked history captured on 2026-12-05. Reconstruct its migration
 # shape in disposable PostgreSQL, then replay the security pair first.
 RELEASE_018_LAST_MIGRATION = "20261205010000"
+SERVICE_ONLY_LIMITER_MIGRATION = "20261205020000"
 RELEASE_018_PENDING = (
     "20261125100000",  # Worker request isolation must precede account privacy.
     "20261204010000",
@@ -40,6 +41,11 @@ parser.add_argument(
     "--rehearse-018-rollout",
     action="store_true",
     help="Reconstruct the 0.1.8 linked migration ledger before replaying pending migrations.",
+)
+parser.add_argument(
+    "--catalog-performance",
+    action="store_true",
+    help="Measure synthetic catalog queries and plans through local PostgREST.",
 )
 args = parser.parse_args()
 
@@ -166,19 +172,32 @@ with tempfile.TemporaryDirectory(prefix="miro-db-tests-") as directory:
             for version in RELEASE_018_PENDING:
                 apply_migration(version)
             for version in migrations:
-                if version > RELEASE_018_LAST_MIGRATION:
+                if (
+                    version > RELEASE_018_LAST_MIGRATION
+                    and version != SERVICE_ONLY_LIMITER_MIGRATION
+                ):
                     apply_migration(version)
+            # The serving app must use its private limiter before this step.
+            apply_migration(SERVICE_ONLY_LIMITER_MIGRATION)
         else:
             for version in migrations:
                 apply_migration(version)
-        runpy.run_path(str(root / "supabase/tests/pos_concurrency.py"))[
-            "verify_pos_concurrency"
-        ](sql, run)
-        runpy.run_path(str(root / "supabase/tests/optional_offers_concurrency.py"))[
-            "verify_optional_offers_concurrency"
-        ](sql, run)
-        for test in sorted((root / "supabase/tests").glob("*.sql")):
-            run(sql + ["-f", str(test)])
-            print("PASS test", test.name)
+        if args.catalog_performance:
+            runpy.run_path(str(root / "scripts/measure-catalog-database.py"))[
+                "measure_catalog_database"
+            ](root, sql, port, run)
+        else:
+            runpy.run_path(str(root / "supabase/tests/commerce_outbox_concurrency.py"))[
+                "verify_outbox_concurrency"
+            ](sql, run)
+            runpy.run_path(str(root / "supabase/tests/pos_concurrency.py"))[
+                "verify_pos_concurrency"
+            ](sql, run)
+            runpy.run_path(str(root / "supabase/tests/optional_offers_concurrency.py"))[
+                "verify_optional_offers_concurrency"
+            ](sql, run)
+            for test in sorted((root / "supabase/tests").glob("*.sql")):
+                run(sql + ["-f", str(test)])
+                print("PASS test", test.name)
     finally:
         run([str(bin_dir / "pg_ctl"), "-D", data, "-m", "fast", "stop"])

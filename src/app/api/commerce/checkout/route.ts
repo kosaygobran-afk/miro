@@ -14,7 +14,10 @@ import {
   checkRpcError,
   readCommerceJson,
 } from "@/lib/commerce/http";
-import { storeGuestCapability } from "@/lib/commerce/checkout-service";
+import {
+  canUseWorkerMockCheckout,
+  storeGuestCapability,
+} from "@/lib/commerce/checkout-service";
 import { checkoutItemsDto } from "@/lib/commerce/checkout-dto";
 
 export async function POST(request: Request) {
@@ -28,7 +31,14 @@ export async function POST(request: Request) {
     if (!parsed.success) throw new CommerceError("invalid_input");
     const client = await createServerSupabaseClient();
     const actor = await getAuthContext(client);
-    if (actor && (actor.status !== "active" || actor.role !== "customer"))
+    const mockWorker =
+      actor?.role === "worker" &&
+      actor.status === "active" &&
+      canUseWorkerMockCheckout(request);
+    if (
+      actor &&
+      (actor.status !== "active" || (actor.role !== "customer" && !mockWorker))
+    )
       throw new CommerceError("forbidden", 403);
     const admin = createAdminClient();
     const rate = await checkManagementRateLimit(
@@ -43,27 +53,32 @@ export async function POST(request: Request) {
       );
     const { locale, ...payload } = parsed.data;
     const hasOffers = payload.items.some((item) => item.offer_id !== undefined);
-    const result = await (actor ? client : admin).rpc(
-      hasOffers
-        ? actor
-          ? "commerce_create_optional_offers_intent"
-          : "commerce_create_guest_optional_offers_intent"
-        : actor
-          ? "commerce_create_intent"
-          : "commerce_create_guest_intent",
-      {
-        p_payload: {
-          ...payload,
-          items: hasOffers
-            ? payload.items
-            : payload.items.map((item) => ({
-                variant_id: item.variant_id,
-                quantity: item.quantity,
-              })),
-          channel: "website",
-        },
-      },
-    );
+    const websitePayload = {
+      ...payload,
+      items: hasOffers
+        ? payload.items
+        : payload.items.map(({ variant_id, quantity }) => ({
+            variant_id,
+            quantity,
+          })),
+      channel: "website",
+    };
+    const result =
+      mockWorker && actor
+        ? await admin.rpc("commerce_create_mock_worker_intent", {
+            p_payload: websitePayload,
+            p_actor_id: actor.user.id,
+          })
+        : await (actor ? client : admin).rpc(
+            hasOffers
+              ? actor
+                ? "commerce_create_optional_offers_intent"
+                : "commerce_create_guest_optional_offers_intent"
+              : actor
+                ? "commerce_create_intent"
+                : "commerce_create_guest_intent",
+            { p_payload: websitePayload },
+          );
     checkRpcError(result.error);
     if (!result.data?.intent?.id)
       throw new CommerceError("commerce_unavailable", 503);

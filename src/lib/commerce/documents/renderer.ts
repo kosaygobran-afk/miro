@@ -5,6 +5,7 @@ import bidiFactory from "bidi-js";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { grossVatBreakdown, percentageAmount } from "../money";
 import { formatDocumentTimestamp } from "./format";
 export { formatDocumentTimestamp } from "./format";
@@ -654,11 +655,17 @@ function drawText(
   return y;
 }
 
-async function loadFonts(): Promise<{ regular: Buffer; bold: Buffer }> {
+async function loadFonts(
+  signal?: AbortSignal,
+): Promise<{ regular: Buffer; bold: Buffer }> {
   const root = process.cwd();
   const [regular, bold] = await Promise.all([
-    readFile(join(root, "assets/fonts/commerce/NotoSansHebrew-Regular.ttf")),
-    readFile(join(root, "assets/fonts/commerce/NotoSansHebrew-Bold.ttf")),
+    readFile(join(root, "assets/fonts/commerce/NotoSansHebrew-Regular.ttf"), {
+      signal,
+    }),
+    readFile(join(root, "assets/fonts/commerce/NotoSansHebrew-Bold.ttf"), {
+      signal,
+    }),
   ]);
   return { regular, bold };
 }
@@ -675,6 +682,7 @@ async function renderLayout(
   document: FiscalDocumentSnapshot,
   layout: DocumentLayout,
   fonts: { regular: Buffer; bold: Buffer },
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
   const doc = new PDFDocument({
     size: layout === "a4" ? "A4" : [RECEIPT.width, RECEIPT.height],
@@ -695,7 +703,42 @@ async function renderLayout(
     doc.on("data", (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
     doc.once("error", reject);
     doc.once("end", () => resolve(new Uint8Array(Buffer.concat(chunks))));
+    doc.once("close", () => reject(new Error("Draft PDF rendering stopped.")));
   });
+  // The stream may fail while layout yields, before its result is awaited.
+  void completed.catch(() => {});
+  const cancel = () =>
+    doc.destroy(
+      new Error("Draft PDF rendering cancelled.", { cause: signal?.reason }),
+    );
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    await writeLayout(doc, document, layout, fonts, signal);
+    signal?.throwIfAborted();
+    doc.end();
+    return await completed;
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+    doc.destroy();
+  }
+}
+
+async function writeLayout(
+  doc: PDFKit.PDFDocument,
+  document: FiscalDocumentSnapshot,
+  layout: DocumentLayout,
+  fonts: { regular: Buffer; bold: Buffer },
+  signal?: AbortSignal,
+) {
+  let nextYieldAt = 0;
+  const checkDeadline = async () => {
+    if (!signal) return;
+    signal.throwIfAborted();
+    if (performance.now() < nextYieldAt) return;
+    // Let cancellation and deadline timers run between bounded layout steps.
+    await setImmediate(undefined, { signal });
+    nextYieldAt = performance.now() + 10;
+  };
   doc
     .registerFont("NotoRegular", fonts.regular)
     .registerFont("NotoBold", fonts.bold);
@@ -1200,6 +1243,7 @@ async function renderLayout(
   };
   if (layout === "a4") tableHeading();
   for (const item of document.items) {
+    if (signal) await checkDeadline();
     if (layout === "receipt80") {
       const fields = receiptItemFields(
         item,
@@ -1343,15 +1387,11 @@ async function renderLayout(
   );
   const paymentW = layout === "a4" ? usable - summaryW - 20 : usable;
   const paymentGap = 10;
-  const paymentH =
-    24 +
-    payments.reduce(
-      (height, fields, index) =>
-        height +
-        gridHeight(fields, paymentW, 2, 8.2) +
-        (index ? paymentGap : 0),
-      0,
-    );
+  let paymentH = 24;
+  for (const [index, fields] of payments.entries()) {
+    if (signal) await checkDeadline();
+    paymentH += gridHeight(fields, paymentW, 2, 8.2) + (index ? paymentGap : 0);
+  }
   const parallelPayments =
     layout === "a4" && payments.length > 0 && paymentH < 390;
   ensure(parallelPayments ? Math.max(summaryH, paymentH) : summaryH);
@@ -1367,6 +1407,7 @@ async function renderLayout(
     drawPaperIcon(doc, "payment", rtl ? px + paymentW - 12 : px, y + 1);
     let py = write(l.paid, rtl ? px : px + 18, y, paymentW - 18, 9, true) + 8;
     for (const [index, fields] of payments.entries()) {
+      if (signal) await checkDeadline();
       if (index > 0) {
         rule(py + 2, px, paymentW);
         py += paymentGap;
@@ -1380,6 +1421,7 @@ async function renderLayout(
       ensure(26 + gridHeight(payments[0], usable, 2, 8.2));
       heading("payment", l.paid);
       for (const [index, fields] of payments.entries()) {
+        if (signal) await checkDeadline();
         if (index > 0) {
           ensure(paymentGap + gridHeight(fields, usable, 2, 8.2));
           rule(y + 2);
@@ -1409,6 +1451,7 @@ async function renderLayout(
   }
   const pages = doc.bufferedPageRange();
   for (let index = pages.start; index < pages.start + pages.count; index++) {
+    if (signal) await checkDeadline();
     doc.switchToPage(index);
     const footerTop = doc.page.height - footerReserve + 12;
     rule(footerTop - 7);
@@ -1450,14 +1493,14 @@ async function renderLayout(
       rtl ? "left" : "right",
     );
   }
-  doc.end();
-  return completed;
 }
 
 export async function renderDraftDocument(
   input: FiscalDocumentSnapshot | ValidatedDocumentSnapshot,
   layout: DocumentLayout,
+  signal?: AbortSignal,
 ): Promise<RenderedDraftDocument> {
+  signal?.throwIfAborted();
   const validated =
     "canonicalJson" in input ? input : validateDocumentSnapshot(input);
   const document = validated.document;
@@ -1465,8 +1508,10 @@ export async function renderDraftDocument(
     throw new Error(
       "Issued and voided artifacts are immutable; retrieve the stored artifact instead of rendering again",
     );
-  const fontBytes = await loadFonts();
-  const pdfBytes = await renderLayout(document, layout, fontBytes);
+  const fontBytes = await loadFonts(signal);
+  signal?.throwIfAborted();
+  const pdfBytes = await renderLayout(document, layout, fontBytes, signal);
+  signal?.throwIfAborted();
   return {
     pdfBytes,
     accessibleHtml: accessibleHtml(document, layout),

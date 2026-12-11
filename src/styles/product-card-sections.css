@@ -302,15 +302,14 @@
 
 @media (hover: none), (pointer: coarse), (any-pointer: coarse) {
   :is(.sf-product-preview-source, .sf-moving-rail-card[data-preview-source]) {
-    touch-action: pan-y pinch-zoom;
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
   }
 
-  .sf-moving-rail-viewport[data-static]
+  .sf-moving-rail-viewport:not([data-static])
     .sf-moving-rail-card[data-preview-source] {
-    touch-action: pan-x pan-y pinch-zoom;
+    touch-action: pan-y pinch-zoom;
   }
 
   /* A long press that opens the preview must not also raise Safari's image

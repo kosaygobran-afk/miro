@@ -56,7 +56,10 @@ function harness(options = {}) {
         data: null,
         error: options.validGuest ? null : { code: "42501" },
       };
-    if (name === "commerce_start_provider_attempt")
+    if (
+      name === "commerce_start_provider_attempt" ||
+      name === "commerce_start_mock_worker_attempt"
+    )
       return { data: { attempt, replayed: !!options.replayed }, error: null };
     return { data: { state: "captured" }, error: null };
   };
@@ -87,7 +90,7 @@ function harness(options = {}) {
     },
   };
   const gateway = {
-    provider: "payplus",
+    provider: options.runtimeProvider ?? "payplus",
     capabilities: {
       hostedCard: "enabled",
       bit: "enabled",
@@ -127,7 +130,7 @@ function harness(options = {}) {
   const exports = {};
   runInNewContext(output, {
     exports,
-    process,
+    process: options.env ? { env: options.env } : process,
     Buffer,
     URL,
     Request,
@@ -147,7 +150,8 @@ function harness(options = {}) {
       if (specifier === "@/lib/request-origin")
         return {
           hasSameOrigin: (request) =>
-            request.headers.get("origin") === "https://miro.example",
+            request.headers.get("origin") ===
+            (options.origin ?? "https://miro.example"),
         };
       if (specifier === "@/app/api/management/_shared")
         return {
@@ -159,10 +163,11 @@ function harness(options = {}) {
         return {
           loadCommerceRuntime: () => ({
             gateway,
+            provider: gateway.provider,
             environment: "sandbox",
             merchantRef: "merchant",
             providerMerchantId: "page-id",
-            origin: "https://miro.example",
+            origin: options.origin ?? "https://miro.example",
           }),
         };
       return nodeRequire(specifier);
@@ -182,6 +187,81 @@ const input = {
   installments: 1,
   idempotency_key: "persisted-intent-key",
 };
+
+const mockOrigin = "http://127.0.0.1:3215";
+const workerMockEnv = {
+  NODE_ENV: "development",
+  COMMERCE_PUBLIC_CHECKOUT_ENABLED: "true",
+  COMMERCE_MOCK_WORKER_CHECKOUT_ENABLED: "true",
+};
+const mockRequest = () =>
+  new Request("http://localhost:3215/api/commerce/attempts", {
+    method: "POST",
+    headers: { origin: mockOrigin, host: "127.0.0.1:3215" },
+  });
+
+test("worker mock checkout requires explicit development opt-in and the configured mock origin", () => {
+  const local = {
+    env: workerMockEnv,
+    origin: mockOrigin,
+    runtimeProvider: "mock",
+  };
+  assert.ok(harness(local).canUseWorkerMockCheckout(mockRequest()));
+  for (const env of [
+    { COMMERCE_MOCK_WORKER_CHECKOUT_ENABLED: "false" },
+    { COMMERCE_PUBLIC_CHECKOUT_ENABLED: "false" },
+    { NODE_ENV: "production" },
+    { VERCEL: "1" },
+  ]) {
+    assert.equal(
+      harness({
+        ...local,
+        env: { ...workerMockEnv, ...env },
+      }).canUseWorkerMockCheckout(mockRequest()),
+      false,
+    );
+  }
+  assert.equal(
+    harness({ ...local, runtimeProvider: "payplus" }).canUseWorkerMockCheckout(
+      mockRequest(),
+    ),
+    false,
+  );
+  assert.equal(
+    harness({
+      ...local,
+      origin: "http://127.0.0.1:3216",
+    }).canUseWorkerMockCheckout(mockRequest()),
+    false,
+  );
+});
+
+test("worker payment attempts deny non-mock providers and altered amounts before any write", async () => {
+  const actor = { user: { id: "worker" }, role: "worker", status: "active" };
+  const options = {
+    env: workerMockEnv,
+    origin: mockOrigin,
+    actor,
+    intent: { channel: "website", customer_id: actor.user.id },
+  };
+  const real = harness(options);
+  await assert.rejects(real.startHostedCheckout(mockRequest(), input), {
+    code: "forbidden",
+  });
+  assert.equal(real.calls.length, 0);
+  const mock = harness({ ...options, runtimeProvider: "mock" });
+  await assert.rejects(
+    mock.startHostedCheckout(mockRequest(), { ...input, amount_agorot: 1 }),
+    { code: "invalid_input" },
+  );
+  assert.equal(mock.calls.length, 0);
+  assert.equal(
+    (await mock.startHostedCheckout(mockRequest(), input)).state,
+    "pending",
+  );
+  assert.equal(mock.calls[0].payload.p_payload.provider, "mock");
+  assert.equal(mock.calls[0].name, "commerce_start_mock_worker_attempt");
+});
 
 test("hosted request is persisted before remote creation and binding; replay never creates again", async () => {
   const fresh = harness();

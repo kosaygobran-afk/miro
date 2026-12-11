@@ -71,3 +71,21 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test --config=playwright.recovery.config.ts
+      - name: Storefront, checkout and accessibility
+        env:
+          MIRO_SIM_PORT: 3210
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:3210
+          PLAYWRIGHT_REUSE: "1"
+        run: |
+          mkdir -p test-results
+          node scripts/ios-simulator/index.mjs serve --production >test-results/storefront-fixture.log 2>&1 &
+          fixture_pid=$!
+          trap 'kill "$fixture_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 60 --retry-delay 4 \
+            --retry-all-errors --max-time 6 "$PLAYWRIGHT_BASE_URL/api/health"; then
+            cat test-results/storefront-fixture.log
+            exit 1
+          fi
+          npx playwright test tests/smoke.spec.ts tests/store-cart.spec.ts tests/store-shopping-preview.spec.ts \
+            --grep 'renders with locale metadata|home pages pass automated accessibility|continues from cart|submits a validated checkout request|cart and checkout pass automated accessibility|guest wishlist survives|guest pickup sends' \
+            --workers=1 --timeout=90000 --output=test-results/playwright-storefront

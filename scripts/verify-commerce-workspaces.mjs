@@ -511,6 +511,14 @@ try {
     ),
     "UI expense was not persisted through Next API and PostgreSQL",
   );
+  const expenseReport = await page.request.get(
+    `${base}/api/management/commerce/report?from=2026-10-06&to=2026-10-06`,
+  );
+  assert.equal(expenseReport.status(), 200, await expenseReport.text());
+  const { summary } = await expenseReport.json();
+  assert.equal(summary.timezone, "Asia/Jerusalem");
+  assert.equal(summary.expenses_gross_agorot, 17700);
+  assert.equal(summary.orders_total_agorot, 0);
   // Keep persisted floating-tool state from the POS checks out of the cash workflow.
   const cashPage = await browser.newPage({
     viewport: { width: 1440, height: 900 },
@@ -576,6 +584,7 @@ try {
     exercisedFlows: [
       "POS mobile workspace launch and fullscreen enter/exit",
       "expense draft browser UI → Next API → PostgreSQL",
+      "date-filtered report reads the combined 17700-agorot expenses",
       "cash signed correction browser UI → Next API → PostgreSQL",
       "idempotent expense payment API replay",
       "unauthenticated write denied",

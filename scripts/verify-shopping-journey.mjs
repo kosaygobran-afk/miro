@@ -91,6 +91,30 @@ async function waitFor(predicate, description) {
     .toBe(true);
 }
 
+async function waitForSettledRoute(page) {
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-motion-ready",
+    "true",
+  );
+  await expect(page.locator('[data-route-loading="true"]')).toHaveCount(0);
+}
+
+async function expectCheckout(page, locale, emptyCheckout = false) {
+  const headings =
+    locale === "en"
+      ? { request: "Checkout request", empty: "Your cart is empty" }
+      : { request: "בקשת הזמנה", empty: "סל הקניות ריק" };
+  const checkout = page.locator(
+    '.sf-checkout-page:not([data-route-loading="true"])',
+  );
+  await expect(
+    checkout.getByRole("heading", {
+      name: emptyCheckout ? headings.empty : headings.request,
+    }),
+  ).toBeVisible();
+  await waitForSettledRoute(page);
+}
+
 async function browseAndAdd(page, locale, variantId) {
   const english = locale === "en";
   const productName = english ? "Review camera" : "מצלמת בדיקה";
@@ -98,10 +122,7 @@ async function browseAndAdd(page, locale, variantId) {
   const searchTerm = english ? "Review camera" : "מצלמת בדיקה";
 
   await page.goto(`${base}/${locale}`, { waitUntil: "domcontentloaded" });
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-motion-ready",
-    "true",
-  );
+  await waitForSettledRoute(page);
   const search = page.getByRole("searchbox", {
     name: english
       ? "Search products or categories"
@@ -130,9 +151,11 @@ async function browseAndAdd(page, locale, variantId) {
   await page.locator(`a[href="${categoryHref}"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`${locale}/store/shopping-review`));
   await expect(page.locator("h1")).toHaveText(categoryName);
+  await waitForSettledRoute(page);
   await page.locator('a[href*="/review-camera"]').first().click();
   await expect(page).toHaveURL(new RegExp(`${locale}/store/.*/review-camera`));
   await expect(page.getByRole("heading", { name: productName })).toBeVisible();
+  await waitForSettledRoute(page);
 
   const variant = page.locator(`input[type="radio"][value="${variantId}"]`);
   await variant.focus();
@@ -155,9 +178,10 @@ async function browseAndAdd(page, locale, variantId) {
   await expect(
     page.getByText(english ? "Camera mount" : "מתאם חיבור"),
   ).toBeVisible();
+  await waitForSettledRoute(page);
 }
 
-async function signIn(page, locale, actor) {
+async function signIn(page, locale, actor, { emptyCheckout = false } = {}) {
   const authTrace = [];
   const failures = [];
   page.on("request", (request) => {
@@ -182,10 +206,7 @@ async function signIn(page, locale, actor) {
   await page.goto(`${base}/${locale}/login?next=checkout`, {
     waitUntil: "domcontentloaded",
   });
-  await expect(page.locator("html")).toHaveAttribute(
-    "data-motion-ready",
-    "true",
-  );
+  await waitForSettledRoute(page);
   await page.locator('input[name="email"]').fill(actor.email);
   await page.locator('input[name="password"]').fill(password);
   const formState = await page.evaluate(() => {
@@ -223,11 +244,7 @@ async function signIn(page, locale, actor) {
     );
   }
   if (actor.id !== actors.admin.id)
-    await expect(
-      page.getByRole("heading", {
-        name: locale === "en" ? "Checkout request" : "בקשת הזמנה",
-      }),
-    ).toBeVisible();
+    await expectCheckout(page, locale, emptyCheckout);
 }
 
 async function fillCheckout(page, locale, { name, email, phone, delivery }) {
@@ -281,6 +298,7 @@ async function submitCheckout(
       .click();
     await page.waitForURL((url) => url.pathname === `/${locale}/checkout`);
   }
+  await expectCheckout(page, locale);
   const submitLabel = await fillCheckout(page, locale, payload);
   if (loseFirstResponse) {
     let first = true;
@@ -625,7 +643,7 @@ try {
   });
   const other = await otherContext.newPage();
   other.on("pageerror", (error) => pageErrors.push(error.message));
-  await signIn(other, "en", actors.other);
+  await signIn(other, "en", actors.other, { emptyCheckout: true });
   const isolatedShopping = await other.evaluate(async () => {
     const response = await fetch("/api/account/shopping", {
       cache: "no-store",
@@ -651,7 +669,7 @@ try {
   });
   const worker = await workerContext.newPage();
   worker.on("pageerror", (error) => pageErrors.push(error.message));
-  await signIn(worker, "he", actors.worker);
+  await signIn(worker, "he", actors.worker, { emptyCheckout: true });
   await browseAndAdd(worker, "he", defaultVariant);
   const workerId = await submitCheckout(worker, "he", {
     name: "Fixture Worker",
@@ -709,6 +727,7 @@ try {
   await admin.goto(`${base}/en/admin/requests?status=new`, {
     waitUntil: "domcontentloaded",
   });
+  await waitForSettledRoute(admin);
   const managementResult = await admin.evaluate(async () => {
     const response = await fetch(
       "/api/management/requests?source=checkout_page&limit=100",
@@ -733,6 +752,9 @@ try {
       managedIds.has(id),
       `management queue is missing checkout request ${id}`,
     );
+  await expect(
+    admin.getByText("Fixture Customer", { exact: true }),
+  ).toBeVisible();
   const patchResult = await admin.evaluate(async (id) => {
     const response = await fetch("/api/management/requests", {
       method: "PATCH",
@@ -743,19 +765,21 @@ try {
   }, customerRequestId);
   assert.equal(patchResult.status, 200, JSON.stringify(patchResult.body));
   assert.equal(requestRecord(customerRequestId).status, "in_progress");
-  await expect(
-    admin.getByText("Fixture Customer", { exact: true }),
-  ).toBeVisible();
   await adminContext.close();
   process.stdout.write("PASS management visibility and staff status update\n");
 
-  const totalRequests = sqlJson(
-    "select count(*) from public.service_requests where source='checkout_page';",
+  const checkoutRequestIds = sqlJson(
+    "select coalesce(json_agg(id), '[]'::json)::text from public.service_requests where source='checkout_page';",
   );
+  assert.equal(checkoutRequestIds.length, 7);
+  for (const id of checkoutRequestIds) {
+    const record = requestRecord(id);
+    assert.equal(record.audit_count, 1, `Checkout ${id} creation audit count`);
+    assert.equal(record.metadata.checkout.payment_collected, false);
+  }
   const paymentRecords = sqlJson(
     "select json_build_object('orders',(select count(*) from public.orders),'attempts',(select count(*) from public.payment_attempts))::text;",
   );
-  assert.equal(totalRequests, 7);
   assert.deepEqual(
     paymentRecords,
     { orders: 0, attempts: 0 },

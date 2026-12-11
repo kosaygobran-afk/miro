@@ -15,6 +15,7 @@ import {
 } from "@/lib/catalog/product-options-cart-server";
 import { CommerceError, readCommerceJson } from "@/lib/commerce/http";
 import { getTrustedClientIp } from "@/lib/trusted-ingress";
+import { deliverMockEmail } from "@/lib/email/transport";
 
 const SOURCE_VALUES = [
   "contact_page",
@@ -439,6 +440,11 @@ export async function POST(request: NextRequest) {
               : {}),
         });
       }
+      const subtotalMinor = verifiedCart.reduce(
+        (total, item) =>
+          total + Math.round(item.unitPrice * 100) * item.quantity,
+        0,
+      );
       const saved = await admin.rpc("record_checkout_request", {
         ...submission,
         p_rate_limit_key: rateLimitKey,
@@ -448,12 +454,7 @@ export async function POST(request: NextRequest) {
             cart: verifiedCart,
             fulfillment,
             ...(data.shipping ? { shipping: data.shipping } : {}),
-            estimated_subtotal:
-              verifiedCart.reduce(
-                (total, item) =>
-                  total + Math.round(item.unitPrice * 100) * item.quantity,
-                0,
-              ) / 100,
+            estimated_subtotal: subtotalMinor / 100,
             payment_collected: false,
           },
         },
@@ -461,6 +462,20 @@ export async function POST(request: NextRequest) {
       if (saved.error) return requestWriteFailure(saved.error, locale);
       if (typeof saved.data !== "string")
         return failureResponse("unavailable", 503, locale);
+      await deliverMockEmail(
+        data.email,
+        {
+          kind: "checkout_recorded",
+          locale,
+          data: {
+            name: data.name,
+            reference: saved.data,
+            totalMinor: subtotalMinor,
+            currency: "ILS",
+          },
+        },
+        `checkout:${saved.data}`,
+      );
       return NextResponse.json({ ok: true, requestId: saved.data });
     }
 
@@ -481,6 +496,18 @@ export async function POST(request: NextRequest) {
     if (error) return requestWriteFailure(error, locale);
     if (typeof requestId !== "string")
       return failureResponse("unavailable", 503, locale);
+    await deliverMockEmail(
+      data.email,
+      {
+        kind:
+          data.source === "contact_page"
+            ? "support_received"
+            : "enquiry_received",
+        locale,
+        data: { name: data.name, reference: requestId },
+      },
+      `enquiry:${requestId}`,
+    );
     return NextResponse.json({ ok: true, requestId });
   } catch (error) {
     console.error("Enquiry submission failed", error);

@@ -126,6 +126,7 @@ export function RelatedProductsRail({
     let position = rtl ? -node.scrollLeft : node.scrollLeft;
     if (track.current) track.current.style.willChange = "transform";
     const tick = (time: number) => {
+      if (node.hasAttribute("data-rail-pressing")) return;
       if (!document.hidden && previous) {
         const max = node.scrollWidth - node.clientWidth;
         const offset = position;

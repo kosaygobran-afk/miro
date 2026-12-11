@@ -113,7 +113,7 @@ function showSimulator() {
   }
 }
 
-async function serve() {
+async function serve(production = false) {
   assert.ok(
     Number.isInteger(Number(port)) &&
       Number(port) >= 1024 &&
@@ -149,51 +149,69 @@ async function serve() {
         `${anchor}\n  turbopack: { root: ${JSON.stringify(resolve(root))} },`,
       ),
     );
+    if (production) {
+      // Safari attempts to upgrade ordinary HTTP loopback assets. Adjust only
+      // this disposable snapshot, which has no TLS listener or public ingress.
+      const policyPath = join(app, "src/lib/security-policy.ts");
+      const policy = await readFile(policyPath, "utf8");
+      const upgrade =
+        '    ...(development ? [] : ["upgrade-insecure-requests"]),\n';
+      assert.equal(
+        policy.split(upgrade).length,
+        2,
+        "Check the fixture's CSP adjustment.",
+      );
+      await writeFile(policyPath, policy.replace(upgrade, ""));
+    }
     backend = await startFixture();
     const env = Object.fromEntries(
       ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"]
         .filter((key) => process.env[key] !== undefined)
         .map((key) => [key, process.env[key]]),
     );
-    const web = spawn(
-      process.execPath,
-      [
-        join(root, "node_modules/next/dist/bin/next"),
-        "dev",
-        "--hostname",
-        "127.0.0.1",
-        "--port",
-        port,
-      ],
-      {
-        cwd: app,
-        stdio: "inherit",
-        env: {
-          ...env,
-          NEXT_TELEMETRY_DISABLED: "1",
-          NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${port}`,
-          NEXT_PUBLIC_SUPABASE_URL: backend.origin,
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-            "sb_publishable_simulator_fixture",
-          SUPABASE_SECRET_KEY: "sb_secret_simulator_fixture",
+    const next = async (args) => {
+      const child = spawn(
+        process.execPath,
+        [join(root, "node_modules/next/dist/bin/next"), ...args],
+        {
+          cwd: app,
+          stdio: "inherit",
+          env: {
+            ...env,
+            NEXT_TELEMETRY_DISABLED: "1",
+            NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${port}`,
+            NEXT_PUBLIC_SUPABASE_URL: backend.origin,
+            NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
+              "sb_publishable_simulator_fixture",
+            SUPABASE_SECRET_KEY: "sb_secret_simulator_fixture",
+          },
         },
-      },
-    );
-    const stop = () => web.kill("SIGTERM");
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-    try {
-      console.log(
-        `MIRO fixture http://127.0.0.1:${port} · synthetic backend ${backend.origin}`,
       );
-      const [code, signal] = await once(web, "exit");
-      if (code) process.exitCode = code;
-      else if (signal && !["SIGINT", "SIGTERM"].includes(signal))
-        process.exitCode = 1;
-    } finally {
-      process.off("SIGINT", stop);
-      process.off("SIGTERM", stop);
-    }
+      const stop = () => child.kill("SIGTERM");
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+      try {
+        const [code, signal] = await once(child, "exit");
+        if (code) process.exitCode = code;
+        else if (signal && !["SIGINT", "SIGTERM"].includes(signal))
+          process.exitCode = 1;
+        return code;
+      } finally {
+        process.off("SIGINT", stop);
+        process.off("SIGTERM", stop);
+      }
+    };
+    console.log(
+      `MIRO ${production ? "production " : ""}fixture http://127.0.0.1:${port} · synthetic backend ${backend.origin}`,
+    );
+    if (production && (await next(["build"])) !== 0) return;
+    await next([
+      production ? "start" : "dev",
+      "--hostname",
+      "127.0.0.1",
+      "--port",
+      port,
+    ]);
   } finally {
     backend?.close();
     await rm(app, { recursive: true, force: true });
@@ -350,7 +368,7 @@ async function main() {
     case "show":
       return showSimulator();
     case "serve":
-      return serve();
+      return serve(argument === "--production");
     case "open":
       sim("openurl", device().udid, safariUrl(argument));
       return;
@@ -373,14 +391,17 @@ async function main() {
       await mkdir(outputDir, { recursive: true });
       const evidence = await mkdtemp(join(outputDir, "storefront-"));
       console.log(`Storefront evidence ${evidence}`);
-      return verifyStorefront(udid, origin, evidence);
+      return verifyStorefront(udid, origin, evidence, {
+        shopping: argument === "--shopping",
+        locale: process.env.MIRO_SIM_LOCALE,
+      });
     }
     case "shutdown":
       sim("shutdown", device(argument).udid);
       return;
     case "help":
       console.log(
-        "npm run simulator -- doctor|list|boot [UDID]|show|serve|open [/he]|inspect [/he]|screenshot [name.png]|smoke|storefront|shutdown [UDID]",
+        "npm run simulator -- doctor|list|boot [UDID]|show|serve [--production]|open [/he]|inspect [/he]|screenshot [name.png]|smoke|storefront [--shopping]|shutdown [UDID]",
       );
       return;
     default:

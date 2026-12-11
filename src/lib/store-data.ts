@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createPublicServerClient } from "@/lib/supabase/public-server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -40,6 +41,92 @@ const navigationCategoriesSchema = z.array(
 
 type NavigationCategory = z.infer<typeof navigationCategoriesSchema>[number];
 
+const CATALOG_PAGE_SIZE = 1_000;
+const CATALOG_PAGES_PER_BATCH = 3;
+const incompleteCatalogRows = {
+  data: null,
+  error: { code: "catalog_incomplete", message: "Incomplete catalog read" },
+};
+
+type CatalogRowsResult<Row> = {
+  data: Row[] | null;
+  error: { code: string; message: string } | null;
+  count: number | null;
+};
+
+async function readCatalogRows<Row>(
+  query: (options: { count?: "exact" }) => {
+    range: (
+      from: number,
+      to: number,
+    ) => {
+      abortSignal: (signal: AbortSignal) => PromiseLike<CatalogRowsResult<Row>>;
+    };
+  },
+  identity: keyof Row,
+  signal: AbortSignal,
+) {
+  if (signal.aborted) return incompleteCatalogRows;
+  const first = await query({ count: "exact" })
+    .range(0, CATALOG_PAGE_SIZE - 1)
+    .abortSignal(signal);
+  if (first.error) return { data: null, error: first.error };
+  const total = first.count;
+  if (
+    signal.aborted ||
+    !Array.isArray(first.data) ||
+    total === null ||
+    !Number.isSafeInteger(total) ||
+    total < 0
+  ) {
+    return incompleteCatalogRows;
+  }
+  if (!total && !first.data.length) return { data: [], error: null };
+
+  // The Data API can cap a successful response below the requested range.
+  // Count once and use the observed first page size for the remaining reads.
+  const pageSize = Math.min(CATALOG_PAGE_SIZE, first.data.length);
+  if (!pageSize) return incompleteCatalogRows;
+  const rows: Row[] = [];
+  const seen = new Set<string>();
+  const append = (result: CatalogRowsResult<Row>) => {
+    if (
+      result.error ||
+      !Array.isArray(result.data) ||
+      result.data.length !== Math.min(pageSize, total - rows.length)
+    ) {
+      return false;
+    }
+    for (const row of result.data) {
+      const key = row[identity];
+      if (typeof key !== "string" || seen.has(key)) return false;
+      seen.add(key);
+      rows.push(row);
+    }
+    return true;
+  };
+  if (!append(first)) return incompleteCatalogRows;
+
+  while (rows.length < total) {
+    if (signal.aborted) return incompleteCatalogRows;
+    const batch = [];
+    for (
+      let offset = rows.length;
+      offset < total && batch.length < CATALOG_PAGES_PER_BATCH;
+      offset += pageSize
+    ) {
+      batch.push(
+        query({})
+          .range(offset, Math.min(offset + pageSize, total) - 1)
+          .abortSignal(signal),
+      );
+    }
+    const results = await Promise.all(batch);
+    if (signal.aborted || !results.every(append)) return incompleteCatalogRows;
+  }
+  return { data: rows, error: null };
+}
+
 // Public bilingual labels are safe to reuse across requests while an outage
 // prevents revalidation. Products, stock and prices are never kept here.
 let lastKnownNavigation: NavigationCategory[] | null = null;
@@ -49,12 +136,19 @@ let lastKnownNavigation: NavigationCategory[] | null = null;
 const readStoreNavigationCategories = cachePublicPresentation(
   PUBLIC_STORE_NAVIGATION_TAG,
   async () => {
-    const { data, error } = await createPublicServerClient()
-      .from("categories")
-      .select("slug, name_he, name_en")
-      .eq("is_active", true)
-      .is("parent_id", null)
-      .order("sort_order", { ascending: true });
+    const client = createPublicServerClient();
+    const { data, error } = await readCatalogRows(
+      (options) =>
+        client
+          .from("categories")
+          .select("slug, name_he, name_en", options)
+          .eq("is_active", true)
+          .is("parent_id", null)
+          .order("sort_order", { ascending: true })
+          .order("slug", { ascending: true }),
+      "slug",
+      AbortSignal.timeout(6_000),
+    );
     if (error) throw error;
     return navigationCategoriesSchema.parse(data);
   },
@@ -254,6 +348,70 @@ function getProductIcon(categoryKey: string) {
   return iconMap[categoryKey] ?? "shieldCheck";
 }
 
+const catalogPromotionSchema = z.object({
+  product_id: z.string(),
+  variant_id: z.null().optional(),
+  promotion_type: z.enum(["percent", "fixed"]),
+  value: z.number().positive(),
+  compare_at_price: z.number().nullable().optional(),
+  is_active: z.literal(true),
+  scheduled_from: z.string().nullable(),
+  scheduled_until: z.string().nullable(),
+});
+
+async function getCatalogPromotions(
+  client: SupabaseClient,
+  signal: AbortSignal,
+) {
+  const rpc = await client
+    .rpc("get_visible_product_promotions")
+    .abortSignal(signal);
+  let result: {
+    data: unknown;
+    error: { code: string; message: string } | null;
+  } = rpc;
+  let legacyProductOnly = false;
+  if (result.error?.code === "PGRST202") {
+    const columns =
+      "id, product_id, promotion_type, value, compare_at_price, is_active, scheduled_from, scheduled_until";
+    const readPromotions = (
+      projection: typeof columns | `${typeof columns}, variant_id`,
+    ) =>
+      readCatalogRows(
+        (options) =>
+          client
+            .from("product_public_promotions")
+            // The legacy schemas disagree on variant_id. Only the stable row
+            // ID is needed for paging; the promotion parser validates the rest.
+            .select<typeof projection, { id: string }>(projection, options)
+            .order("id", { ascending: true }),
+        "id",
+        signal,
+      );
+    result = await readPromotions(`${columns}, variant_id`);
+    legacyProductOnly =
+      result.error?.code === "42703" &&
+      result.error.message.includes("variant_id");
+    if (legacyProductOnly) {
+      result = await readPromotions(columns);
+    }
+  }
+
+  if (result.error?.code === "catalog_incomplete") throw result.error;
+  if (result.error || !Array.isArray(result.data)) return [];
+  return result.data.flatMap((row: unknown) => {
+    const promotion = catalogPromotionSchema.safeParse(row);
+    // The product price and its consumers share one product-wide promotion.
+    if (
+      !promotion.success ||
+      (!legacyProductOnly && promotion.data.variant_id !== null)
+    ) {
+      return [];
+    }
+    return [promotion.data];
+  });
+}
+
 // React.cache only deduplicates this work during one server render. It never
 // shares cookie-bound catalogue rows or role pricing between visitors.
 const getCatalogRows = cache(async (anonymous: boolean) => {
@@ -270,64 +428,100 @@ const getCatalogRows = cache(async (anonymous: boolean) => {
     variantsResult,
     imagesResult,
     badgesResult,
-    promotionsResult,
+    promotions,
     railItemsResult,
     inventoryDefaults,
   ] = await Promise.all([
-    supabase
-      .from("categories")
-      .select("id, slug, name_he, name_en, sort_order, parent_id")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .abortSignal(signal),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("categories")
+          .select("id, slug, name_he, name_en, sort_order, parent_id", options)
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
     // Storefront merchandising is deployed independently of the core
     // catalog. Keep this projection optional so an older database can still
     // serve products while the additive migration is being rolled out.
-    supabase
-      .from("categories")
-      .select("id, icon_image_url")
-      .abortSignal(signal),
-    supabase
-      .from("products")
-      .select(
-        "id, slug, category_id, subcategory_id, name_he, name_en, short_description_he, short_description_en, description_he, description_en, price, image_url, is_active, is_featured, brand, model_number, specifications, warranty_he, warranty_en, status, out_of_stock_policy, expected_restock_date, tracking_mode, seo_title_he, seo_title_en, seo_description_he, seo_description_en, sort_order, tags",
-      )
-      .eq("status", "active")
-      .order("is_featured", { ascending: false })
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false })
-      .abortSignal(signal),
-    supabase
-      .from("product_variants")
-      .select(
-        "id, product_id, sku, barcode, color_he, color_en, color_hex, price_override, is_default, is_active, stock_qty, low_stock_threshold",
-      )
-      .eq("is_active", true)
-      .abortSignal(signal),
-    supabase
-      .from("product_images")
-      .select(
-        "id, product_id, image_url, alt_he, alt_en, sort_order, variant_id",
-      )
-      .order("sort_order", { ascending: true })
-      .abortSignal(signal),
-    supabase
-      .from("product_promo_badges")
-      .select(
-        "id, product_id, badge_type_id, priority, scheduled_from, scheduled_until, promo_badge_types(key, label_he, label_en, shape, tone, icon_name, is_active)",
-      )
-      .abortSignal(signal),
-    supabase
-      .from("product_public_promotions")
-      .select(
-        "id, product_id, promotion_type, value, compare_at_price, is_active, scheduled_from, scheduled_until",
-      )
-      .abortSignal(signal),
-    supabase
-      .from("storefront_rail_items")
-      .select("product_id, sort_order")
-      .order("sort_order", { ascending: true })
-      .abortSignal(signal),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("categories")
+          .select("id, icon_image_url", options)
+          .eq("is_active", true)
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("products")
+          .select(
+            "id, slug, category_id, subcategory_id, name_he, name_en, short_description_he, short_description_en, description_he, description_en, price, image_url, is_active, is_featured, brand, model_number, specifications, warranty_he, warranty_en, status, out_of_stock_policy, expected_restock_date, tracking_mode, seo_title_he, seo_title_en, seo_description_he, seo_description_en, sort_order, tags",
+            options,
+          )
+          .eq("status", "active")
+          .order("is_featured", { ascending: false })
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("product_variants")
+          .select(
+            "id, product_id, sku, barcode, color_he, color_en, color_hex, price_override, is_default, is_active, stock_qty, low_stock_threshold",
+            options,
+          )
+          .eq("is_active", true)
+          .order("created_at", { ascending: true })
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("product_images")
+          .select(
+            "id, product_id, image_url, alt_he, alt_en, sort_order, variant_id",
+            options,
+          )
+          .order("sort_order", { ascending: true })
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("product_promo_badges")
+          .select(
+            "id, product_id, badge_type_id, priority, scheduled_from, scheduled_until, promo_badge_types(key, label_he, label_en, shape, tone, icon_name, is_active)",
+            options,
+          )
+          .order("id", { ascending: true }),
+      "id",
+      signal,
+    ),
+    getCatalogPromotions(supabase, signal),
+    readCatalogRows(
+      (options) =>
+        supabase
+          .from("storefront_rail_items")
+          .select("product_id, sort_order", options)
+          .order("sort_order", { ascending: true })
+          .order("product_id", { ascending: true }),
+      "product_id",
+      signal,
+    ),
     getInventoryDefaults(signal),
   ]);
 
@@ -338,7 +532,7 @@ const getCatalogRows = cache(async (anonymous: boolean) => {
     variantsResult,
     imagesResult,
     badgesResult,
-    promotionsResult,
+    promotions,
     railItemsResult,
     inventoryDefaults,
   };
@@ -349,11 +543,16 @@ const getRolePrices = cache(async (role: UserRole, anonymous: boolean) => {
   const supabase = anonymous
     ? createPublicServerClient()
     : await createServerSupabaseClient();
-  const { data, error } = await supabase
-    .from("product_prices")
-    .select("product_id, price")
-    .eq("role", role)
-    .abortSignal(AbortSignal.timeout(CATALOG_TIMEOUT_MS));
+  const { data, error } = await readCatalogRows(
+    (options) =>
+      supabase
+        .from("product_prices")
+        .select("product_id, price", options)
+        .eq("role", role)
+        .order("product_id", { ascending: true }),
+    "product_id",
+    AbortSignal.timeout(CATALOG_TIMEOUT_MS),
+  );
   if (error) return null;
   return new Map<string, number>(
     (data ?? []).map((price) => [price.product_id, Number(price.price)]),
@@ -428,7 +627,7 @@ export async function getStoreCatalog(
       variantsResult,
       imagesResult,
       badgesResult,
-      promotionsResult,
+      promotions,
       railItemsResult,
       inventoryDefaults,
     } = rows;
@@ -527,20 +726,17 @@ export async function getStoreCatalog(
     }
 
     // Build promotion map by product_id
-    const promotionsByProduct = new Map<string, PublicPromotion | null>();
-    for (const promo of promotionsResult.data ?? []) {
+    const promotionsByProduct = new Map<string, PublicPromotion>();
+    for (const promo of promotions) {
       if (
-        promo.is_active &&
+        !promotionsByProduct.has(promo.product_id) &&
         (promo.scheduled_from === null || promo.scheduled_from <= now) &&
         (promo.scheduled_until === null || promo.scheduled_until >= now)
       ) {
         promotionsByProduct.set(promo.product_id, {
-          type: promo.promotion_type as "percent" | "fixed",
-          value: Number(promo.value),
-          compareAtPrice:
-            promo.compare_at_price !== null
-              ? Number(promo.compare_at_price)
-              : null,
+          type: promo.promotion_type,
+          value: promo.value,
+          compareAtPrice: promo.compare_at_price ?? null,
         });
       }
     }

@@ -82,6 +82,7 @@ export function formatPercent(value: number, locale: Locale): string {
 
 export function formatDateTime(iso: string, locale: Locale): string {
   return new Date(iso).toLocaleString(locale === "he" ? "he-IL" : "en-IL", {
+    timeZone: "Asia/Jerusalem",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

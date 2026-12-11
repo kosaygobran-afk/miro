@@ -29,10 +29,10 @@ MIRO has a live storefront and a checkout-request workflow. Customers can send a
 
 ## What engineering still owes
 
-- Fix the local job-runner test cancellation. A repeat clean test run passed 535 cases and cancelled the two remaining cases. The engineering handoff records how to reproduce it.
-- Complete the full management, POS, expenses, reports, refunds and document acceptance across supported devices. The current POS and request-only checkout have disposable software evidence and still need the corresponding rollout and hardware checks.
-- Add product-by-product catalog findings and editor links. The existing report returns totals. Finish the broader accessibility, locale, performance and large-catalog checks.
-- Finish the mock-only transactional email workflow and its retry handling. The app currently has three bilingual templates and an in-memory mock. Real email and delivery monitoring require the approved sender/provider workflow.
-- Worker pricing works for checkout requests. Worker online payments, real provider certification, settlement ingestion and reconciliation, and hosted queue resilience remain open. Fiscal signing, allocation, official issuance and any unsupported payment features need separate engineering and approval. [Engineering handoff](NEXT_ENGINEERING_HANDOFF.md) · [Integration readiness](INTEGRATION_READINESS.md)
+- The combined Node 22 suite passed all 562 cases, including the previously cancelled outbox tests. Operations still needs hosted scheduling, queue monitoring and alerting. [Project status](../PROJECT_STATUS.md)
+- Complete the management, POS, expense, report, refund and document cases still listed in the acceptance reports. Schedule the hardware and physical-device work with QA. [Management and POS evidence](MANAGEMENT_WORKSPACE_ACCEPTANCE.md) · [iOS acceptance](IOS_ACCEPTANCE.md)
+- Review `npm run audit:catalog -- --details` with the catalog owner. It reports specific product records and localized editor links. Keep data corrections in the authorized catalog workflow. [Current acceptance matrix](CURRENT_ACCEPTANCE_MATRIX.md)
+- Bilingual mock event hooks have local evidence. Confirm the approved sender, actual delivery and permission to configure real SMTP before public use. [Integration readiness](INTEGRATION_READINESS.md)
+- Worker pricing passed for the request-only path and the disposable mock flow. Real provider certification, settlement ingestion, reconciliation and worker payment activation still require review. Fiscal signing, allocation and official issuance remain separate decisions. [Engineering handoff](NEXT_ENGINEERING_HANDOFF.md)
 
 Record sign-off with a date, owner, environment and evidence link. Review the request-only pilot and commercial activation as separate decisions.

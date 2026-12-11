@@ -21,9 +21,20 @@ async function webdriver(base, path, method = "GET", body, timeout = 30_000) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(timeout),
   });
+  // The session may already be gone after Safari loses its WebContent process.
+  if (
+    method === "DELETE" &&
+    response.status === 404 &&
+    /^\/session\/[^/]+$/.test(path)
+  )
+    return null;
   const { value } = await response.json();
-  if (!response.ok)
-    throw new Error(value?.message || `WebDriver HTTP ${response.status}`);
+  if (!response.ok) {
+    const endpoint = path.replace(/^\/session\/[^/]+/, "/session/<id>");
+    throw new Error(
+      `Safari WebDriver ${method} ${endpoint}: ${value?.message || `HTTP ${response.status}`}`,
+    );
+  }
   return value;
 }
 

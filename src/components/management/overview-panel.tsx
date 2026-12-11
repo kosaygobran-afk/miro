@@ -28,7 +28,6 @@ import { PageHeader } from "@/components/management/ui/page-header";
 import {
   activitySentence,
   formatCurrency,
-  formatRelativeTime,
   overviewCopy,
   t,
 } from "./overview-panel.copy";
@@ -62,6 +61,7 @@ export type RecentSale = {
   customerName: string | null;
   total: number;
   createdAt: string;
+  createdAtLabel: string;
   recordedByName: string | null;
 };
 
@@ -74,6 +74,7 @@ export type ActivityEntry = {
   actorIsSystem: boolean;
   entityName: string | null;
   createdAt: string;
+  createdAtLabel: string;
 };
 
 export type PanelState<T> = {
@@ -84,8 +85,6 @@ export type PanelState<T> = {
 
 export type OverviewPanelProps = {
   locale: Locale;
-  /** Server-computed render time (ISO) for stable relative timestamps. */
-  nowIso: string;
   kpis: PanelState<{ today: SalesBucket; month: SalesBucket }>;
   attention: PanelState<AttentionData>;
   operations: PanelState<{
@@ -108,7 +107,6 @@ function PanelError({ locale }: { locale: Locale }) {
 
 export function OverviewPanel({
   locale,
-  nowIso,
   kpis,
   attention,
   operations,
@@ -400,7 +398,9 @@ export function OverviewPanel({
                       </td>
                     ) : null}
                     <td>
-                      {formatRelativeTime(sale.createdAt, nowIso, locale)}
+                      <time dateTime={sale.createdAt}>
+                        {sale.createdAtLabel}
+                      </time>
                     </td>
                   </tr>
                 ))}
@@ -450,7 +450,7 @@ export function OverviewPanel({
                         className={styles.activityTime}
                         dateTime={event.createdAt}
                       >
-                        {formatRelativeTime(event.createdAt, nowIso, locale)}
+                        {event.createdAtLabel}
                       </time>
                     </li>
                   );

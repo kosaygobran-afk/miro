@@ -30,6 +30,16 @@ runInNewContext(
   ),
   { exports: routes },
 );
+const pricing = {};
+runInNewContext(
+  compile(
+    await readFile(
+      new URL("../../src/lib/catalog/pricing.ts", import.meta.url),
+      "utf8",
+    ),
+  ),
+  { exports: pricing },
+);
 const cacheSource = compile(
   await readFile(
     new URL("../../src/lib/public-presentation-cache.ts", import.meta.url),
@@ -112,6 +122,14 @@ function harness({
             assert.ok(publicRead, "VAT reads use the anonymous client");
             return { data: request.vatRate ?? null, error: request.vatError };
           }
+          if (name === "get_visible_product_promotions") {
+            request.promotionReaders ??= [];
+            request.promotionReaders.push(publicRead ? "public" : "session");
+            return {
+              data: request.visiblePromotions ?? [],
+              error: request.promotionError ?? null,
+            };
+          }
           return {
             data: { out_of_stock_policy: "keep_visible_contact" },
             error: null,
@@ -121,9 +139,19 @@ function harness({
     },
     from(table) {
       const filters = {};
+      let fields;
       let result;
+      let range;
+      let countRequested;
+      const finish = (rows, error = null) => ({
+        data: range ? rows.slice(range.from, range.to + 1) : rows,
+        error,
+        count: countRequested ? rows.length : null,
+      });
       const query = {
-        select(fields) {
+        select(columns, options) {
+          fields = columns;
+          countRequested = options?.count === "exact";
           request.projections ??= [];
           request.projections.push({ table, fields, publicRead, filters });
           return query;
@@ -137,6 +165,10 @@ function harness({
           return query;
         },
         order() {
+          return query;
+        },
+        range(from, to) {
+          range = { from, to };
           return query;
         },
         abortSignal(signal) {
@@ -159,6 +191,19 @@ function harness({
             if (table === "product_prices" && request.pricesReady)
               await request.pricesReady;
             if (table === request.throwTable) throw new Error("read failed");
+            if (table === "product_public_promotions") {
+              if (request.legacyProductOnly && fields.includes("variant_id")) {
+                return {
+                  data: null,
+                  error: {
+                    code: "42703",
+                    message:
+                      "column product_public_promotions.variant_id does not exist",
+                  },
+                };
+              }
+              return finish(request.legacyPromotions ?? []);
+            }
             const rows = {
               categories: [
                 {
@@ -197,24 +242,22 @@ function harness({
             if (table === "product_prices")
               assert.equal(filters.role, request.role);
             if (publicRead && table === "categories")
-              return {
-                data: (request.navigationRows ?? rows.categories).filter(
-                  (row) =>
-                    Object.entries(filters).every(([key, value]) =>
-                      value === null
-                        ? row[key] == null
-                        : row[key] === undefined || row[key] === value,
-                    ),
+              return finish(
+                (request.navigationRows ?? rows.categories).filter((row) =>
+                  Object.entries(filters).every(([key, value]) =>
+                    value === null
+                      ? row[key] == null
+                      : row[key] === undefined || row[key] === value,
+                  ),
                 ),
-                error: request.navigationError ?? null,
-              };
-            return {
-              data: rows[table] ?? [],
-              error:
-                request.failedTable === table
-                  ? { message: "TypeError: fetch failed", code: "" }
-                  : null,
-            };
+                request.navigationError,
+              );
+            return finish(
+              rows[table] ?? [],
+              request.failedTable === table
+                ? { message: "TypeError: fetch failed", code: "" }
+                : null,
+            );
           });
           return result.then(resolve, reject);
         },
@@ -245,13 +288,7 @@ function harness({
           },
         };
       assert.equal(name, "@/lib/catalog/pricing");
-      return {
-        resolvePrice: ({ roleOverride, basePrice }) => ({
-          effectivePrice: roleOverride ?? basePrice,
-          compareAtPrice: null,
-          publicPromotion: null,
-        }),
-      };
+      return pricing;
     },
   });
   return {
@@ -268,6 +305,109 @@ const visitor = (overrides = {}) => ({
   events: [],
   serverClients: 0,
   ...overrides,
+});
+
+const promotion = (overrides = {}) => ({
+  product_id: "product",
+  variant_id: null,
+  promotion_type: "percent",
+  value: 10,
+  is_active: true,
+  scheduled_from: null,
+  scheduled_until: null,
+  ...overrides,
+});
+
+test("public and signed-in catalogs use their own promotion visibility RPC", async () => {
+  const h = harness();
+  const visitorRequest = visitor({ legacyPromotions: [promotion()] });
+  const workerRequest = visitor({
+    role: "worker",
+    rolePrice: 50,
+    visiblePromotions: [
+      promotion({ value: 60, variant_id: "variant" }),
+      promotion({ value: 60, variant_id: undefined }),
+      promotion({ value: 60, scheduled_until: "2000-01-01T00:00:00Z" }),
+      promotion(),
+      promotion({ value: 20 }),
+    ],
+  });
+  const [publicCatalog, workerCatalog] = await Promise.all([
+    h.run(visitorRequest, () => h.exports.getStoreCatalog("en", null, true)),
+    h.run(workerRequest, () => h.exports.getStoreCatalog("he", "worker")),
+  ]);
+  assert.equal(publicCatalog.products[0].priceIls, 100);
+  assert.equal(workerCatalog.products[0].priceIls, 45);
+  assert.equal(workerCatalog.products[0].compareAtPrice, 50);
+  assert.deepEqual(visitorRequest.promotionReaders, ["public"]);
+  assert.deepEqual(workerRequest.promotionReaders, ["session"]);
+  for (const request of [visitorRequest, workerRequest]) {
+    assert.ok(
+      !request.projections.some(
+        ({ table }) => table === "product_public_promotions",
+      ),
+    );
+  }
+});
+
+test("the catalog reads product-only legacy promotions only when the older schema lacks the variant column", async () => {
+  const h = harness();
+  for (const legacyProductOnly of [false, true]) {
+    const request = visitor({
+      legacyProductOnly,
+      promotionError: { code: "PGRST202" },
+      legacyPromotions: [
+        promotion({
+          id: "variant-promotion",
+          value: 60,
+          variant_id: "variant",
+        }),
+        legacyProductOnly
+          ? promotion({
+              id: "product-promotion",
+              variant_id: undefined,
+              compare_at_price: 110,
+            })
+          : promotion({
+              id: "product-promotion",
+              value: 60,
+              variant_id: undefined,
+            }),
+      ],
+    });
+    const catalog = await h.run(request, () =>
+      h.exports.getStoreCatalog("en", null, true),
+    );
+    const projections = request.projections.filter(
+      ({ table }) => table === "product_public_promotions",
+    );
+    assert.equal(catalog.products[0].priceIls, legacyProductOnly ? 90 : 100);
+    assert.equal(
+      catalog.products[0].compareAtPrice,
+      legacyProductOnly ? 110 : null,
+    );
+    assert.equal(projections.length, legacyProductOnly ? 2 : 1);
+    assert.ok(projections.every(({ publicRead }) => publicRead));
+    assert.equal(new Set(request.signals).size, 1);
+  }
+});
+
+test("a failed promotion RPC leaves the live catalog usable without reading the legacy table", async () => {
+  const h = harness();
+  const request = visitor({
+    promotionError: { code: "42501" },
+    legacyPromotions: [promotion()],
+  });
+  const catalog = await h.run(request, () =>
+    h.exports.getStoreCatalog("en", null, true),
+  );
+  assert.equal(catalog.error, undefined);
+  assert.equal(catalog.products[0].priceIls, 100);
+  assert.ok(
+    !request.projections.some(
+      ({ table }) => table === "product_public_promotions",
+    ),
+  );
 });
 
 test("VAT display uses the effective rate without changing role or gross prices", async () => {
@@ -689,7 +829,10 @@ test("the installed SDK still recovers a transient catalog read without extra re
           )
             throw new TypeError("fetch failed");
           return new Response("[]", {
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "Content-Range": "*/0",
+            },
           });
         },
       },
@@ -701,6 +844,100 @@ test("the installed SDK still recovers a transient catalog read without extra re
   );
   assert.equal(catalog.error, undefined);
   assert.equal(productReads, 2);
+});
+
+test("the installed SDK follows a smaller Data API cap without losing products, stock, or photos", async () => {
+  const products = ["first", "second"].map((id) => ({
+    id,
+    slug: id,
+    category_id: "root",
+    name_en: id,
+    price: 100,
+    status: "active",
+  }));
+  const rows = {
+    categories: [
+      { id: "root", slug: "cameras", name_en: "Cameras", parent_id: null },
+    ],
+    products,
+    product_variants: products.map(({ id }) => ({
+      id: `${id}-variant`,
+      product_id: id,
+      is_default: true,
+      stock_qty: 4,
+    })),
+    product_images: products.map(({ id }) => ({
+      id: `${id}-image`,
+      product_id: id,
+      image_url: `/${id}.svg`,
+    })),
+  };
+
+  for (const interruptedPage of [null, "missing", "duplicate"]) {
+    const productPages = [];
+    const publicClient = createClient(
+      "https://capped.example.test",
+      "test-key",
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: async (input, init) => {
+            const url = new URL(input);
+            const table = url.pathname.split("/").at(-1);
+            const data = rows[table] ?? [];
+            const offset = Number(url.searchParams.get("offset"));
+            const limit = Number(url.searchParams.get("limit"));
+            const exact =
+              new Headers(init.headers).get("prefer") === "count=exact";
+            if (table === "products")
+              productPages.push({
+                offset,
+                limit,
+                exact,
+                order: url.searchParams.get("order"),
+              });
+
+            let page = data.slice(offset, offset + Math.min(1, limit));
+            if (table === "product_variants" && offset === 1 && interruptedPage)
+              page = interruptedPage === "missing" ? [] : data.slice(0, 1);
+            return Response.json(page, {
+              status: exact && page.length < data.length ? 206 : 200,
+              headers: {
+                "Content-Range": `${page.length ? `${offset}-${offset}` : "*"}/${exact ? data.length : "*"}`,
+              },
+            });
+          },
+        },
+      },
+    );
+    const h = harness({ publicClient });
+    const catalog = await h.run(visitor(), () =>
+      h.exports.getStoreCatalog("en", null, true),
+    );
+    assert.deepEqual(productPages, [
+      {
+        offset: 0,
+        limit: 1000,
+        exact: true,
+        order: "is_featured.desc,sort_order.asc,created_at.desc,id.asc",
+      },
+      {
+        offset: 1,
+        limit: 1,
+        exact: false,
+        order: "is_featured.desc,sort_order.asc,created_at.desc,id.asc",
+      },
+    ]);
+    if (interruptedPage) {
+      assert.equal(catalog.error, "unavailable");
+      assert.equal(catalog.products.length, 0);
+    } else {
+      assert.equal(catalog.error, undefined);
+      assert.equal(catalog.products.length, 2);
+      assert.equal(catalog.products[1].stockQty, 4);
+      assert.equal(catalog.products[1].images[0].url, "/second.svg");
+    }
+  }
 });
 
 const categoryRoute = compile(

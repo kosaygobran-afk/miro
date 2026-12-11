@@ -10,6 +10,7 @@ import ts from "typescript";
 const root = resolve(dirname(new URL(import.meta.url).pathname), "../..");
 const nodeRequire = createRequire(import.meta.url);
 const cache = new Map();
+let onLayoutYield;
 function loadTs(name) {
   if (cache.has(name)) return cache.get(name);
   const path = resolve(root, `src/lib/commerce/documents/${name}.ts`);
@@ -23,21 +24,29 @@ function loadTs(name) {
   }).outputText;
   const exports = {};
   cache.set(name, exports);
-  const localRequire = (specifier) =>
-    specifier === "server-only"
-      ? {}
-      : specifier === "@/components/brand/artwork.json"
-        ? nodeRequire(resolve(root, "src/components/brand/artwork.json"))
-        : specifier === "../money"
-          ? loadTs("../money")
-          : specifier.startsWith("./")
-            ? loadTs(specifier.slice(2))
-            : nodeRequire(specifier);
+  const localRequire = (specifier) => {
+    if (specifier === "server-only") return {};
+    if (specifier === "@/components/brand/artwork.json")
+      return nodeRequire(resolve(root, "src/components/brand/artwork.json"));
+    if (specifier === "../money") return loadTs("../money");
+    if (specifier.startsWith("./")) return loadTs(specifier.slice(2));
+    if (specifier === "node:timers/promises") {
+      const timers = nodeRequire(specifier);
+      return {
+        setImmediate(...args) {
+          onLayoutYield?.();
+          return timers.setImmediate(...args);
+        },
+      };
+    }
+    return nodeRequire(specifier);
+  };
   runInNewContext(output, {
     exports,
     require: localRequire,
     process,
     Buffer,
+    performance,
     URL,
     TextDecoder,
     console,
@@ -524,6 +533,45 @@ test("issued and voided documents are never regenerated", async () => {
       /immutable/,
     );
   }
+});
+
+test("cancellation interrupts a large draft during layout and a new render can finish", async () => {
+  const item = sample.items[0];
+  const input = {
+    ...sample,
+    items: Array.from({ length: 500 }, () => ({ ...item })),
+    net_agorot: item.net_agorot * 500,
+    vat_agorot: item.vat_agorot * 500,
+    total_agorot: item.gross_agorot * 500,
+    payment_references: [],
+  };
+  const caller = new AbortController();
+  let checkpoints = 0;
+  onLayoutYield = () => {
+    if (++checkpoints === 2) caller.abort();
+  };
+  try {
+    await assert.rejects(
+      renderer.renderDraftDocument(input, "a4", caller.signal),
+      {
+        name: "AbortError",
+      },
+    );
+    assert.equal(checkpoints, 2);
+  } finally {
+    onLayoutYield = undefined;
+  }
+  const expected = await renderer.renderDraftDocument(sample, "a4");
+  const retried = await renderer.renderDraftDocument(
+    sample,
+    "a4",
+    new AbortController().signal,
+  );
+  assert.deepEqual(
+    Buffer.from(retried.pdfBytes),
+    Buffer.from(expected.pdfBytes),
+  );
+  assert.equal(retried.accessibleHtml, expected.accessibleHtml);
 });
 
 test("split tenders keep their amount, local time and reference in the same payment group", async () => {

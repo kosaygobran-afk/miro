@@ -535,6 +535,7 @@ const enquiryBody = () => ({
 });
 function enquiryHarness(options = {}) {
   const calls = [],
+    emails = [],
     offers = offerHarness(options);
   const route = load("src/app/api/enquiries/route.ts", {
     "@/features/cart/cart-validation": load(
@@ -542,6 +543,9 @@ function enquiryHarness(options = {}) {
     ),
     "@/features/cart/cart-items": load("src/features/cart/cart-items.ts"),
     "next/server": next,
+    "@/lib/email/transport": {
+      deliverMockEmail: async (...message) => emails.push(message),
+    },
     "@/lib/supabase/server": {
       createServerSupabaseClient: async () => ({
         async rpc(name, payload) {
@@ -588,7 +592,7 @@ function enquiryHarness(options = {}) {
     "@/lib/catalog/product-options-cart-server": offers,
     "@/lib/commerce/http": http,
   });
-  return { ...route, calls };
+  return { ...route, calls, emails };
 }
 
 test("enquiries fail closed with a JSON response when the server limiter key is unavailable", async () => {
@@ -617,6 +621,9 @@ test("quote-only enquiry rebuilds selected product metadata and exact totals fro
   assert.equal(checkout.cart[1].parentLineId, "parent-line");
   assert.equal(checkout.cart[1].offerRevision, 3);
   assert.equal(JSON.stringify(write.payload).includes("FORGED"), false);
+  assert.equal(h.emails.length, 1);
+  assert.equal(h.emails[0][1].data.reference, "request-id");
+  assert.equal(h.emails[0][1].data.totalMinor, 3800);
 });
 
 test("enquiry rejects stale offers, forged target slugs and unknown reads without creating requests", async () => {
@@ -634,6 +641,7 @@ test("enquiry rejects stale offers, forged target slugs and unknown reads withou
       h.calls.some((entry) => entry.name === "record_checkout_request"),
       false,
     );
+    assert.equal(h.emails.length, 0);
   }
 });
 
@@ -688,6 +696,7 @@ test("an identical checkout retry reads the existing reference before catalog va
   assert.equal(call.payload.p_customer_id, null);
   assert.match(call.payload.p_payload_hash, /^[a-f0-9]{64}$/);
   assert.equal(call.payload.p_request, undefined);
+  assert.equal(h.emails.length, 0);
   assert.equal(
     h.calls.filter(({ name }) => name === "record_checkout_request").length,
     1,

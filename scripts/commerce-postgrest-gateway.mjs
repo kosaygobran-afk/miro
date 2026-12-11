@@ -104,6 +104,35 @@ const server = createServer(async (req, res) => {
   if (url.pathname === "/auth/v1/user" && actor)
     return respond(res, 200, identity(actor));
   if (url.pathname === "/auth/v1/logout" && actor) return respond(res, 204);
+  const userDirectory = "/auth/v1/admin/users";
+  if (
+    req.method === "GET" &&
+    (url.pathname === userDirectory ||
+      url.pathname.startsWith(userDirectory + "/"))
+  ) {
+    if (!service)
+      return respond(res, 403, { code: "fixture_service_required" });
+    if (url.pathname !== userDirectory) {
+      const id = url.pathname.slice(userDirectory.length + 1);
+      const selected = actors.find((entry) => entry.id === id);
+      return selected
+        ? respond(res, 200, { user: identity(selected) })
+        : respond(res, 404, { code: "fixture_user_missing" });
+    }
+    const page = Math.max(
+      1,
+      Number.parseInt(url.searchParams.get("page"), 10) || 1,
+    );
+    const pageSize = Math.min(
+      1_000,
+      Math.max(1, Number.parseInt(url.searchParams.get("per_page"), 10) || 50),
+    );
+    const offset = (page - 1) * pageSize;
+    return respond(res, 200, {
+      users: actors.slice(offset, offset + pageSize).map(identity),
+      aud: "authenticated",
+    });
+  }
   if (!url.pathname.startsWith("/rest/v1/"))
     return respond(res, 404, { code: "fixture_route" });
   if (!service && bearer && bearer !== publishable && !actor)

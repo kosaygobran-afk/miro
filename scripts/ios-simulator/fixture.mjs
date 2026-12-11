@@ -106,6 +106,43 @@ const rpc = {
   check_rate_limit: false,
 };
 
+function cartVariantRows(params) {
+  const list = (key) =>
+    params
+      .get(key)
+      ?.match(/^in\.\((.*)\)$/)?.[1]
+      .split(",") ?? [];
+  const productIds = new Set(list("id"));
+  const variantIds = new Set(list("variants.id"));
+  return products.flatMap((product) => {
+    if (!productIds.has(product.id)) return [];
+    const stock = variants.filter(
+      (variant) => variant.product_id === product.id,
+    );
+    const selected = stock.filter((variant) => variantIds.has(variant.id));
+    if (!selected.length) return [];
+    return [
+      {
+        id: product.id,
+        subcategory_id: product.subcategory_id,
+        root: { id: product.category_id },
+        child: product.subcategory_id
+          ? { parent_id: product.category_id }
+          : null,
+        stock: stock.map(({ stock_qty }) => ({ stock_qty })),
+        variants: selected.map(({ id, sku, is_default }) => ({
+          id,
+          sku,
+          is_default,
+          barcode: null,
+          color_he: null,
+          color_en: null,
+        })),
+      },
+    ];
+  });
+}
+
 function searchRows(params) {
   // Read only the app's first quoted imatch operand. Compare characters
   // literally, with the exact tier excluding duplicates from the partial tier.
@@ -181,16 +218,17 @@ addEventListener('scroll', report, { passive: true });
 report();
 </script></html>`;
 
-export async function startFixture() {
+export async function startFixture({ port = 0 } = {}) {
   let smokeState;
   let visitedDone = false;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const { pathname, searchParams } = url;
-    const send = (value, status = 200) => {
+    const send = (value, status = 200, headers = {}) => {
       res.writeHead(status, {
         "Content-Type": "application/json",
         "Cache-Control": "no-store",
+        ...headers,
       });
       res.end(JSON.stringify(value));
     };
@@ -233,6 +271,8 @@ export async function startFixture() {
     }
     if (pathname.startsWith("/rest/v1/")) {
       const table = pathname.split("/").at(-1);
+      if (table === "products" && searchParams.has("variants.id"))
+        return send(cartVariantRows(searchParams));
       const rows =
         table === "products" &&
         searchParams.get("select")?.includes("match_codes:")
@@ -248,15 +288,23 @@ export async function startFixture() {
             String(entry[key]) === value.slice(3),
         ),
       );
+      const offset = Number(searchParams.get("offset") ?? 0);
+      const limit = Number(searchParams.get("limit") ?? matches.length);
+      const page = matches.slice(offset, offset + limit);
+      const span = page.length ? `${offset}-${offset + page.length - 1}` : "*";
       return send(
         req.headers.accept?.includes("vnd.pgrst.object")
-          ? (matches[0] ?? null)
-          : matches,
+          ? (page[0] ?? null)
+          : page,
+        200,
+        req.headers.prefer?.includes("count=exact")
+          ? { "Content-Range": `${span}/${matches.length}` }
+          : {},
       );
     }
     return send({}, 404);
   });
-  server.listen(0, "127.0.0.1");
+  server.listen(port, "127.0.0.1");
   await once(server, "listening");
   return {
     origin: `http://127.0.0.1:${server.address().port}`,

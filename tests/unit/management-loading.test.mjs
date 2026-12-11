@@ -125,6 +125,7 @@ async function overview({
                   total: 118,
                   recorded_by: "actor-1",
                   order_number: "QA-1",
+                  created_at: "2020-01-05T09:14:00Z",
                 },
               ],
           error: null,
@@ -160,6 +161,7 @@ async function overview({
               entity_type: "product",
               entity_id: "product-1",
               details: { name: "Product fallback" },
+              created_at: "2020-01-05T09:14:00Z",
             },
             {
               id: "audit-2",
@@ -167,6 +169,7 @@ async function overview({
               entity_type: "category",
               entity_id: "category-1",
               details: { name: "Category fallback" },
+              created_at: "2020-01-05T09:14:00Z",
             },
           ],
           error: null,
@@ -188,6 +191,10 @@ async function overview({
     "@/lib/supabase/admin": { createAdminClient: () => db.client },
     "@/lib/i18n": { isLocale: () => true },
     "@/components/management/overview-panel": { OverviewPanel: () => null },
+    "@/components/management/overview-panel.copy": await load(
+      "../../src/components/management/overview-panel.copy.ts",
+      {},
+    ),
     "@/components/auth/private-closed-page": {
       privateMetadata: () => () => ({}),
     },
@@ -224,6 +231,8 @@ test("overview starts all independent label lookups before any one completes", a
   );
   assert.equal(result.activity.data.events[0].entityName, "Camera");
   assert.equal(result.activity.data.events[1].entityName, "Cameras");
+  assert.match(result.operations.data.recentSales[0].createdAtLabel, /11:14/);
+  assert.match(result.activity.data.events[0].createdAtLabel, /11:14/);
 });
 
 test("optional overview label failures preserve independent panels and existing fallbacks", async () => {

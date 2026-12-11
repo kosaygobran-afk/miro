@@ -35,7 +35,20 @@ function createPrivateClient(fetcher: typeof fetch): SupabaseClient {
   });
 }
 
-export function createAdminClient(): SupabaseClient {
+export function createAdminClient(signal?: AbortSignal): SupabaseClient {
+  // Storage uploads have no per-call abort option in this SDK. An operation
+  // scoped client adds its deadline through the same shared transport.
+  if (signal)
+    return createPrivateClient((input, init) => {
+      const requestSignal =
+        init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      return supabaseFetch(input, {
+        ...init,
+        signal: requestSignal
+          ? AbortSignal.any([signal, requestSignal])
+          : signal,
+      });
+    });
   if (adminClient) return adminClient;
   adminClient = createPrivateClient(supabaseFetch);
   return adminClient;

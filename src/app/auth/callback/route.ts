@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { authRequestUrl } from "@/lib/password-recovery";
+import { deliverMockEmail, mockEmailEnabled } from "@/lib/email/transport";
 
 export async function GET(request: Request) {
   const url = authRequestUrl(request);
@@ -35,6 +36,27 @@ export async function GET(request: Request) {
     }
     if ("redirectType" in data && data.redirectType === "recovery") {
       return NextResponse.redirect(new URL(`/${locale}/reset-password`, url));
+    }
+    // The signup form supplies the account destination to the provider.
+    const user = data.user;
+    if (
+      mockEmailEnabled() &&
+      url.searchParams.get("next") === `/${locale}/account` &&
+      user?.email &&
+      user.email_confirmed_at
+    ) {
+      const fullName = user.user_metadata?.full_name;
+      const name =
+        typeof fullName === "string" && fullName.trim()
+          ? fullName.trim().slice(0, 200)
+          : locale === "he"
+            ? "לקוח MIRO"
+            : "MIRO customer";
+      await deliverMockEmail(
+        user.email,
+        { kind: "registration_confirmed", locale, data: { name } },
+        `registration:${user.id}`,
+      );
     }
   }
 

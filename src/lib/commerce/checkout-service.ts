@@ -15,6 +15,31 @@ import { loadCommerceRuntime } from "./config";
 import type { z } from "zod";
 import type { startAttemptSchema } from "./validation";
 
+export function canUseWorkerMockCheckout(
+  request: Request,
+  runtime?: ReturnType<typeof loadCommerceRuntime>,
+) {
+  if (
+    process.env.NODE_ENV !== "development" ||
+    process.env.VERCEL === "1" ||
+    process.env.COMMERCE_PUBLIC_CHECKOUT_ENABLED !== "true" ||
+    process.env.COMMERCE_MOCK_WORKER_CHECKOUT_ENABLED !== "true"
+  ) {
+    return false;
+  }
+  try {
+    const configured = runtime ?? loadCommerceRuntime();
+    return (
+      configured.provider === "mock" &&
+      configured.environment === "sandbox" &&
+      request.headers.get("origin") === configured.origin &&
+      hasSameOrigin(request)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export const capabilityCookie = (id: string) => `miro-commerce-${id}`;
 export async function storeGuestCapability(id: string, capability: string) {
   (await cookies()).set(capabilityCookie(id), capability, {
@@ -109,7 +134,17 @@ export async function startHostedCheckout(
   )
     throw new CommerceError("installments_unavailable", 409);
   const context = await authorizeCheckout(request, input.intent_id, true);
-  const result = await context.admin.rpc("commerce_start_provider_attempt", {
+  if (context.actor?.role === "worker") {
+    if (!canUseWorkerMockCheckout(request, runtime))
+      throw new CommerceError("forbidden", 403);
+    if (
+      input.amount_agorot !== undefined &&
+      input.amount_agorot !== context.intent.total_agorot
+    ) {
+      throw new CommerceError("invalid_input");
+    }
+  }
+  const attemptArgs = {
     p_payload: {
       ...input,
       provider: runtime.provider,
@@ -118,8 +153,17 @@ export async function startHostedCheckout(
       collection_kind: "provider_collected",
     },
     p_actor_id: context.actor?.user.id ?? null,
-    p_capability: context.capability,
-  });
+  };
+  const result =
+    context.actor?.role === "worker"
+      ? await context.admin.rpc(
+          "commerce_start_mock_worker_attempt",
+          attemptArgs,
+        )
+      : await context.admin.rpc("commerce_start_provider_attempt", {
+          ...attemptArgs,
+          p_capability: context.capability,
+        });
   checkRpcError(result.error);
   const attempt = result.data?.attempt;
   if (!attempt?.id || !Number.isSafeInteger(attempt.amount_agorot))

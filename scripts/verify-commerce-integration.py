@@ -26,8 +26,13 @@ BIN = pathlib.Path(INITDB).parent
 PSQL = str(BIN / "psql")
 
 SHOPPING_REVIEW = os.getenv("SHOPPING_REVIEW") == "1"
+MANAGEMENT_WORKSPACE_REVIEW = os.getenv("MANAGEMENT_WORKSPACE_REVIEW") == "1"
+WORKER_MOCK_REVIEW = os.getenv("WORKER_MOCK_REVIEW") == "1"
+if WORKER_MOCK_REVIEW and os.getenv("COMMERCE_PRODUCTION") == "1":
+    raise SystemExit("Worker mock review requires the disposable development runtime.")
+USE_POSTGREST = SHOPPING_REVIEW or MANAGEMENT_WORKSPACE_REVIEW or WORKER_MOCK_REVIEW
 POSTGREST = os.getenv("MIRO_POSTGREST_BIN") or shutil.which("postgrest")
-if SHOPPING_REVIEW and not POSTGREST:
+if USE_POSTGREST and not POSTGREST:
     raise SystemExit("Set MIRO_POSTGREST_BIN to the local PostgREST executable.")
 
 def fixture_jwt(secret, role, actor_id=None):
@@ -114,11 +119,11 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "ceo": {"id": "00000000-0000-4000-8000-000000009902", "email": "fixture-ceo@local.test", "name": "Fixture CEO", "token": "fixture-ceo-token"},
             "inactive": {"id": "00000000-0000-4000-8000-000000009903", "email": "fixture-inactive@local.test", "name": "Fixture Inactive Admin", "token": "fixture-inactive-token"},
         }
-        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("ACCESS_REVIEW") or USE_POSTGREST:
             actors["worker"] = {"id": "00000000-0000-4000-8000-000000009905", "email": "fixture-worker@local.test", "name": "Fixture Worker", "token": "fixture-worker-token"}
-        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW") or USE_POSTGREST:
             actors["customer"] = {"id": "00000000-0000-4000-8000-000000009904", "email": "fixture-customer@local.test", "name": "Fixture Customer", "token": "fixture-customer-token"}
-        if SHOPPING_REVIEW:
+        if USE_POSTGREST:
             actors["other"] = {
                 "id": "00000000-0000-4000-8000-000000009906",
                 "email": "fixture-other@local.test",
@@ -131,7 +136,7 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             f"('{a['id']}','{a['email']}',now(),'{{\"full_name\":\"{a['name']}\"}}'::jsonb)" for a in actors.values()
         ) + ";"
         seed += f" update public.user_roles set role='admin' where user_id='{actors['admin']['id']}'; update public.user_roles set role='ceo' where user_id='{actors['ceo']['id']}'; update public.profiles set account_status='active' where id in ('{actors['admin']['id']}','{actors['ceo']['id']}'); update public.user_roles set role='admin' where user_id='{actors['inactive']['id']}'; update public.profiles set account_status='suspended' where id='{actors['inactive']['id']}';"
-        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("ACCESS_REVIEW") or USE_POSTGREST:
             seed += f" update public.user_roles set role='worker' where user_id='{actors['worker']['id']}';"
         run(psql, input=seed)
         if os.getenv("DOCUMENT_PREVIEW_REVIEW"):
@@ -140,7 +145,7 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             snapshot = {"items":[{"description":"Stored draft fixture / מסמך בדיקה", "sku":"STORED-IPC-42","quantity":1,"unit_price_agorot":11800,"discount_agorot":0,"net_agorot":10000,"vat_agorot":1800,"gross_agorot":11800}], "payment_references":[]}
             encode = lambda value: "'" + json.dumps(value, ensure_ascii=False).replace("'", "''") + "'::jsonb"
             run(psql, input="insert into public.fiscal_documents(id,document_type,state,business_snapshot,customer_snapshot,subtotal_agorot,vat_agorot,total_agorot,document_snapshot,idempotency_effect_key,created_by) values ('00000000-0000-4000-8000-000000009941','quote','draft'," + encode(identity) + "," + encode({"name":"Sample customer / לקוח לדוגמה"}) + ",10000,1800,11800," + encode(snapshot) + ",'document-preview-fixture','00000000-0000-4000-8000-000000009902');")
-        if os.getenv("POS_REVIEW"):
+        if os.getenv("POS_REVIEW") or MANAGEMENT_WORKSPACE_REVIEW:
             run(psql + ["-f", str(ROOT / "scripts/pos-review-fixtures.sql")])
         env = {key: os.environ[key] for key in ("PATH", "HOME", "TMPDIR", "LANG", "LC_ALL") if key in os.environ}
         env.update({
@@ -158,6 +163,18 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "NEXT_TELEMETRY_DISABLED": "1", "NODE_ENV": "development",
             "VERCEL": "1",
         })
+        if WORKER_MOCK_REVIEW:
+            env.update({
+                "VERCEL": "0",
+                "COMMERCE_APP_ORIGIN": f"http://127.0.0.1:{next_port}",
+                "COMMERCE_GATEWAY_ENABLED": "true",
+                "COMMERCE_PAYMENT_PROVIDER": "mock",
+                "COMMERCE_PUBLIC_CHECKOUT_ENABLED": "true",
+                "COMMERCE_MOCK_PAYMENTS_ENABLED": "true",
+                "COMMERCE_MOCK_WORKER_CHECKOUT_ENABLED": "true",
+                "COMMERCE_MOCK_WEBHOOK_SECRET": secrets.token_urlsafe(48),
+                "COMMERCE_JOB_AUTH_SECRET": secrets.token_urlsafe(48),
+            })
         if os.getenv("POS_FAST"):
             env["POS_FAST"] = os.environ["POS_FAST"]
         if os.getenv("POS_ENGINES"):
@@ -167,8 +184,10 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
         if os.getenv("COMMERCE_RENDERER_FIXTURE_DIR"):
             env["COMMERCE_RENDERER_FIXTURE_DIR"] = os.environ["COMMERCE_RENDERER_FIXTURE_DIR"]
         fixture_script = "commerce-fixture-server.mjs"
-        if SHOPPING_REVIEW:
+        if USE_POSTGREST:
             run(psql + ["-f", str(ROOT / "scripts/shopping-review-fixtures.sql")])
+            if WORKER_MOCK_REVIEW:
+                run(psql + ["-f", str(ROOT / "scripts/worker-mock-payment-fixtures.sql")])
             run(psql, input="""
               create role authenticator login noinherit;
               grant anon, authenticated, service_role to authenticator;
@@ -228,6 +247,10 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
                 script = "verify-management-access.mjs"
             if SHOPPING_REVIEW:
                 script = "verify-shopping-journey.mjs"
+            if MANAGEMENT_WORKSPACE_REVIEW:
+                script = "verify-management-workspaces.mjs"
+            if WORKER_MOCK_REVIEW:
+                script = "verify-worker-mock-payment.mjs"
             result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
             print(result)
         except Exception as error:
@@ -237,7 +260,8 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             evidence_dir.mkdir(parents=True, exist_ok=True)
             (evidence_dir / "commerce-last-next.log").write_text(next_tail)
             raise RuntimeError(f"{error}\nfixture log:\n{fixture_tail}\nNext log copied to commerce-last-next.log") from error
-        print(f"PASS disposable PostgreSQL → local Supabase HTTP fixture → actual {'production' if production else 'development'} Next commerce routes → browser cookie request")
+        request_kind = "mock payment lifecycle" if WORKER_MOCK_REVIEW else "browser cookie request"
+        print(f"PASS disposable PostgreSQL → local Supabase HTTP fixture → actual {'production' if production else 'development'} Next commerce routes → {request_kind}")
     finally:
         for process in (next_server, fixture, postgrest):
             if process and process.poll() is None:

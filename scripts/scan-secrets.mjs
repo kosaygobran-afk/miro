@@ -38,6 +38,7 @@ const patterns = [
 const fixtureValues = new Map([
   ["scripts/ios-simulator/index.mjs", "sb_secret_simulator_fixture"],
   ["playwright.recovery.config.ts", "sb_secret_recovery_fixture"],
+  ["tests/unit/commerce-outbox-artifacts.test.mjs", "sb_secret_outbox_fixture"],
   ["tests/unit/commerce-payment-providers.test.mjs", "super-secret-value"],
 ]);
 

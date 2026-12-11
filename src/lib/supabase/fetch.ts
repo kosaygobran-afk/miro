@@ -99,6 +99,10 @@ function createSupabaseFetch(timeoutMs: number): typeof fetch {
         noteFailure();
         throw new SupabaseTimeoutError(timeoutMs);
       }
+      // A caller's deadline can produce a native TimeoutError. Keep external
+      // cancellations out of the breaker and stop PostgREST from retrying them.
+      if (requestSignal?.aborted)
+        throw new DOMException("Supabase request cancelled.", "AbortError");
       if (isTransportFailure(error)) noteFailure();
       throw error;
     }

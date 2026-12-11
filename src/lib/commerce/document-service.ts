@@ -170,7 +170,11 @@ export async function renderStoredDraft(
   layout: DocumentLayout,
   signal?: AbortSignal,
 ) {
-  return renderDraftDocument(await readDraftDocument(id, signal), layout);
+  return renderDraftDocument(
+    await readDraftDocument(id, signal),
+    layout,
+    signal,
+  );
 }
 export async function renderStoredDraftHtml(
   id: string,
@@ -186,7 +190,7 @@ export async function persistDraftArtifact(
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const admin = createAdminClient();
+  const admin = createAdminClient(signal);
   const rendered = await renderStoredDraft(id, layout, signal);
   signal?.throwIfAborted();
   const storageKey = `documents/${id}/${rendered.sourceHash}-${PAPER_TEMPLATE_VERSION}-${layout}.pdf`;
@@ -201,8 +205,7 @@ export async function persistDraftArtifact(
   if (prior.data) return prior.data;
   signal?.throwIfAborted();
   let bytes = rendered.pdfBytes;
-  // Storage's SDK has no per-call abort signal. Its shared fetch deadline caps
-  // the request; an interrupted upload is recovered through this stable key.
+  // An interrupted upload is recovered through this stable key.
   const uploaded = await admin.storage
     .from(COMMERCE_PRIVATE_BUCKET)
     .upload(storageKey, bytes, {

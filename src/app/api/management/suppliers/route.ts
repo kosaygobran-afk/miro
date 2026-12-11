@@ -74,7 +74,12 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = supplierSchema
     .partial()
-    .extend({ id: z.string().uuid() })
+    .extend({
+      id: z.string().uuid(),
+      // Create defaults must not overwrite saved fields in a partial edit.
+      currency: z.string().optional(),
+      is_active: z.boolean().optional(),
+    })
     .safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());

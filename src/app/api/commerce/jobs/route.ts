@@ -13,6 +13,9 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+// Keep a bounded window to return or defer the current lease after work stops.
+const LEASE_FINALIZATION_MS = 5_000;
+
 function boundedSetting(
   value: string | undefined,
   fallback: number,
@@ -47,6 +50,7 @@ export async function GET(request: Request) {
         ),
     );
     if (!authorized) throw new CommerceError("unauthorized", 401);
+    request.signal.throwIfAborted();
     const batchSize = boundedSetting(
       process.env.COMMERCE_JOBS_BATCH_SIZE,
       5,
@@ -62,22 +66,33 @@ export async function GET(request: Request) {
       20_000,
       30_000,
     );
-    const deadline = Date.now() + budgetMs;
+    const deadline = performance.now() + budgetMs;
+    const workSignal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(budgetMs),
+    ]);
     const admin = createAdminClient();
-    const expired = await admin.rpc("commerce_expire_intents", {
-      p_limit: 500,
-    });
+    const expired = await admin
+      .rpc("commerce_expire_intents", { p_limit: 500 })
+      .abortSignal(workSignal);
     checkRpcError(expired.error);
     const workerId = randomUUID();
     let claimed = 0;
     let completed = 0;
     let deferred = 0;
-    while (claimed < batchSize && Date.now() < deadline) {
-      const claim = await admin.rpc("commerce_claim_outbox", {
-        p_worker_id: workerId,
-        p_limit: 1,
-        p_lease_seconds: 120,
-      });
+    while (
+      claimed < batchSize &&
+      !workSignal.aborted &&
+      performance.now() < deadline
+    ) {
+      // If the claim acknowledgement is lost, the lease expires in PostgreSQL.
+      const claim = await admin
+        .rpc("commerce_claim_outbox", {
+          p_worker_id: workerId,
+          p_limit: 1,
+          p_lease_seconds: 120,
+        })
+        .abortSignal(workSignal);
       checkRpcError(claim.error);
       const jobs = Array.isArray(claim.data)
         ? claim.data
@@ -87,15 +102,16 @@ export async function GET(request: Request) {
       claimed++;
       let success = false;
       let code = "unsupported_effect";
+      const beganAt = performance.now();
+      const operationDeadline = Math.min(deadline, beganAt + operationBudgetMs);
+      const operationSignal = AbortSignal.any([
+        workSignal,
+        AbortSignal.timeout(operationBudgetMs),
+      ]);
       try {
-        // A claimed effect must settle before the worker's remaining budget.
-        const operationRemainingMs = Math.min(
-          operationBudgetMs,
-          deadline - Date.now(),
-        );
-        if (operationRemainingMs <= 0)
+        if (beganAt >= deadline)
           throw new CommerceError("worker_budget_exhausted", 503);
-        const operationSignal = AbortSignal.timeout(operationRemainingMs);
+        operationSignal.throwIfAborted();
         if (job.effect_type === "payment.query") {
           const result = await reconcileAttempt(
             job.payload?.attempt_id ?? job.aggregate_id,
@@ -136,18 +152,34 @@ export async function GET(request: Request) {
           checkRpcError(draft.error);
           success = true;
         }
+        operationSignal.throwIfAborted();
+        if (performance.now() >= operationDeadline)
+          throw new CommerceError("effect_outcome_unknown", 503);
       } catch (error) {
+        success = false;
         code =
-          error instanceof CommerceError
+          !operationSignal.aborted && error instanceof CommerceError
             ? error.code
             : "effect_outcome_unknown";
       }
-      const finished = await admin.rpc("commerce_finish_outbox", {
-        p_outbox_id: job.id,
-        p_lease_token: job.lease_token,
-        p_success: success,
-        p_error_code: success ? null : code,
-      });
+
+      // A scheduler disconnect can abort work, but the current lease still
+      // needs a separate, bounded finalization attempt with its original token.
+      const remainingMs = Math.floor(
+        deadline + LEASE_FINALIZATION_MS - performance.now(),
+      );
+      if (remainingMs <= 0)
+        throw new CommerceError("worker_budget_exhausted", 503);
+      const finished = await admin
+        .rpc("commerce_finish_outbox", {
+          p_outbox_id: job.id,
+          p_lease_token: job.lease_token,
+          p_success: success,
+          p_error_code: success ? null : code,
+        })
+        .abortSignal(
+          AbortSignal.timeout(Math.min(remainingMs, LEASE_FINALIZATION_MS)),
+        );
       checkRpcError(finished.error);
       if (success) completed++;
       else deferred++;

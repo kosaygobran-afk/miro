@@ -12,9 +12,12 @@ import { useStoreDesign } from "@/features/store-design/design-context";
 import { DEFAULT_RAIL_IDLE_SECONDS } from "@/lib/storefront-design";
 
 const DRAG_THRESHOLD = 7;
+const TOUCH_DRAG_THRESHOLD = 5;
+const TOUCH_VERTICAL_THRESHOLD = 8;
+const TOUCH_HORIZONTAL_RATIO = 0.85;
 const TOUCH_MOMENTUM_MIN_VELOCITY = 0.08;
-const TOUCH_MOMENTUM_DECAY_MS = 170;
-const TOUCH_MOMENTUM_MAX_DISTANCE = 300;
+const TOUCH_MOMENTUM_DECAY_MS = 205;
+const TOUCH_VELOCITY_SMOOTHING_MS = 36;
 // A finger that stops before lifting must not inherit its last drag speed.
 const TOUCH_MOMENTUM_RELEASE_WINDOW_MS = 90;
 const PRESS_RELEASE_PAUSE_MS = 350;
@@ -23,6 +26,7 @@ type LoopMotion = {
   animation: CSSAnimation;
   duration: number;
   stride: number;
+  time: number;
 };
 
 type Press = {
@@ -35,6 +39,19 @@ type Press = {
   velocity: number;
   loopMotion?: LoopMotion;
 };
+
+function touchDirection(x: number, y: number) {
+  const horizontal = Math.abs(x);
+  const vertical = Math.abs(y);
+  if (
+    horizontal >= TOUCH_DRAG_THRESHOLD &&
+    horizontal >= vertical * TOUCH_HORIZONTAL_RATIO
+  )
+    return "drag";
+  if (vertical >= TOUCH_VERTICAL_THRESHOLD && vertical > horizontal)
+    return "native";
+  return "pending";
+}
 
 export function useRailInteraction(
   viewportRef: RefObject<HTMLDivElement | null>,
@@ -109,6 +126,8 @@ export function useRailInteraction(
       viewport.matches(":focus-visible");
     let press: Press | undefined;
     let pressListeners: AbortController | undefined;
+    let dragFrame = 0;
+    let dragDistance = 0;
     let momentumFrame = 0;
     let suppressClick = false;
     let pressPauseTimer: number | undefined;
@@ -146,7 +165,14 @@ export function useRailInteraction(
       const segment = track.firstElementChild;
       const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
       const stride = (segment?.getBoundingClientRect().width ?? 0) + gap;
-      return stride > 0 ? { animation, duration, stride } : undefined;
+      return stride > 0
+        ? {
+            animation,
+            duration,
+            stride,
+            time: Number(animation.currentTime ?? 0),
+          }
+        : undefined;
     };
 
     const moveBy = (distance: number, cachedMotion?: LoopMotion) => {
@@ -160,9 +186,18 @@ export function useRailInteraction(
       if (!motion) return;
       const offset =
         (distance / motion.stride) * motion.duration * (reverse ? -1 : 1);
-      const time = Number(motion.animation.currentTime ?? 0) + offset;
-      motion.animation.currentTime =
-        ((time % motion.duration) + motion.duration) % motion.duration;
+      motion.time =
+        (((motion.time + offset) % motion.duration) + motion.duration) %
+        motion.duration;
+      motion.animation.currentTime = motion.time;
+    };
+
+    const flushDrag = () => {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      if (!dragDistance) return;
+      moveBy(dragDistance, press?.loopMotion);
+      dragDistance = 0;
     };
 
     const startTouchMomentum = (
@@ -171,25 +206,22 @@ export function useRailInteraction(
     ) => {
       if (!motion || Math.abs(velocity) < TOUCH_MOMENTUM_MIN_VELOCITY) return;
       cancelMomentum();
-      let currentVelocity = Math.max(-1.75, Math.min(1.75, velocity));
-      let lastFrame = performance.now();
+      const direction = Math.sign(velocity);
+      const distance = Math.min(
+        Math.abs(velocity) * TOUCH_MOMENTUM_DECAY_MS,
+        viewport.clientWidth * 1.5,
+      );
+      const started = performance.now();
       let travelled = 0;
       const tick = (time: number) => {
-        const elapsed = Math.min(Math.max(time - lastFrame, 0), 32);
-        lastFrame = time;
-        const requested = currentVelocity * elapsed;
-        const remaining = TOUCH_MOMENTUM_MAX_DISTANCE - travelled;
-        const distance =
-          Math.sign(requested) * Math.min(Math.abs(requested), remaining);
-        if (distance) {
-          moveBy(distance, motion);
-          travelled += Math.abs(distance);
-        }
-        currentVelocity *= Math.exp(-elapsed / TOUCH_MOMENTUM_DECAY_MS);
-        if (
-          Math.abs(currentVelocity) < 0.025 ||
-          travelled >= TOUCH_MOMENTUM_MAX_DISTANCE
-        ) {
+        const elapsed = Math.max(time - started, 0);
+        const remaining =
+          distance * Math.exp(-elapsed / TOUCH_MOMENTUM_DECAY_MS);
+        const finished = remaining < 0.75;
+        const next = finished ? distance : distance - remaining;
+        moveBy(direction * (next - travelled), motion);
+        travelled = next;
+        if (finished) {
           momentumFrame = 0;
           return;
         }
@@ -200,6 +232,7 @@ export function useRailInteraction(
 
     const release = (event?: PointerEvent) => {
       if (!press) return;
+      flushDrag();
       const released = press;
       const { id } = press;
       press = undefined;
@@ -207,7 +240,7 @@ export function useRailInteraction(
       delete viewport.dataset.railDragging;
       // Keep the loop frozen through the click that follows pointerup; a
       // resume in that gap makes Safari drop taps on a moving card.
-      if (loop) {
+      if (autoplay) {
         pressPauseTimer = window.setTimeout(() => {
           pressPauseTimer = undefined;
           delete viewport.dataset.railPressing;
@@ -230,12 +263,20 @@ export function useRailInteraction(
         return;
       const dx = event.clientX - press.x;
       if (press.mode === "pending") {
-        const dy = Math.abs(event.clientY - press.y);
-        if (dy >= DRAG_THRESHOLD && dy > Math.abs(dx)) {
+        const dy = event.clientY - press.y;
+        const direction =
+          event.pointerType === "touch"
+            ? touchDirection(dx, dy)
+            : Math.abs(dy) >= DRAG_THRESHOLD && Math.abs(dy) > Math.abs(dx)
+              ? "native"
+              : Math.abs(dx) >= DRAG_THRESHOLD
+                ? "drag"
+                : "pending";
+        if (direction === "native") {
           press.mode = "native";
           return;
         }
-        if (Math.abs(dx) < DRAG_THRESHOLD) return;
+        if (direction === "pending") return;
         if (!loop && viewport.scrollWidth <= viewport.clientWidth) return;
         press.mode = "drag";
         press.loopMotion = loop ? readLoopMotion() : undefined;
@@ -246,17 +287,22 @@ export function useRailInteraction(
       }
       event.preventDefault();
       if (!dx) return;
-      if (press.pointerType === "touch" && press.loopMotion) {
+      press.x = event.clientX;
+      if (press.pointerType === "touch") {
         const elapsed = Math.max(event.timeStamp - press.lastMoveAt, 1);
         const velocity = -dx / elapsed;
         press.velocity =
           elapsed > TOUCH_MOMENTUM_RELEASE_WINDOW_MS ||
           Math.sign(press.velocity) !== Math.sign(velocity)
             ? velocity
-            : press.velocity * 0.6 + velocity * 0.4;
+            : velocity +
+              (press.velocity - velocity) *
+                Math.exp(-elapsed / TOUCH_VELOCITY_SMOOTHING_MS);
         press.lastMoveAt = event.timeStamp;
+        dragDistance -= dx;
+        if (!dragFrame) dragFrame = requestAnimationFrame(flushDrag);
+        return;
       }
-      press.x = event.clientX;
       moveBy(-dx, press.loopMotion);
     };
     const endPress = (event: PointerEvent) => {
@@ -270,6 +316,31 @@ export function useRailInteraction(
     const onSecondPointer = (event: PointerEvent) => {
       if (press && event.pointerId !== press.id) release();
     };
+
+    if (loop) {
+      // WebKit can claim a vertical pan even after a PointerEvent drag begins.
+      // Reserve the default action only for an intentional one-finger pull.
+      viewport.addEventListener(
+        "touchmove",
+        (event) => {
+          if (
+            press?.pointerType !== "touch" ||
+            press.mode === "native" ||
+            event.touches.length !== 1 ||
+            !event.cancelable
+          )
+            return;
+          const touch = event.touches[0];
+          if (
+            press.mode === "drag" ||
+            touchDirection(touch.clientX - press.x, touch.clientY - press.y) ===
+              "drag"
+          )
+            event.preventDefault();
+        },
+        { ...options, passive: false },
+      );
+    }
 
     viewport.addEventListener(
       "pointerenter",
@@ -324,7 +395,7 @@ export function useRailInteraction(
         suppressClick = false;
         // Freeze the CSS loop synchronously so a press never fights the
         // animation while React commits the paused state.
-        if (loop) {
+        if (autoplay) {
           window.clearTimeout(pressPauseTimer);
           pressPauseTimer = undefined;
           viewport.dataset.railPressing = "true";
@@ -460,6 +531,7 @@ export function useRailInteraction(
     return () => {
       listeners.abort();
       pressListeners?.abort();
+      cancelAnimationFrame(dragFrame);
       cancelMomentum();
       if (pressPauseTimer !== undefined) window.clearTimeout(pressPauseTimer);
       delete viewport.dataset.railViewport;

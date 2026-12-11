@@ -143,6 +143,10 @@ function loadStore({
         order() {
           return builder;
         },
+        range(from, to) {
+          query.range = [from, to];
+          return builder;
+        },
         abortSignal() {
           return builder;
         },
@@ -158,10 +162,16 @@ function loadStore({
               ? priceGate.promise
               : undefined,
           )
-            .then(() => ({
-              data: rows[table] ?? [],
-              error: table === failedTable ? { code: "unavailable" } : null,
-            }))
+            .then(() => {
+              const data = rows[table] ?? [];
+              return {
+                data: query.range
+                  ? data.slice(query.range[0], query.range[1] + 1)
+                  : data,
+                error: table === failedTable ? { code: "unavailable" } : null,
+                count: data.length,
+              };
+            })
             .then(resolve, reject);
         },
       };

@@ -81,6 +81,8 @@ try {
         if (theme) localStorage.setItem("miro-theme", theme);
       });
       const page = await context.newPage();
+      // The first route in a fresh Next dev fixture includes Turbopack compilation.
+      page.setDefaultNavigationTimeout(90_000);
       page.on("request", async (request) => {
         if (!request.url().includes("/api/management/pos/catalog")) return;
         const requestHeaders = await request.allHeaders();
@@ -517,6 +519,26 @@ try {
         assert.equal(opened.status(), 200, await opened.text());
         await shell.getByRole("button", { name: /Test access reader/ }).click();
         const amount = cart.getByLabel("Amount to record", { exact: true });
+        const quantity = cart.getByRole("spinbutton", {
+          name: "Quantity: Test access reader",
+          exact: true,
+        });
+        const beforeStockCheck = await effects();
+        await quantity.fill("21");
+        await expect(quantity).toHaveAttribute("aria-invalid", "true");
+        await expect(
+          cart.getByText("Quantity exceeds available stock (20)"),
+        ).toBeVisible();
+        await amount.fill("1239");
+        await cart
+          .getByRole("button", { name: "Complete sale", exact: true })
+          .click();
+        await expect(
+          shell.getByText("Quantity exceeds available stock. Update the cart."),
+        ).toBeVisible();
+        assert.deepEqual(await effects(), beforeStockCheck);
+        await quantity.fill("1");
+        await expect(quantity).not.toHaveAttribute("aria-invalid", "true");
         await amount.fill("59.01");
         await expect(
           cart.getByRole("button", { name: "Complete sale", exact: true }),
@@ -644,6 +666,47 @@ try {
         assert.equal(after.movements - before.movements, 1);
         assert.equal(before.stock - after.stock, 1);
         assert.equal(after.outbox - before.outbox, 1);
+        const finance = await page.request.get(
+          `${base}/api/management/commerce/report`,
+        );
+        assert.equal(finance.status(), 200, await finance.text());
+        const { summary } = await finance.json();
+        assert.equal(summary.orders_total_agorot, 5900);
+        assert.equal(summary.manual_recorded_agorot, 5900);
+        assert.equal(summary.provider_captured_agorot, 0);
+        assert.equal(summary.refunds_succeeded_agorot, 0);
+        const payments = await page.request.get(
+          `${base}/api/management/commerce/payments?status=captured`,
+        );
+        assert.equal(payments.status(), 200, await payments.text());
+        const tender = (await payments.json()).rows.find(
+          ({ intent_id }) => intent_id === pendingId,
+        );
+        assert.equal(tender?.amount_agorot, 5900);
+        assert.equal(tender.collection_kind, "manual_recorded");
+        assert.deepEqual(tender.refunds, []);
+        const refund = await page.request.post(
+          `${base}/api/management/commerce/refunds`,
+          {
+            headers: headers(),
+            data: {
+              attempt_id: tender.id,
+              amount_agorot: 100,
+              reason: "Synthetic refund gate check",
+              idempotency_key: "fixture-disabled-refund-001",
+            },
+          },
+        );
+        assert.equal(refund.status(), 503, await refund.text());
+        assert.equal(
+          (await refund.json()).code,
+          "payment_provider_not_configured",
+        );
+        const checkedTender = await page.request.get(
+          `${base}/api/management/commerce/payments?id=${tender.id}`,
+        );
+        assert.equal(checkedTender.status(), 200, await checkedTender.text());
+        assert.deepEqual((await checkedTender.json()).rows[0].refunds, []);
         await expect(
           cart.getByText(
             "Choose a product or scan a barcode to start a sale.",
@@ -652,7 +715,7 @@ try {
         ).toBeVisible();
         report.flows.push({
           engine,
-          flow: "UI→API→SQL cash/change/order/stock/outbox + lost-response replay",
+          flow: "UI→API→SQL cash/change/order/stock/outbox, report totals, refund gate and lost-response replay",
           passed: true,
           before,
           after,

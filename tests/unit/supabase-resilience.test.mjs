@@ -43,6 +43,7 @@ function loadFetch(
     exports,
     fetch: fetchImpl,
     AbortSignal: AbortSignalImpl,
+    DOMException,
     Request,
     Date: { now },
   });
@@ -316,6 +317,22 @@ test("our own deadline is abort-shaped so installed SDK reads stop retrying", as
       return true;
     },
   );
+});
+
+test("a caller deadline stays abort-shaped and does not open the transport breaker", async () => {
+  const caller = new AbortController();
+  caller.abort(new DOMException("worker deadline elapsed", "TimeoutError"));
+  const breaker = loadFetch(async (_input, init) => {
+    throw init.signal.reason;
+  });
+
+  for (let request = 0; request < 2; request++) {
+    await assert.rejects(
+      breaker.supabaseFetch("https://example.test", { signal: caller.signal }),
+      { name: "AbortError" },
+    );
+  }
+  assert.equal(breaker.isSupabaseUnavailable(), false);
 });
 
 test("tracking returns immediately when the breaker is open", async () => {

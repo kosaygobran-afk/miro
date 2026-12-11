@@ -97,6 +97,16 @@ createServer(async (req, res) => {
   };
   if (req.method === "OPTIONS") return send({});
   const url = new URL(req.url, "http://127.0.0.1:54331");
+  const sendRows = (rows) => {
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? rows.length);
+    const page = rows.slice(offset, offset + limit);
+    if (req.headers.prefer?.includes("count=exact")) {
+      const span = page.length ? `${offset}-${offset + page.length - 1}` : "*";
+      res.setHeader("Content-Range", `${span}/${rows.length}`);
+    }
+    return send(page);
+  };
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
@@ -242,13 +252,13 @@ createServer(async (req, res) => {
     );
   }
   if (req.method === "GET" && url.pathname === "/rest/v1/categories")
-    return send([category]);
+    return sendRows([category]);
   if (req.method === "GET" && url.pathname === "/rest/v1/products")
-    return send([product]);
+    return sendRows([product]);
   if (req.method === "GET" && url.pathname === "/rest/v1/product_variants")
-    return send([variant]);
+    return sendRows([variant]);
   if (req.method === "GET" && url.pathname === "/rest/v1/product_prices")
-    return send(
+    return sendRows(
       account?.role === "worker" &&
         account.account_status === "active" &&
         url.searchParams.get("role") === "eq.worker"
@@ -256,7 +266,9 @@ createServer(async (req, res) => {
         : [],
     );
   if (url.pathname.startsWith("/rest/v1/")) {
-    return send(req.headers.accept?.includes("vnd.pgrst.object") ? null : []);
+    return req.headers.accept?.includes("vnd.pgrst.object")
+      ? send(null)
+      : sendRows([]);
   }
   send({ error: "Unexpected test request" }, 404);
 }).listen(54331, "127.0.0.1");
