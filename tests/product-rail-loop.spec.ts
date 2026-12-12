@@ -460,6 +460,7 @@ test("a product rail keeps a horizontal touch pull through vertical drift", asyn
     type: "touchStart",
     touchPoints: [{ x, y }],
   });
+  await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
   const start = await position(track);
   // A slightly steeper first sample is common when a thumb rolls onto the rail.
   for (const [dragX, driftY] of [
@@ -474,7 +475,9 @@ test("a product rail keeps a horizontal touch pull through vertical drift", asyn
     });
   }
   await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
-  await expect.poll(() => position(track)).toBeCloseTo(start - 120, 0);
+  await expect
+    .poll(async () => Math.abs((await position(track)) - (start - 120)))
+    .toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchEnd",

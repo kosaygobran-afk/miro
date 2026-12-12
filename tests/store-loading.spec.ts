@@ -69,23 +69,29 @@ test("unchanged catalog checks keep the open preview and avoid page renders", as
 }) => {
   test.skip(isMobile, "Desktop preview requires a fine pointer");
   await page.setViewportSize({ width: 1440, height: 1100 });
-  let version = 100;
   let checks = 0;
   let renders = 0;
-  await page.route("**/rest/v1/store_catalog_version*", (route) => {
-    checks++;
-    return route.fulfill({ json: { version } });
-  });
   await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) =>
     socket.close(),
   );
   await page.clock.install();
+  const initialPoll = page.waitForResponse(
+    (response) =>
+      response.ok() &&
+      response.request().method() === "GET" &&
+      new URL(response.url()).pathname === "/rest/v1/store_catalog_version",
+  );
   await page.goto("/en");
   await expect(page.locator("html")).toHaveAttribute(
     "data-motion-ready",
     "true",
   );
-  await expect.poll(() => checks).toBeGreaterThan(0);
+  let { version } = await (await initialPoll).json();
+  expect(Number.isSafeInteger(version)).toBe(true);
+  await page.route("**/rest/v1/store_catalog_version*", (route) => {
+    checks++;
+    return route.fulfill({ json: { version } });
+  });
   await page
     .locator(".sf-catalog-grid .sf-product-quick-preview")
     .first()

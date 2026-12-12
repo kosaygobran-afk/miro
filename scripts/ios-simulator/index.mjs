@@ -149,9 +149,11 @@ async function serve(production = false) {
         `${anchor}\n  turbopack: { root: ${JSON.stringify(resolve(root))} },`,
       ),
     );
+    const appOrigin = `http://127.0.0.1:${port}`;
+    backend = await startFixture({ appOrigin });
     if (production) {
-      // Safari attempts to upgrade ordinary HTTP loopback assets. Adjust only
-      // this disposable snapshot, which has no TLS listener or public ingress.
+      // Permit the synthetic HTTP API and keep Safari from upgrading loopback
+      // assets. Only the disposable app copy receives these CSP changes.
       const policyPath = join(app, "src/lib/security-policy.ts");
       const policy = await readFile(policyPath, "utf8");
       const upgrade =
@@ -161,9 +163,19 @@ async function serve(production = false) {
         2,
         "Check the fixture's CSP adjustment.",
       );
-      await writeFile(policyPath, policy.replace(upgrade, ""));
+      const vitalsOrigin = "https://vitals.vercel-insights.com";
+      assert.equal(
+        policy.split(vitalsOrigin).length,
+        2,
+        "Check the fixture's connect-src adjustment.",
+      );
+      await writeFile(
+        policyPath,
+        policy
+          .replace(upgrade, "")
+          .replace(vitalsOrigin, `${vitalsOrigin} ${backend.origin}`),
+      );
     }
-    backend = await startFixture();
     const env = Object.fromEntries(
       ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"]
         .filter((key) => process.env[key] !== undefined)
@@ -179,7 +191,7 @@ async function serve(production = false) {
           env: {
             ...env,
             NEXT_TELEMETRY_DISABLED: "1",
-            NEXT_PUBLIC_SITE_URL: `http://127.0.0.1:${port}`,
+            NEXT_PUBLIC_SITE_URL: appOrigin,
             NEXT_PUBLIC_SUPABASE_URL: backend.origin,
             NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
               "sb_publishable_simulator_fixture",
@@ -202,7 +214,7 @@ async function serve(production = false) {
       }
     };
     console.log(
-      `MIRO ${production ? "production " : ""}fixture http://127.0.0.1:${port} · synthetic backend ${backend.origin}`,
+      `MIRO ${production ? "production " : ""}fixture ${appOrigin} · synthetic backend ${backend.origin}`,
     );
     if (production && (await next(["build"])) !== 0) return;
     await next([

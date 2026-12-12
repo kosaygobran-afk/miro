@@ -218,12 +218,27 @@ addEventListener('scroll', report, { passive: true });
 report();
 </script></html>`;
 
-export async function startFixture({ port = 0 } = {}) {
+export async function startFixture({ port = 0, appOrigin } = {}) {
   let smokeState;
   let visitedDone = false;
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, "http://127.0.0.1");
     const { pathname, searchParams } = url;
+    if (pathname === "/rest/v1/store_catalog_version") {
+      res.setHeader("Vary", "Origin");
+      if (appOrigin && req.headers.origin === appOrigin) {
+        res.setHeader("Access-Control-Allow-Origin", appOrigin);
+        if (req.method === "OPTIONS") {
+          res.setHeader("Access-Control-Allow-Methods", "GET");
+          res.setHeader(
+            "Access-Control-Allow-Headers",
+            "accept-profile, apikey, authorization, x-client-info",
+          );
+          res.writeHead(204);
+          return res.end();
+        }
+      }
+    }
     const send = (value, status = 200, headers = {}) => {
       res.writeHead(status, {
         "Content-Type": "application/json",

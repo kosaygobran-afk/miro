@@ -233,6 +233,21 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
         next_cli = str(ROOT / "node_modules/.bin/next")
         if production:
             env["NODE_ENV"] = "production"
+            if USE_POSTGREST:
+                # The disposable Auth gateway serves browser requests over HTTP.
+                # Permit that exact origin in the copied app's policy only.
+                policy_path = app_dir / "src/lib/security-policy.ts"
+                policy = policy_path.read_text()
+                upgrade = '    ...(development ? [] : ["upgrade-insecure-requests"]),\n'
+                vitals_origin = "https://vitals.vercel-insights.com"
+                if policy.count(upgrade) != 1 or policy.count(vitals_origin) != 1:
+                    raise RuntimeError("Update the disposable commerce CSP adjustment.")
+                fixture_origin = env["COMMERCE_FIXTURE_URL"]
+                policy_path.write_text(
+                    policy.replace(upgrade, "").replace(
+                        vitals_origin, f"{vitals_origin} {fixture_origin}"
+                    )
+                )
             next_log.write_text(run([next_cli, "build"], cwd=app_dir, env=env, timeout=300))
         with next_log.open("a" if production else "w") as log:
             command = [next_cli, "start"] if production else [next_cli, "dev", str(app_dir)]

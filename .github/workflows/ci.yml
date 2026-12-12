@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, release/*]
+    branches: [main, release/*, "[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
 
 permissions:
@@ -76,6 +76,7 @@ jobs:
           MIRO_SIM_PORT: 3210
           PLAYWRIGHT_BASE_URL: http://127.0.0.1:3210
           PLAYWRIGHT_REUSE: "1"
+          PRODUCT_RAIL_DETAIL_PATH: /en/store/cameras/fixture-camera
         run: |
           mkdir -p test-results
           node scripts/ios-simulator/index.mjs serve --production >test-results/storefront-fixture.log 2>&1 &
@@ -89,3 +90,5 @@ jobs:
           npx playwright test tests/smoke.spec.ts tests/store-cart.spec.ts tests/store-shopping-preview.spec.ts \
             --grep 'renders with locale metadata|home pages pass automated accessibility|continues from cart|submits a validated checkout request|cart and checkout pass automated accessibility|guest wishlist survives|guest pickup sends' \
             --workers=1 --timeout=90000 --output=test-results/playwright-storefront
+          npx playwright test tests/product-rail-loop.spec.ts tests/store-loading.spec.ts \
+            --workers=1 --timeout=90000 --output=test-results/playwright-rails
