@@ -41,14 +41,17 @@ end $$;
 -- DB-01: a verified webhook notification returns JSON with a boolean replayed
 -- value (no 42703 from a nonexistent created_at) and replay keeps one
 -- event/outbox effect.
-do $$ declare r jsonb; v_attempt uuid:=current_setting('rr.attempt')::uuid; v_ref jsonb; begin
+do $$ declare r jsonb; v_attempt uuid:=current_setting('rr.attempt')::uuid; v_ref jsonb; v_outbox_id text; begin
   v_ref:=jsonb_build_object('signature_verified',true,'provider','payplus','environment','sandbox','merchant_ref','rr-merchant','raw_body_hash','rr-hash-1');
   r:=public.commerce_queue_notification(v_attempt,'evt-rr-001',v_ref);
   if (r->>'replayed') is null or (r->>'replayed')::boolean is not false then raise exception 'First notification must report replayed=false'; end if;
   if (select count(*) from public.payment_events where event_key='notify:evt-rr-001')<>1 then raise exception 'Notification event not recorded exactly once'; end if;
   if (select count(*) from public.commerce_outbox where effect_type='payment.query')<>1 then raise exception 'Notification outbox row not recorded exactly once'; end if;
+  v_outbox_id:=r->>'outbox_id';
   r:=public.commerce_queue_notification(v_attempt,'evt-rr-001',v_ref);
+  if (r->>'replayed')::boolean is distinct from true then raise exception 'Immediate duplicate must report replayed=true'; end if;
   if (r->>'event_id') is distinct from (select id::text from public.payment_events where event_key='notify:evt-rr-001') then raise exception 'Replay must return the original event id'; end if;
+  if v_outbox_id is null or (r->>'outbox_id') is distinct from v_outbox_id then raise exception 'Replay must return the original outbox id'; end if;
   if (select count(*) from public.payment_events where event_key='notify:evt-rr-001')<>1 or (select count(*) from public.commerce_outbox where effect_type='payment.query')<>1 then raise exception 'Replay duplicated event or outbox effect'; end if;
   begin
     perform public.commerce_queue_notification(v_attempt,'evt-rr-002',jsonb_build_object('signature_verified',false,'provider','payplus','environment','sandbox'));

@@ -2,7 +2,7 @@
 
 Updated December 11, 2026.
 
-Start from the remote `0.1.9` branch. When this handoff started, `origin/0.1.9` and `origin/main` both pointed to `96e67a0`, the engineering acceptance commit. The package and lockfile identify the application as `0.1.8`. Use the Git branch to find this handoff and the manifest to identify the package version. The companion guide lists work for the business owner, operations, finance and manual QA. [Owner launch guide](OWNER_LAUNCH_GUIDE.md)
+Start from the remote `0.1.9` branch. When this handoff started, `origin/0.1.9` and `origin/main` both pointed to `96e67a0`, the engineering acceptance commit. The package and lockfile now identify the release as `0.1.9`, matching the Git branch. The companion guide lists work for the business owner, operations, finance and manual QA. [Owner launch guide](OWNER_LAUNCH_GUIDE.md)
 
 ## Open the project
 
