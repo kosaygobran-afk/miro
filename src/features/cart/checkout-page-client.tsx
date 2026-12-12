@@ -1,8 +1,13 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import Link from "@/components/motion/motion-link";
-import { CheckCircle2, LockKeyhole, ShoppingBag } from "lucide-react";
+import {
+  CheckCircle2,
+  ChevronDown,
+  LockKeyhole,
+  ShoppingBag,
+} from "lucide-react";
 import { useCart } from "@/features/cart/cart-context";
 import { cartCopy } from "@/features/cart/cart-copy";
 import { withLocale } from "@/lib/i18n";
@@ -41,6 +46,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
   const { items, subtotal, hydrated, clearCart, account, saving, syncIssue } =
     useCart();
   const copy = cartCopy[locale];
+  const formId = useId();
   const owner = account?.id ?? null;
   const [draft, setDraft] = useState<{
     owner: string | null;
@@ -363,8 +369,13 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           </p>
         ) : null}
 
-        <div className="sf-checkout-layout">
-          <form className="sf-checkout-form" onSubmit={handleSubmit} noValidate>
+        <div className="sf-checkout-layout sf-checkout-layout--review">
+          <form
+            id={formId}
+            className="sf-checkout-form"
+            onSubmit={handleSubmit}
+            noValidate
+          >
             {error ? (
               <div
                 ref={statusRef}
@@ -417,23 +428,28 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
               </div>
             </fieldset>
 
-            <fieldset disabled={submitting}>
+            <fieldset className="sf-checkout-fulfillment" disabled={submitting}>
               <legend>{copy.fulfillment}</legend>
               <div className="sf-checkout-fields">
                 <label className="sf-checkout-wide">
                   <span>{copy.fulfillmentMethod}</span>
-                  <select
-                    className="miro-input"
-                    value={fulfillment}
-                    onChange={(event) =>
-                      setFulfillment(
-                        event.target.value === "pickup" ? "pickup" : "delivery",
-                      )
-                    }
-                  >
-                    <option value="delivery">{copy.delivery}</option>
-                    <option value="pickup">{copy.pickup}</option>
-                  </select>
+                  <span className="sf-checkout-method">
+                    <select
+                      className="miro-input"
+                      value={fulfillment}
+                      onChange={(event) =>
+                        setFulfillment(
+                          event.target.value === "pickup"
+                            ? "pickup"
+                            : "delivery",
+                        )
+                      }
+                    >
+                      <option value="delivery">{copy.delivery}</option>
+                      <option value="pickup">{copy.pickup}</option>
+                    </select>
+                    <ChevronDown size={16} aria-hidden="true" />
+                  </span>
                 </label>
                 {fulfillment === "delivery" ? (
                   <>
@@ -506,9 +522,48 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                 />
               </label>
             </div>
+          </form>
 
+          <aside className="sf-checkout-summary">
+            <h2>{copy.summary}</h2>
+            <ul>
+              {items.map((item) => (
+                <li key={cartLineId(item)}>
+                  <span>
+                    <bdi>{item.name}</bdi>{" "}
+                    <bdi dir="ltr">× {item.quantity}</bdi>
+                    {item.optionalOffers?.map((offer) => (
+                      <small className="sf-checkout-option" key={offer.id}>
+                        + {offer.label || offer.name}:{" "}
+                        {formatPrice(offer.unitPrice, locale, "—")} ×{" "}
+                        {item.quantity}
+                      </small>
+                    ))}
+                  </span>
+                  <strong>
+                    <bdi>
+                      {formatPrice(
+                        cartUnitTotal(item) * item.quantity,
+                        locale,
+                        "—",
+                      )}
+                    </bdi>
+                  </strong>
+                </li>
+              ))}
+            </ul>
+            <div className="sf-checkout-total">
+              <span>{copy.subtotal}</span>
+              <strong>
+                <bdi>{formatPrice(subtotal, locale, "—")}</bdi>
+              </strong>
+            </div>
+            <p>{copy.estimateNote}</p>
+          </aside>
+          <div className="sf-checkout-actions">
             <button
               type="submit"
+              form={formId}
               className="miro-button miro-button-primary sf-checkout-submit"
               disabled={submitting || saving || lineLimitExceeded}
             >
@@ -526,39 +581,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                 {copy.noPayment}
               </p>
             ) : null}
-          </form>
-
-          <aside className="sf-checkout-summary">
-            <h2>{copy.summary}</h2>
-            <ul>
-              {items.map((item) => (
-                <li key={cartLineId(item)}>
-                  <span>
-                    {item.name} × {item.quantity}
-                    {item.optionalOffers?.map((offer) => (
-                      <small className="sf-checkout-option" key={offer.id}>
-                        + {offer.label || offer.name}:{" "}
-                        {formatPrice(offer.unitPrice, locale, "—")} ×{" "}
-                        {item.quantity}
-                      </small>
-                    ))}
-                  </span>
-                  <strong>
-                    {formatPrice(
-                      cartUnitTotal(item) * item.quantity,
-                      locale,
-                      "—",
-                    )}
-                  </strong>
-                </li>
-              ))}
-            </ul>
-            <div className="sf-checkout-total">
-              <span>{copy.subtotal}</span>
-              <strong>{formatPrice(subtotal, locale, "—")}</strong>
-            </div>
-            <p>{copy.estimateNote}</p>
-          </aside>
+          </div>
         </div>
       </div>
     </div>

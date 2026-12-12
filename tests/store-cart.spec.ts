@@ -236,6 +236,26 @@ test.describe("customer cart and checkout", () => {
     expect(widths.document).toBeLessThanOrEqual(widths.viewport + 1);
 
     await page.getByRole("link", { name: "Continue to checkout" }).click();
+    const summary = page.locator(".sf-checkout-summary");
+    const submit = page.locator(".sf-checkout-submit");
+    const method = page.locator(".sf-checkout-fulfillment select");
+    const address = page.locator('input[autocomplete="street-address"]');
+    await expect(summary).toBeVisible();
+    await expect(submit).toBeVisible();
+    expect((await method.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(
+      await submit.evaluate((button: HTMLButtonElement) => {
+        return button.form === document.querySelector(".sf-checkout-form");
+      }),
+    ).toBe(true);
+    for (const fulfillment of ["delivery", "pickup"]) {
+      await method.selectOption(fulfillment);
+      if (fulfillment === "delivery") await expect(address).toBeVisible();
+      else await expect(address).toHaveCount(0);
+      const review = (await summary.boundingBox())!;
+      const action = (await submit.boundingBox())!;
+      expect(review.y + review.height).toBeLessThanOrEqual(action.y);
+    }
     widths = await page.evaluate(() => ({
       document: document.documentElement.scrollWidth,
       viewport: window.innerWidth,

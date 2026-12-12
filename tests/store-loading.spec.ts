@@ -176,3 +176,53 @@ test("a stalled preview image settles to an illustration and Escape still works"
   await expect(trigger).toBeFocused();
   for (const route of heldImages) await route.abort();
 });
+
+test("Hebrew storefront defers a background refresh during a rail pull and navigation", async ({
+  page,
+}) => {
+  let checks = 0;
+  let renders = 0;
+  await page.route("**/rest/v1/store_catalog_version*", (route) => {
+    checks++;
+    return route.fulfill({ json: { version: 1 } });
+  });
+  await page.routeWebSocket(/\/realtime\/v1\/websocket/, (socket) =>
+    socket.close(),
+  );
+  await page.clock.install();
+  await page.goto("/he");
+  await expect.poll(() => checks).toBeGreaterThan(0);
+  page.on("request", (request) => {
+    if (
+      new URL(request.url()).pathname === "/he" &&
+      request.headers().rsc === "1" &&
+      !request.headers()["next-router-prefetch"]
+    )
+      renders++;
+  });
+  const rail = page.locator(".sf-moving-rail-viewport");
+  await rail.hover();
+  await page.mouse.down();
+  await expect(rail).toHaveAttribute("data-rail-pressing", "true");
+  const poll = async (ms: number) => {
+    const old = checks;
+    await page.clock.fastForward(ms);
+    await expect.poll(() => checks).toBeGreaterThan(old);
+    await page.waitForTimeout(100);
+  };
+  await poll(121000);
+  await page.clock.fastForward(300);
+  expect(renders).toBe(0);
+  await page.mouse.up();
+  await page.clock.fastForward(500);
+  await poll(15000);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("miro-navigation-start")),
+  );
+  await page.clock.fastForward(300);
+  expect(renders).toBe(0);
+  // A canceled navigation leaves the refresh due on the next check.
+  await poll(15000);
+  await page.clock.fastForward(300);
+  await expect.poll(() => renders).toBe(1);
+});

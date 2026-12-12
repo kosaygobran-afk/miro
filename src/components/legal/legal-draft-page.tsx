@@ -37,7 +37,7 @@ export async function LegalDraftPage({
   return (
     <section className="miro-section miro-page-shell">
       <div className="miro-container">
-        <article className="miro-page-panel miro-page-panel-narrow">
+        <article className="miro-page-panel miro-page-panel-narrow customer-policy">
           <p className="text-sm font-black uppercase tracking-[0.35em] text-accent-text">
             {shared("eyebrow")}
           </p>
@@ -52,7 +52,7 @@ export async function LegalDraftPage({
             <strong className="block">{shared("noticeTitle")}</strong>
             <span>{shared("notice")}</span>
           </div>
-          <div className="mt-10 space-y-8">
+          <div className="customer-policy-sections mt-10 space-y-8">
             {sections.map((section) => (
               <section key={section.title} className="space-y-3">
                 <h2 className="text-2xl font-bold">{section.title}</h2>

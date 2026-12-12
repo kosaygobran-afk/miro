@@ -223,9 +223,13 @@ test("brand rail follows mouse drags in both directions and observes the publish
   const y = box.y + box.height / 2;
   await page.mouse.down();
   await page.mouse.move(x - 100, y, { steps: 4 });
-  expect(await position(track)).toBeCloseTo(initial - 100, 0);
+  const pulledLeft = await position(track);
+  expect(initial - pulledLeft).toBeGreaterThanOrEqual(99);
+  expect(initial - pulledLeft).toBeLessThanOrEqual(156);
   await page.mouse.move(x + 50, y, { steps: 4 });
-  expect(await position(track)).toBeCloseTo(initial + 50, 0);
+  const pulledRight = await position(track);
+  expect(pulledRight - pulledLeft).toBeGreaterThanOrEqual(149);
+  expect(pulledRight - pulledLeft).toBeLessThanOrEqual(234);
   await page.clock.fastForward(idleMs + 1_000);
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.mouse.up();
@@ -240,7 +244,7 @@ test("brand rail follows mouse drags in both directions and observes the publish
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.clock.fastForward(idleMs / 2 + 500);
   await expect(viewport).not.toHaveAttribute("data-paused", "true");
-  await expect.poll(() => position(track)).not.toBeCloseTo(initial + 50, 0);
+  await expect.poll(() => position(track)).not.toBeCloseTo(pulledRight, 0);
   await viewport.focus();
   await centerLoop(track);
   const beforeKey = await position(track);
@@ -295,9 +299,10 @@ for (const pointerType of ["touch", "pen"] as const) {
     await centerLoop(track);
     const initial = await position(track);
     await gesture("move", x - 85);
-    await expect.poll(() => position(track)).toBeCloseTo(initial - 85, 0);
+    const pulledLeft = await position(track);
+    expect(pulledLeft).toBeLessThan(initial - 84);
     await gesture("move", x + 55);
-    await expect.poll(() => position(track)).toBeCloseTo(initial + 55, 0);
+    expect(await position(track)).toBeGreaterThan(pulledLeft + 139);
     await gesture("end", x + 55);
     if (pointerType === "pen") {
       await input.send("Input.dispatchMouseEvent", {
@@ -308,6 +313,7 @@ for (const pointerType of ["touch", "pen"] as const) {
       });
     }
     await expect(viewport).toHaveAttribute("data-paused", "true");
+    await page.clock.runFor(1_200);
     await page.clock.fastForward(11_000);
     await expect(viewport).not.toHaveAttribute("data-paused", "true");
   });
@@ -327,11 +333,18 @@ test("related products stay still after a drag and resume from that position", a
   const viewport = related.getByRole("group", {
     name: "More from this collection",
   });
-  // Keep the viewport overflowing even when the catalog has only one related product.
-  await page.addStyleTag({
-    content:
-      "[data-related-products] [data-rail-viewport][id] { inline-size: 160px; }",
-  });
+  if (
+    !(await viewport.evaluate(
+      (element) => element.scrollWidth > element.clientWidth,
+    ))
+  ) {
+    // Keep the original three-product fixture usable. The dedicated overflow
+    // scenario exercises the authored viewport width without this fallback.
+    await page.addStyleTag({
+      content:
+        "[data-related-products] [data-rail-viewport][id] { inline-size: 160px; }",
+    });
+  }
   const offset = () => viewport.evaluate((element) => element.scrollLeft);
   await viewport.scrollIntoViewIfNeeded();
   await expect(
@@ -347,8 +360,10 @@ test("related products stay still after a drag and resume from that position", a
   const beforeDrag = await offset();
   await page.mouse.down();
   await page.mouse.move(x - 60, y, { steps: 4 });
+  // Holding still before release parks the rail without a fling.
+  await page.clock.runFor(150);
   await page.mouse.up();
-  expect(Math.abs((await offset()) - beforeDrag - 60)).toBeLessThan(3);
+  expect((await offset()) - beforeDrag).toBeGreaterThan(57);
   await page.mouse.move(0, 0);
   const parked = await offset();
   await page.clock.fastForward(9_000);
@@ -370,31 +385,40 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
   const y = Math.round(box.y + box.height / 2);
   const input = await page.context().newCDPSession(page);
   await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-  await centerLoop(track);
+  // Leave enough room to measure the fast glide without crossing the seam.
+  await track.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    animation.currentTime =
+      Number(animation.effect!.getTiming().duration) * 0.1;
+  });
+  const time = Date.now() / 1000;
   await input.send("Input.dispatchTouchEvent", {
     type: "touchStart",
     touchPoints: [{ x, y }],
+    timestamp: time,
   });
   await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
   await expect(track).toHaveCSS("animation-play-state", "paused");
   await expect(viewport).toHaveAttribute("data-paused", "true");
   const start = await position(track);
-  await page.waitForTimeout(60);
+  const scrollBeforeFlick = await page.evaluate(() => window.scrollY);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: x - 36, y }],
+    touchPoints: [{ x: x - 36, y: y - 40 }],
+    timestamp: time + 0.025,
   });
-  await page.waitForTimeout(60);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: x - 76, y }],
+    touchPoints: [{ x: x - 76, y: y - 72 }],
+    timestamp: time + 0.05,
   });
-  await page.waitForTimeout(50);
   const released = await position(track);
-  expect(released).toBeLessThan(start - 70);
+  expect(start - released).toBeGreaterThan(88);
+  expect(start - released).toBeLessThan(119);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchEnd",
     touchPoints: [],
+    timestamp: time + 0.055,
   });
   await expect(viewport).toHaveAttribute("data-rail-pressing", "true");
   await expect(viewport).toHaveAttribute("data-paused", "true");
@@ -404,11 +428,14 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
   await expect(viewport).not.toHaveAttribute("data-rail-pressing", "true");
   await page.waitForTimeout(850);
   const settled = await position(track);
+  expect(released - settled).toBeGreaterThan(245);
+  expect(released - settled).toBeLessThanOrEqual(275);
   await page.waitForTimeout(250);
   expect(await position(track)).toBeCloseTo(settled, 0);
   await expect(viewport).toHaveAttribute("data-paused", "true");
 
   const verticalStart = await page.evaluate(() => window.scrollY);
+  expect(verticalStart).toBe(scrollBeforeFlick);
   const viewportBox = (await viewport.boundingBox())!;
   const touchX = Math.round(viewportBox.x + viewportBox.width / 2);
   const touchY = Math.round(viewportBox.y + viewportBox.height / 2);
@@ -441,6 +468,147 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
     touchPoints: [],
   });
   await expect(page).toHaveURL(tapPoint!.href);
+});
+
+for (const locale of ["en", "he"] as const) {
+  test(`${locale}: a slow pull, reversal and lift stay at the signed sub-card position`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 402, height: 844 });
+    const rail = await ready(page, locale, "2");
+    const viewport = rail.locator(".sf-moving-rail-viewport");
+    const track = viewport.locator(".sf-moving-rail-track");
+    await viewport.scrollIntoViewIfNeeded();
+    const box = (await viewport.boundingBox())!;
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const input = await page.context().newCDPSession(page);
+    await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+    const time = Date.now() / 1000;
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+      timestamp: time,
+    });
+    await expect(track).toHaveCSS("animation-play-state", "paused");
+    await centerLoop(track);
+    const start = await position(track);
+    for (const [dx, elapsed] of [
+      [-20, 60],
+      [-40, 120],
+      [-60, 180],
+      [0, 340],
+      [12, 380],
+      [24, 420],
+    ]) {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x: x + dx, y }],
+        timestamp: time + elapsed / 1000,
+      });
+      expect((await position(track)) - start).toBeCloseTo(dx, 0);
+    }
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+      timestamp: time + 0.43,
+    });
+    await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
+    await expect(viewport).not.toHaveAttribute("data-rail-coasting", "");
+    await page.waitForTimeout(450);
+    expect((await position(track)) - start).toBeCloseTo(24, 0);
+    await expect(page.locator(".sf-hover-preview")).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/${locale}$`));
+  });
+}
+
+test("a sideways swipe over a catalog card keeps the page still", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/store/cameras");
+  await enableMotion(page, "2");
+  const card = page.locator(".sf-catalog-grid > .sf-product-card").first();
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + Math.min(box.height / 2, 240));
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const start = await scrollY();
+  const swipe = async (points: { x: number; y: number }[]) => {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (const point of points) {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [point],
+      });
+    }
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  };
+  await swipe([
+    { x: x - 38, y: y - 12 },
+    { x: x - 65, y: y - 85 },
+  ]);
+  expect(await scrollY()).toBe(start);
+  await expect(page).toHaveURL(/\/en\/store\/cameras$/);
+  await swipe([
+    { x: x - 5, y: y - 45 },
+    { x: x - 9, y: y - 100 },
+  ]);
+  await expect.poll(scrollY).toBeGreaterThan(start + 20);
+});
+
+test("fast mouse pulls accelerate and coast, then a new press stops the rail", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 402, height: 844 });
+  const rail = await ready(page, "en", "2");
+  const viewport = rail.locator(".sf-moving-rail-viewport");
+  const track = viewport.locator(".sf-moving-rail-track");
+  await viewport.hover();
+  const box = (await viewport.boundingBox())!;
+  const input = await page.context().newCDPSession(page);
+  const time = Date.now() / 1000;
+  const pointer = (
+    type: "mousePressed" | "mouseMoved" | "mouseReleased",
+    dx: number,
+    ms: number,
+  ) =>
+    input.send("Input.dispatchMouseEvent", {
+      type,
+      button: "left",
+      buttons: type === "mouseReleased" ? 0 : 1,
+      pointerType: "mouse",
+      clickCount: 1,
+      x: Math.round(box.x + box.width * 0.75) + dx,
+      y: Math.round(box.y + box.height / 2),
+      timestamp: time + ms / 1000,
+    });
+  await pointer("mousePressed", 0, 0);
+  await centerLoop(track);
+  const start = await position(track);
+  for (const step of [1, 2, 3, 4])
+    await pointer("mouseMoved", -20 * step, 10 * step);
+  const pulled = await position(track);
+  expect(start - pulled).toBeGreaterThan(110);
+  expect(start - pulled).toBeLessThan(125);
+  await pointer("mouseReleased", -80, 45);
+  await expect(viewport).toHaveAttribute("data-rail-coasting", "");
+  await pointer("mousePressed", -80, 80);
+  await expect(viewport).not.toHaveAttribute("data-rail-coasting", "");
+  const stopped = await position(track);
+  await pointer("mouseReleased", -80, 100);
+  await page.waitForTimeout(300);
+  expect(await position(track)).toBeCloseTo(stopped, 0);
+  await expect(page).toHaveURL(/\/en$/);
 });
 
 test("product rail held touch does not fling after the finger stops", async ({
@@ -488,6 +656,89 @@ test("product rail held touch does not fling after the finger stops", async ({
   await expect(viewport).not.toHaveAttribute("data-rail-dragging", "true");
   await page.waitForTimeout(450);
   expect(await position(track)).toBeCloseTo(held, 0);
+});
+
+async function flickFeaturedRail(page: Page) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const rail = await ready(page, "en", "2");
+  const viewport = rail.locator(".sf-moving-rail-viewport");
+  const track = viewport.locator(".sf-moving-rail-track");
+  await viewport.scrollIntoViewIfNeeded();
+  const box = (await viewport.boundingBox())!;
+  const x = Math.round(box.x + Math.min(box.width - 30, 330));
+  const y = Math.round(box.y + box.height / 2);
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await centerLoop(track);
+  const time = Date.now() / 1000;
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y }],
+    timestamp: time,
+  });
+  await expect(track).toHaveCSS("animation-play-state", "paused");
+  for (const step of [1, 2, 3, 4]) {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x: x - step * 25, y }],
+      timestamp: time + step * 0.015,
+    });
+  }
+  await expect(viewport).toHaveAttribute("data-rail-dragging", "true");
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+    timestamp: time + 0.065,
+  });
+  await expect(viewport).toHaveAttribute("data-rail-coasting", "");
+  return { input, viewport, track, rail };
+}
+
+test("Pause stops a product glide immediately", async ({ page }) => {
+  const { rail, track, viewport } = await flickFeaturedRail(page);
+  await rail
+    .locator(".sf-moving-rail-toggle")
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await expect(viewport).not.toHaveAttribute("data-rail-coasting", "");
+  const stopped = await position(track);
+  await page.waitForTimeout(400);
+  expect(await position(track)).toBeCloseTo(stopped, 0);
+  await expect(rail.locator(".sf-moving-rail-toggle")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("a braking press stops product glide and the next tap opens the touched card", async ({
+  page,
+}) => {
+  const { input, viewport, track } = await flickFeaturedRail(page);
+  const brake = await visibleProductLink(viewport);
+  expect(brake).not.toBeNull();
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: brake!.x, y: brake!.y }],
+  });
+  await expect(viewport).toHaveAttribute("data-rail-braking", "");
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  const stopped = await position(track);
+  await page.waitForTimeout(400);
+  expect(await position(track)).toBeCloseTo(stopped, 0);
+  await expect(page).toHaveURL(/\/en$/);
+  const tap = await visibleProductLink(viewport);
+  expect(tap).not.toBeNull();
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x: tap!.x, y: tap!.y }],
+  });
+  await input.send("Input.dispatchTouchEvent", {
+    type: "touchEnd",
+    touchPoints: [],
+  });
+  await expect(page).toHaveURL(tap!.href);
 });
 
 for (const version of ["1", "2"] as const) {
@@ -607,7 +858,7 @@ for (const locale of ["he", "en"] as const) {
     await page.mouse.down();
     await page.mouse.move(point!.x + 95, point!.y, { steps: 5 });
     await page.mouse.up();
-    expect(await position(track)).toBeCloseTo(initial + 95, 0);
+    expect(await position(track)).toBeGreaterThan(initial + 94);
     await expect(page).toHaveURL(new RegExp(`/${locale}$`));
   });
   test(`${locale}: loop retains pause, popup and static-motion alternatives`, async ({

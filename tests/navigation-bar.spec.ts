@@ -48,7 +48,7 @@ for (const locale of ["en", "he"] as const) {
           document.documentElement.dataset.theme = theme;
         }, theme);
         const linksWithMissingOrClippedIcons = await links.evaluateAll(
-          (nodes) =>
+          (nodes, stacked) =>
             nodes
               .filter((link) => {
                 const icon = link.querySelector(".premium-nav-icon");
@@ -69,12 +69,15 @@ for (const locale of ["en", "he"] as const) {
                   iconBox.right > Math.min(innerWidth, linkBox.right) ||
                   iconBox.top < linkBox.top ||
                   iconBox.bottom > linkBox.bottom ||
-                  (rtl
-                    ? iconBox.left <= labelBox.right
-                    : iconBox.right >= labelBox.left)
+                  (stacked
+                    ? iconBox.bottom >= labelBox.top
+                    : rtl
+                      ? iconBox.left <= labelBox.right
+                      : iconBox.right >= labelBox.left)
                 );
               })
               .map((link) => link.textContent),
+          mobile && width <= 767,
         );
         expect(linksWithMissingOrClippedIcons, `${width}px / ${theme}`).toEqual(
           [],

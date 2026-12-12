@@ -68,3 +68,26 @@
 :global(html[data-appearance-version="2"]) .card select {
   border-radius: var(--public-icon-radius, 0.75rem);
 }
+
+@media (max-width: 767px) {
+  .page {
+    min-height: 0;
+    place-items: start center;
+    padding: 1rem;
+  }
+
+  .card {
+    gap: 0.65rem;
+  }
+
+  .card label {
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .card select {
+    min-height: 44px;
+    max-width: 100%;
+    font-size: 1rem;
+  }
+}

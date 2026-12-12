@@ -30,6 +30,8 @@ Use `boot <UDID>` or set `MIRO_SIM_UDID` to choose a specific simulator. The com
 
 For the browser rail regressions, use the disposable camera detail page for the related-products case and give Playwright its own output directory. Playwright clears its output directory at startup, and the default `test-results` directory also holds the running simulator snapshot.
 
+`MIRO_SIM_SCENARIO=rail-overflow npm run simulator -- serve` adds six related cameras and extra category labels to the disposable catalog. Use it when testing finite product and category rails at their normal width. Run tests that expect the standard three-product fixture against the default scenario.
+
 ```sh
 PLAYWRIGHT_REUSE=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:3210 \
   PRODUCT_RAIL_DETAIL_PATH=/en/store/cameras/fixture-camera \

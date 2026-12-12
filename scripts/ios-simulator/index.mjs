@@ -149,7 +149,9 @@ async function serve() {
         `${anchor}\n  turbopack: { root: ${JSON.stringify(resolve(root))} },`,
       ),
     );
-    backend = await startFixture();
+    backend = await startFixture({
+      railOverflow: process.env.MIRO_SIM_SCENARIO === "rail-overflow",
+    });
     const env = Object.fromEntries(
       ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"]
         .filter((key) => process.env[key] !== undefined)

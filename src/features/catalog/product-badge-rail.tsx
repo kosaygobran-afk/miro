@@ -30,7 +30,7 @@ export function ProductBadgeRail({
   const { products } = useStoreDesign();
   const animated = ambient && !reduced;
   const looping = animated && metrics.overflow;
-  const { interactionPaused } = useRailInteraction(viewport, {
+  const { interactionPaused, stopGlide } = useRailInteraction(viewport, {
     available: metrics.overflow,
     loop: looping ? "sf-card-label-loop" : undefined,
     reverse: locale === "he",
@@ -137,7 +137,10 @@ export function ProductBadgeRail({
                 : "Pause product labels"
           }
           aria-pressed={paused}
-          onClick={() => setPaused((value) => !value)}
+          onClick={() => {
+            stopGlide();
+            setPaused((value) => !value);
+          }}
         >
           {paused ? (
             <Play size={12} aria-hidden="true" />

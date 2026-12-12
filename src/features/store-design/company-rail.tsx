@@ -15,10 +15,13 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
   const available = brands.enabled && items.length > 0;
   const animated = available && !reduceMotion && items.length > 2;
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { interactionPaused, idleMs } = useRailInteraction(viewportRef, {
-    available,
-    loop: animated ? "sf-company-loop" : undefined,
-  });
+  const { interactionPaused, idleMs, stopGlide } = useRailInteraction(
+    viewportRef,
+    {
+      available,
+      loop: animated ? "sf-company-loop" : undefined,
+    },
+  );
   const segmentRef = useRef<HTMLDivElement>(null);
   const [copies, setCopies] = useState(1);
   useLayoutEffect(() => {
@@ -75,7 +78,10 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
                     : "Pause brand rail"
               }
               aria-pressed={paused}
-              onClick={() => setPaused((p) => !p)}
+              onClick={() => {
+                stopGlide();
+                setPaused((p) => !p);
+              }}
             >
               {paused ? <Play size={15} /> : <Pause size={15} />}
             </button>

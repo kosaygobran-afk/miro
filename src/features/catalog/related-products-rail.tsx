@@ -27,35 +27,56 @@ export function RelatedProductsRail({
   const manualFrame = useRef(0);
   const travelDirection = useRef(1);
   const track = useRef<HTMLUListElement>(null);
+  const offset = useRef({ native: 0, target: 0 });
   const [paused, setPaused] = useState(false);
   const [navigating, setNavigating] = useState(false);
   const [previews, setPreviews] = useState<string[]>([]);
   const clearMotion = useCallback(() => {
     if (track.current) {
-      track.current.style.transform = "";
       track.current.style.willChange = "";
     }
   }, []);
-  const { interactionPaused, noteActivity } = useRailInteraction(viewport, {
-    available: products.length > 0,
-    previewOpen: previews.length > 0,
-    onManualInput: () => {
-      cancelAnimationFrame(manualFrame.current);
-      clearMotion();
-      setNavigating(false);
-    },
-  });
   // Compensate native whole-pixel scrolling with a composited fractional remainder.
+  const writePhysicalOffset = useCallback((target: number) => {
+    const node = viewport.current;
+    const content = track.current;
+    if (!node || !content) return;
+    node.scrollLeft = target;
+    const native = node.scrollLeft;
+    offset.current = { native, target };
+    content.style.transform =
+      native === target ? "" : `translate3d(${native - target}px, 0, 0)`;
+  }, []);
+  const readPhysicalOffset = useCallback(() => {
+    const native = viewport.current?.scrollLeft ?? 0;
+    if (native !== offset.current.native) {
+      if (track.current) track.current.style.transform = "";
+      offset.current = { native, target: native };
+    }
+    return offset.current.target;
+  }, []);
   const writeOffset = useCallback(
-    (offset: number) => {
-      const node = viewport.current;
-      const content = track.current;
-      if (!node || !content) return;
-      const target = rtl ? -offset : offset;
-      node.scrollLeft = target;
-      content.style.transform = `translate3d(${node.scrollLeft - target}px, 0, 0)`;
+    (position: number) => writePhysicalOffset(rtl ? -position : position),
+    [rtl, writePhysicalOffset],
+  );
+  const stopStep = useCallback(() => {
+    cancelAnimationFrame(manualFrame.current);
+    clearMotion();
+    setNavigating(false);
+  }, [clearMotion]);
+  const { interactionPaused, noteActivity, stopGlide } = useRailInteraction(
+    viewport,
+    {
+      available: products.length > 0,
+      productRail: true,
+      reverse: rtl,
+      previewOpen: previews.length > 0,
+      fractionalScroll: {
+        read: readPhysicalOffset,
+        write: writePhysicalOffset,
+      },
+      onManualInput: stopStep,
     },
-    [rtl],
   );
   const [visible, setVisible] = useState(false);
   const [overflow, setOverflow] = useState(false);
@@ -83,7 +104,7 @@ export function RelatedProductsRail({
     const node = viewport.current;
     if (!node) return;
     const max = node.scrollWidth - node.clientWidth;
-    const offset = rtl ? -node.scrollLeft : node.scrollLeft;
+    const offset = readPhysicalOffset() * (rtl ? -1 : 1);
     setOverflow(max > 2);
     const next = { start: offset <= 2, end: offset >= max - 2 };
     setEdges((previous) =>
@@ -91,7 +112,7 @@ export function RelatedProductsRail({
         ? previous
         : next,
     );
-  }, [rtl]);
+  }, [readPhysicalOffset, rtl]);
   useEffect(() => {
     const node = viewport.current;
     if (!node) return;
@@ -123,10 +144,15 @@ export function RelatedProductsRail({
       return;
     let frame = 0,
       previous = 0;
-    let position = rtl ? -node.scrollLeft : node.scrollLeft;
+    let position = readPhysicalOffset() * (rtl ? -1 : 1);
     if (track.current) track.current.style.willChange = "transform";
     const tick = (time: number) => {
-      if (!document.hidden && previous) {
+      if (
+        !document.hidden &&
+        previous &&
+        !node.hasAttribute("data-rail-pressing") &&
+        !node.hasAttribute("data-rail-coasting")
+      ) {
         const max = node.scrollWidth - node.clientWidth;
         const offset = position;
         if (offset >= max - 1) travelDirection.current = -1;
@@ -158,33 +184,35 @@ export function RelatedProductsRail({
     interactionPaused,
     visible,
     rtl,
+    readPhysicalOffset,
     writeOffset,
     clearMotion,
   ]);
   const step = (direction: number) => {
     const node = viewport.current;
     if (!node) return;
+    stopGlide();
     noteActivity();
     cancelAnimationFrame(manualFrame.current);
     clearMotion();
-    const start = rtl ? -node.scrollLeft : node.scrollLeft;
+    const start = readPhysicalOffset() * (rtl ? -1 : 1);
     const target = Math.max(
       0,
       Math.min(
         node.scrollWidth - node.clientWidth,
-        start + direction * node.clientWidth * 0.8,
+        start + direction * node.clientWidth * 0.6,
       ),
     );
     if (!animatedControls) {
       setNavigating(false);
-      node.scrollLeft = rtl ? -target : target;
+      writeOffset(target);
       return;
     }
     setNavigating(true);
     const began = performance.now();
     if (track.current) track.current.style.willChange = "transform";
     const tick = (time: number) => {
-      const progress = Math.min(1, (time - began) / 950);
+      const progress = Math.min(1, (time - began) / 280);
       const eased =
         progress < 0.5
           ? 2 * progress * progress
@@ -193,6 +221,7 @@ export function RelatedProductsRail({
       writeOffset(next);
       if (progress < 1) manualFrame.current = requestAnimationFrame(tick);
       else {
+        noteActivity();
         clearMotion();
         setNavigating(false);
       }
@@ -240,7 +269,11 @@ export function RelatedProductsRail({
                 type="button"
                 aria-controls={viewportId}
                 aria-pressed={paused}
-                onClick={() => setPaused((value) => !value)}
+                onClick={() => {
+                  stopGlide();
+                  stopStep();
+                  setPaused((value) => !value);
+                }}
                 aria-label={
                   rtl
                     ? paused

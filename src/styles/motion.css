@@ -114,12 +114,16 @@ html:has(.mgmt-shell) .motion-navigation-progress {
     opacity: 1;
   }
 }
-:is(.sf-company-viewport, .sf-moving-rail-viewport):not([data-static]) {
+[data-rail-viewport],
+.sf-catalog-grid {
   touch-action: pan-y pinch-zoom;
 }
 /* A press freezes the loop before React commits data-paused, so the card
    under the finger cannot drift during a tap. */
-:is(.sf-company-viewport, .sf-moving-rail-viewport)[data-rail-pressing]
+:is(.sf-company-viewport, .sf-moving-rail-viewport):is(
+    [data-rail-pressing],
+    [data-rail-coasting]
+  )
   > :is(.sf-company-track, .sf-moving-rail-track) {
   animation-play-state: paused;
 }
