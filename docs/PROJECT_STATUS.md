@@ -65,7 +65,7 @@
 - `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm run test:unit` (514 passed), `npm audit` (zero findings), and an isolated `npm run build` passed. `python3 scripts/verify-database.py` passed 80 migrations, 40 SQL suites, nine concurrency cases and one populated upgrade. The isolated Chromium suite passed 33 cases. Production smoke timing and earlier dev-harness failures are recorded in the handoff.
 - Database operations owns the updated hosted inventory, backup rehearsal and approved rollout. The privacy owner owns the assessment of historical worker permissions and session export history. Accessibility QA owns the bilingual screen-reader, physical-device and POS hardware session. Business and legal approval, real SMTP, provider selection, fiscal issuance and scheduler capacity remain launch gates. [Production readiness handoff](production-readiness/FINAL_HANDOFF.md)
 
-## 2026-12-02 — Website verification and 0.1.7 follow-up
+## 2026-12-02 — Website verification and 0.1.7 follow-up1
 
 - Loaded the three Home equipment photos, first eight featured rail photos and initial four catalog grid photos eagerly. Reserved high network priority for the first eligible featured photo. Chromium reproduced and cleared the reported LCP warnings on Home, the wide storefront and the camera category.
 - Restored keyboard focus to the newly loaded products after keyboard activation. Kept explicit quick previews open through their entrance in short viewports. Restored the detail magnifier's left-side position in Hebrew and the documented bilingual footer links.

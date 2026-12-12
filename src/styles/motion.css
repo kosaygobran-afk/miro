@@ -114,7 +114,8 @@ html:has(.mgmt-shell) .motion-navigation-progress {
     opacity: 1;
   }
 }
-:is(.sf-company-viewport, .sf-moving-rail-viewport):not([data-static]) {
+[data-rail-viewport],
+.sf-catalog-grid {
   touch-action: pan-y pinch-zoom;
 }
 /* A press freezes the loop before React commits data-paused, so the card

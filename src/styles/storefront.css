@@ -3248,9 +3248,6 @@ body:has(.sf-product-dialog[open]) {
   scrollbar-width: thin;
   mask-image: none;
 }
-.sf-moving-rail-viewport[data-static]:not([data-rail-dragging]) {
-  scroll-snap-type: inline mandatory;
-}
 .sf-moving-rail-track {
   --sf-rail-gap: clamp(0.75rem, 1.3vw, 1.05rem);
   --sf-rail-shift: -60rem;
@@ -3282,7 +3279,6 @@ body:has(.sf-product-dialog[open]) {
 }
 .sf-moving-rail-item {
   flex: 0 0 auto;
-  scroll-snap-align: start;
 }
 .sf-moving-rail-card-shell {
   position: relative;

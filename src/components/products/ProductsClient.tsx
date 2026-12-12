@@ -23,7 +23,7 @@ import { shouldHideFromPublic } from "@/lib/catalog/pricing";
 type CatalogCategory = { key: string; label: string };
 // Match the Version 2 tracks so eager batches reuse appropriately sized images.
 const gridMediaSizes =
-  "(min-width: 100rem) min(17vw, 18rem), (min-width: 82rem) 20vw, (min-width: 66rem) 25vw, (min-width: 50.1rem) 34vw, (min-width: 32.5rem) 50vw, 100vw";
+  "(min-width: 100rem) min(17vw, 18rem), (min-width: 82rem) 20vw, (min-width: 66rem) 25vw, (min-width: 50.1rem) 34vw, (min-width: 24rem) 50vw, 100vw";
 const listMediaSizes = "(min-width: 30rem) 12rem, calc(100vw - 2rem)";
 
 export type SubcategoryNavigation = {

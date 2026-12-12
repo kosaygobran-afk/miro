@@ -223,9 +223,11 @@ test("brand rail follows mouse drags in both directions and observes the publish
   const y = box.y + box.height / 2;
   await page.mouse.down();
   await page.mouse.move(x - 100, y, { steps: 4 });
-  expect(await position(track)).toBeCloseTo(initial - 100, 0);
+  const pulledLeft = await position(track);
+  expect(pulledLeft).toBeLessThan(initial - 105);
   await page.mouse.move(x + 50, y, { steps: 4 });
-  expect(await position(track)).toBeCloseTo(initial + 50, 0);
+  const pulledRight = await position(track);
+  expect(pulledRight).toBeGreaterThan(pulledLeft + 149);
   await page.clock.fastForward(idleMs + 1_000);
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.mouse.up();
@@ -240,7 +242,7 @@ test("brand rail follows mouse drags in both directions and observes the publish
   await expect(viewport).toHaveAttribute("data-paused", "true");
   await page.clock.fastForward(idleMs / 2 + 500);
   await expect(viewport).not.toHaveAttribute("data-paused", "true");
-  await expect.poll(() => position(track)).not.toBeCloseTo(initial + 50, 0);
+  await expect.poll(() => position(track)).not.toBeCloseTo(pulledRight, 0);
   await viewport.focus();
   await centerLoop(track);
   const beforeKey = await position(track);
@@ -295,9 +297,10 @@ for (const pointerType of ["touch", "pen"] as const) {
     await centerLoop(track);
     const initial = await position(track);
     await gesture("move", x - 85);
-    await expect.poll(() => position(track)).toBeCloseTo(initial - 85, 0);
+    const pulledLeft = await position(track);
+    expect(pulledLeft).toBeLessThan(initial - 84);
     await gesture("move", x + 55);
-    await expect.poll(() => position(track)).toBeCloseTo(initial + 55, 0);
+    expect(await position(track)).toBeGreaterThan(pulledLeft + 139);
     await gesture("end", x + 55);
     if (pointerType === "pen") {
       await input.send("Input.dispatchMouseEvent", {
@@ -347,8 +350,10 @@ test("related products stay still after a drag and resume from that position", a
   const beforeDrag = await offset();
   await page.mouse.down();
   await page.mouse.move(x - 60, y, { steps: 4 });
+  // Holding still before release parks the rail without a fling.
+  await page.clock.runFor(150);
   await page.mouse.up();
-  expect(Math.abs((await offset()) - beforeDrag - 60)).toBeLessThan(3);
+  expect((await offset()) - beforeDrag).toBeGreaterThan(57);
   await page.mouse.move(0, 0);
   const parked = await offset();
   await page.clock.fastForward(9_000);
@@ -379,15 +384,16 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
   await expect(track).toHaveCSS("animation-play-state", "paused");
   await expect(viewport).toHaveAttribute("data-paused", "true");
   const start = await position(track);
+  const scrollBeforeFlick = await page.evaluate(() => window.scrollY);
   await page.waitForTimeout(60);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: x - 36, y }],
+    touchPoints: [{ x: x - 36, y: y - 40 }],
   });
   await page.waitForTimeout(60);
   await input.send("Input.dispatchTouchEvent", {
     type: "touchMove",
-    touchPoints: [{ x: x - 76, y }],
+    touchPoints: [{ x: x - 76, y: y - 72 }],
   });
   await page.waitForTimeout(50);
   const released = await position(track);
@@ -409,6 +415,7 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
   await expect(viewport).toHaveAttribute("data-paused", "true");
 
   const verticalStart = await page.evaluate(() => window.scrollY);
+  expect(verticalStart).toBe(scrollBeforeFlick);
   const viewportBox = (await viewport.boundingBox())!;
   const touchX = Math.round(viewportBox.x + viewportBox.width / 2);
   const touchY = Math.round(viewportBox.y + viewportBox.height / 2);
@@ -441,6 +448,50 @@ test("product rail touch flick settles without stealing vertical scroll or taps"
     touchPoints: [],
   });
   await expect(page).toHaveURL(tapPoint!.href);
+});
+
+test("a sideways swipe over a catalog card keeps the page still", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/store/cameras");
+  await enableMotion(page, "2");
+  const card = page.locator(".sf-catalog-grid > .sf-product-card").first();
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + Math.min(box.height / 2, 240));
+  const input = await page.context().newCDPSession(page);
+  await input.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  const start = await scrollY();
+  const swipe = async (points: { x: number; y: number }[]) => {
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchStart",
+      touchPoints: [{ x, y }],
+    });
+    for (const point of points) {
+      await input.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [point],
+      });
+    }
+    await input.send("Input.dispatchTouchEvent", {
+      type: "touchEnd",
+      touchPoints: [],
+    });
+  };
+  await swipe([
+    { x: x - 38, y: y - 12 },
+    { x: x - 65, y: y - 85 },
+  ]);
+  expect(await scrollY()).toBe(start);
+  await expect(page).toHaveURL(/\/en\/store\/cameras$/);
+  await swipe([
+    { x: x - 5, y: y - 45 },
+    { x: x - 9, y: y - 100 },
+  ]);
+  await expect.poll(scrollY).toBeGreaterThan(start + 20);
 });
 
 test("product rail held touch does not fling after the finger stops", async ({
@@ -607,7 +658,7 @@ for (const locale of ["he", "en"] as const) {
     await page.mouse.down();
     await page.mouse.move(point!.x + 95, point!.y, { steps: 5 });
     await page.mouse.up();
-    expect(await position(track)).toBeCloseTo(initial + 95, 0);
+    expect(await position(track)).toBeGreaterThan(initial + 94);
     await expect(page).toHaveURL(new RegExp(`/${locale}$`));
   });
   test(`${locale}: loop retains pause, popup and static-motion alternatives`, async ({

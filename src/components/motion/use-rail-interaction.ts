@@ -10,13 +10,21 @@ import {
 } from "react";
 import { useStoreDesign } from "@/features/store-design/design-context";
 import { DEFAULT_RAIL_IDLE_SECONDS } from "@/lib/storefront-design";
+import {
+  isHorizontalTouch,
+  lockHorizontalTouch,
+  TOUCH_DRAG_THRESHOLD,
+} from "./lock-horizontal-touch";
 
 const DRAG_THRESHOLD = 7;
-const TOUCH_MOMENTUM_MIN_VELOCITY = 0.08;
-const TOUCH_MOMENTUM_DECAY_MS = 170;
-const TOUCH_MOMENTUM_MAX_DISTANCE = 300;
+const MOMENTUM_MIN_VELOCITY = 0.08;
+const MOMENTUM_MAX_VELOCITY = 5;
+const DRAG_ACCELERATION_START = 0.55;
+const DRAG_ACCELERATION_MAX = 0.55;
+const MOMENTUM_DECAY_MS = 210;
+const MOMENTUM_STOP_VELOCITY = 0.045;
 // A finger that stops before lifting must not inherit its last drag speed.
-const TOUCH_MOMENTUM_RELEASE_WINDOW_MS = 90;
+const MOMENTUM_RELEASE_WINDOW_MS = 90;
 const PRESS_RELEASE_PAUSE_MS = 350;
 
 type LoopMotion = {
@@ -27,7 +35,6 @@ type LoopMotion = {
 
 type Press = {
   id: number;
-  pointerType: string;
   mode: "pending" | "drag" | "native";
   x: number;
   y: number;
@@ -116,6 +123,7 @@ export function useRailInteraction(
     const ownsGesture = (target: EventTarget | null) =>
       !(target instanceof Element) ||
       target.closest("[data-rail-viewport]") === viewport;
+    lockHorizontalTouch(viewport, listeners.signal, ownsGesture);
     const updateEngagement = () => {
       if (autoplay) setEngaged(hover || focus || !!press);
     };
@@ -165,31 +173,29 @@ export function useRailInteraction(
         ((time % motion.duration) + motion.duration) % motion.duration;
     };
 
-    const startTouchMomentum = (
+    const startMomentum = (
       motion: LoopMotion | undefined,
       velocity: number,
     ) => {
-      if (!motion || Math.abs(velocity) < TOUCH_MOMENTUM_MIN_VELOCITY) return;
+      if (
+        (loop && !motion) ||
+        Math.abs(velocity) < MOMENTUM_MIN_VELOCITY ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return;
       cancelMomentum();
-      let currentVelocity = Math.max(-1.75, Math.min(1.75, velocity));
+      let currentVelocity =
+        Math.sign(velocity) *
+        Math.min(Math.abs(velocity), MOMENTUM_MAX_VELOCITY);
       let lastFrame = performance.now();
-      let travelled = 0;
       const tick = (time: number) => {
-        const elapsed = Math.min(Math.max(time - lastFrame, 0), 32);
+        const elapsed = Math.max(time - lastFrame, 0);
         lastFrame = time;
-        const requested = currentVelocity * elapsed;
-        const remaining = TOUCH_MOMENTUM_MAX_DISTANCE - travelled;
-        const distance =
-          Math.sign(requested) * Math.min(Math.abs(requested), remaining);
-        if (distance) {
-          moveBy(distance, motion);
-          travelled += Math.abs(distance);
-        }
-        currentVelocity *= Math.exp(-elapsed / TOUCH_MOMENTUM_DECAY_MS);
-        if (
-          Math.abs(currentVelocity) < 0.025 ||
-          travelled >= TOUCH_MOMENTUM_MAX_DISTANCE
-        ) {
+        const decay = Math.exp(-elapsed / MOMENTUM_DECAY_MS);
+        // Integrate the slowdown so the distance is independent of frame rate.
+        moveBy(currentVelocity * MOMENTUM_DECAY_MS * (1 - decay), motion);
+        currentVelocity *= decay;
+        if (Math.abs(currentVelocity) < MOMENTUM_STOP_VELOCITY) {
           momentumFrame = 0;
           return;
         }
@@ -216,12 +222,11 @@ export function useRailInteraction(
       if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
       if (
         event?.type === "pointerup" &&
-        released.pointerType === "touch" &&
+        (autoplay || event.pointerType === "touch") &&
         released.mode === "drag" &&
-        event.timeStamp - released.lastMoveAt <=
-          TOUCH_MOMENTUM_RELEASE_WINDOW_MS
+        event.timeStamp - released.lastMoveAt <= MOMENTUM_RELEASE_WINDOW_MS
       )
-        startTouchMomentum(released.loopMotion, released.velocity);
+        startMomentum(released.loopMotion, released.velocity);
       endEngagement();
     };
 
@@ -231,11 +236,17 @@ export function useRailInteraction(
       const dx = event.clientX - press.x;
       if (press.mode === "pending") {
         const dy = Math.abs(event.clientY - press.y);
-        if (dy >= DRAG_THRESHOLD && dy > Math.abs(dx)) {
+        const threshold =
+          event.pointerType === "touch" ? TOUCH_DRAG_THRESHOLD : DRAG_THRESHOLD;
+        if (Math.max(Math.abs(dx), dy) < threshold) return;
+        const horizontal =
+          event.pointerType === "touch"
+            ? isHorizontalTouch(dx, dy)
+            : Math.abs(dx) >= dy;
+        if (!horizontal) {
           press.mode = "native";
           return;
         }
-        if (Math.abs(dx) < DRAG_THRESHOLD) return;
         if (!loop && viewport.scrollWidth <= viewport.clientWidth) return;
         press.mode = "drag";
         press.loopMotion = loop ? readLoopMotion() : undefined;
@@ -246,18 +257,25 @@ export function useRailInteraction(
       }
       event.preventDefault();
       if (!dx) return;
-      if (press.pointerType === "touch" && press.loopMotion) {
-        const elapsed = Math.max(event.timeStamp - press.lastMoveAt, 1);
-        const velocity = -dx / elapsed;
-        press.velocity =
-          elapsed > TOUCH_MOMENTUM_RELEASE_WINDOW_MS ||
-          Math.sign(press.velocity) !== Math.sign(velocity)
-            ? velocity
-            : press.velocity * 0.6 + velocity * 0.4;
-        press.lastMoveAt = event.timeStamp;
-      }
+      const elapsed = Math.max(event.timeStamp - press.lastMoveAt, 1);
+      const velocity = -dx / elapsed;
+      // Preserve precise positioning at low speeds and amplify quick pulls.
+      const gain = autoplay
+        ? 1 +
+          Math.min(
+            DRAG_ACCELERATION_MAX,
+            Math.max(0, Math.abs(velocity) - DRAG_ACCELERATION_START) * 0.32,
+          )
+        : 1;
+      const dragVelocity = velocity * gain;
+      press.velocity =
+        elapsed > MOMENTUM_RELEASE_WINDOW_MS ||
+        Math.sign(press.velocity) !== Math.sign(dragVelocity)
+          ? dragVelocity
+          : press.velocity * 0.6 + dragVelocity * 0.4;
+      press.lastMoveAt = event.timeStamp;
       press.x = event.clientX;
-      moveBy(-dx, press.loopMotion);
+      moveBy(-dx * gain, press.loopMotion);
     };
     const endPress = (event: PointerEvent) => {
       if (press?.id !== event.pointerId) return;
@@ -337,13 +355,7 @@ export function useRailInteraction(
           );
         press = {
           id: event.pointerId,
-          pointerType: event.pointerType,
-          mode:
-            control ||
-            !ownsGesture(event.target) ||
-            (!loop && event.pointerType === "touch")
-              ? "native"
-              : "pending",
+          mode: control || !ownsGesture(event.target) ? "native" : "pending",
           x: event.clientX,
           y: event.clientY,
           lastMoveAt: event.timeStamp,
@@ -409,7 +421,7 @@ export function useRailInteraction(
         noteActivity();
         const delta = event.deltaX || (event.shiftKey ? event.deltaY : 0);
         if (
-          !loop ||
+          (!loop && viewport.scrollWidth <= viewport.clientWidth) ||
           !ownsGesture(event.target) ||
           !delta ||
           (!event.shiftKey && Math.abs(delta) < Math.abs(event.deltaY))

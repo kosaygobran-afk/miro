@@ -257,6 +257,7 @@ for (const locale of ["he", "en"] as const) {
 
     for (const viewport of [
       { width: 320, height: 650 },
+      { width: 402, height: 874 },
       { width: 667, height: 375 },
       { width: 844, height: 390 },
       { width: 820, height: 1180 },
@@ -280,6 +281,43 @@ for (const locale of ["he", "en"] as const) {
             }),
           ),
       ).toBe(true);
+
+      const gaps = await header
+        .locator(".premium-header-actions :is(a, button):visible")
+        .evaluateAll((controls) => {
+          const bounds = controls
+            .map((control) => control.getBoundingClientRect())
+            .sort((first, second) => first.left - second.left);
+          return bounds
+            .slice(1)
+            .map((box, index) => box.left - bounds[index].right);
+        });
+      expect(gaps).toHaveLength(4);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
+        viewport.width === 320 ? 4 : 8,
+      );
+      if (viewport.width <= 767) {
+        const offsets = await panel
+          .locator(".premium-nav-link > .navbar-text-label")
+          .evaluateAll((labels) =>
+            labels.map((label) => {
+              const text = label.getBoundingClientRect();
+              const tile = label.closest("a")!.getBoundingClientRect();
+              return Math.abs(
+                text.left + text.width / 2 - (tile.left + tile.width / 2),
+              );
+            }),
+          );
+        expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
+        if (viewport.width === 402) {
+          const rows = await links.evaluateAll(
+            (items) =>
+              new Set(items.map((item) => item.getBoundingClientRect().top))
+                .size,
+          );
+          expect(rows).toBe(1);
+        }
+      }
     }
     await toggle.press("Tab");
     await expect(search).toBeFocused();

@@ -300,7 +300,20 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .heroCopy {
-    padding: clamp(1.15rem, 5vw, 2rem);
+    padding: clamp(1rem, 3vw, 1.4rem);
+  }
+  .heroCopy :is(h1, h2) {
+    margin-block: 0.55rem;
+    font-size: clamp(1.8rem, 6vw, 2.65rem);
+  }
+  .actions {
+    margin-block-start: 0.75rem;
+  }
+  .section {
+    padding-block: 1.5rem;
+  }
+  .section h2 {
+    margin-block-end: 0.8rem;
   }
   .heroMedia {
     min-block-size: 0;
@@ -312,10 +325,14 @@
     border-block-start: 1px solid var(--border-subtle);
   }
   .equipmentGrid {
-    row-gap: 1.75rem;
+    row-gap: 1rem;
+  }
+  .equipment {
+    gap: 0.4rem;
   }
   .equipmentImage {
-    aspect-ratio: 2.3;
+    aspect-ratio: 2.6;
+    margin-block-end: 0;
   }
   .directory {
     gap: 0;

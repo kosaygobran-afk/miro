@@ -1,6 +1,7 @@
 "use client";
 
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
+import { lockHorizontalTouch } from "@/components/motion/lock-horizontal-touch";
 import { ProductCard, type Product } from "@/features/catalog/product-card";
 
 export const ProductGrid = memo(function ProductGrid({
@@ -26,9 +27,25 @@ export const ProductGrid = memo(function ProductGrid({
   revealedFrom?: number | null;
   onPendingImageSettled?: (id: string) => void;
 }) {
-  if (!products.length) return <p className="sf-empty">{emptyLabel}</p>;
+  const gridRef = useRef<HTMLDivElement>(null);
+  const hasProducts = products.length > 0;
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid || !hasProducts) return;
+    const listeners = new AbortController();
+    lockHorizontalTouch(
+      grid,
+      listeners.signal,
+      (target) =>
+        target instanceof Element &&
+        !target.closest("[data-rail-viewport], input, textarea, select"),
+    );
+    return () => listeners.abort();
+  }, [hasProducts]);
+
+  if (!hasProducts) return <p className="sf-empty">{emptyLabel}</p>;
   return (
-    <div className="sf-catalog-grid">
+    <div ref={gridRef} className="sf-catalog-grid">
       {products.map((product, index) => (
         <ProductCard
           key={product.id}
