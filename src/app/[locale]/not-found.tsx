@@ -13,7 +13,7 @@ export default function NotFound() {
   const messages = safeLocale === "he" ? heMessages : enMessages;
 
   return (
-    <section className="miro-container py-12 motion-content-reveal">
+    <section className="miro-container miro-recovery-page py-12 motion-content-reveal">
       <div className="miro-page-panel miro-page-panel-narrow">
         <p aria-hidden="true">404</p>
         <h1 className="text-2xl font-bold">{messages.notFound.title}</h1>

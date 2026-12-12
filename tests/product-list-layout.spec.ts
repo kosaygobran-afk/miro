@@ -78,7 +78,9 @@ for (const locale of ["en", "he"] as const) {
       });
     expect(searchSpace).toBeGreaterThanOrEqual(0);
 
-    for (const width of [320, 390, 480, 600, 950, 976, 980, 1077, 1440, 1920]) {
+    for (const width of [
+      320, 390, 480, 600, 744, 950, 976, 980, 1077, 1440, 1920,
+    ]) {
       await page.setViewportSize({ width, height: 900 });
       const layout = await grid.evaluate((element) => {
         const card = element.children[0] as HTMLElement;
@@ -174,6 +176,27 @@ for (const locale of ["en", "he"] as const) {
       }
     }
 
+    await page.setViewportSize({ width: 744, height: 1047 });
+    const shortCard = cards.filter({ hasText: /SIM-CAM/ }).first();
+    if (await shortCard.count()) {
+      const measurements = await shortCard.evaluate(async (element) => {
+        await document.fonts.ready;
+        const bottom = element
+          .querySelector(".sf-card-model-line")!
+          .getBoundingClientRect().bottom;
+        const top = element
+          .querySelector(".sf-money-number")!
+          .getBoundingClientRect().top;
+        return {
+          gap: top - bottom,
+          height: element.getBoundingClientRect().height,
+        };
+      });
+      expect(measurements.gap).toBeGreaterThanOrEqual(10);
+      expect(measurements.gap).toBeLessThanOrEqual(30);
+      expect(measurements.height).toBeLessThanOrEqual(330);
+    }
+
     await page.setViewportSize({ width: 1077, height: 900 });
     const card = cards.first();
     for (const theme of ["dark", "medium", "light"]) {
@@ -224,8 +247,10 @@ for (const locale of ["en", "he"] as const) {
         footerTop: footer.getBoundingClientRect().top,
         amountLeft: a.left,
         amountRight: a.right,
+        amountBottom: a.bottom,
         contextLeft: c.left,
         contextRight: c.right,
+        contextTop: c.top,
         panelLeft: p.left,
         panelRight: p.right,
         pageOverflow: document.documentElement.scrollWidth - innerWidth,
@@ -236,7 +261,9 @@ for (const locale of ["en", "he"] as const) {
     expect(stressed.summaryBottom).toBeLessThanOrEqual(stressed.panelTop + 1);
     expect(stressed.panelBottom).toBeLessThanOrEqual(stressed.footerTop + 1);
     expect(stressed.amountLeft).toBeGreaterThanOrEqual(stressed.panelLeft - 1);
-    expect(stressed.amountRight).toBeLessThanOrEqual(stressed.contextLeft + 1);
+    expect(stressed.amountRight).toBeLessThanOrEqual(stressed.panelRight + 1);
+    expect(stressed.contextLeft).toBeGreaterThanOrEqual(stressed.panelLeft - 1);
+    expect(stressed.amountBottom).toBeLessThanOrEqual(stressed.contextTop + 1);
     expect(stressed.contextRight).toBeLessThanOrEqual(stressed.panelRight + 1);
 
     const sku = card.locator("button.sf-card-sku");

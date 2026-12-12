@@ -39,7 +39,10 @@ export function HeadlineRail({
   const slider = useRef<HTMLInputElement>(null);
   const [geometry, setGeometry] = useState({ max: 0, thumbPercent: 0 });
   const overflowing = enhanced && geometry.max > 0;
-  useRailInteraction(viewport, { available: overflowing, autoplay: false });
+  const { stopGlide } = useRailInteraction(viewport, {
+    available: overflowing,
+    autoplay: false,
+  });
 
   useEffect(() => {
     const shell = shellRef.current;
@@ -119,6 +122,7 @@ export function HeadlineRail({
   }, [children, enhanced, geometry.max, viewport]);
 
   function pageBy(direction: number) {
+    stopGlide();
     const node = viewport.current;
     if (!node) return;
     const sign = getComputedStyle(node).direction === "rtl" ? -1 : 1;
@@ -174,6 +178,7 @@ export function HeadlineRail({
               } as CSSProperties
             }
             onChange={(event) => {
+              stopGlide();
               const node = viewport.current;
               if (!node) return;
               const sign = getComputedStyle(node).direction === "rtl" ? -1 : 1;

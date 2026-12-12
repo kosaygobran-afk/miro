@@ -49,6 +49,7 @@ export function usePreviewLongPress(
         !["touch", "pen"].includes(event.pointerType) ||
         event.button !== 0 ||
         !event.isPrimary ||
+        source.closest("[data-rail-braking]") ||
         (event.target instanceof Element &&
           event.target.closest(
             "button, input, select, textarea, summary, .sf-card-identifiers, .sf-badge-rail, .sf-card-media-tools, .sf-card-meta-band, [role=button]",

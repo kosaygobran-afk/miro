@@ -24,7 +24,7 @@ export default function RouteError({
 
   return (
     <section
-      className="miro-container py-12 motion-content-reveal"
+      className="miro-container miro-recovery-page py-12 motion-content-reveal"
       role="alert"
     >
       <h1 className="text-2xl font-bold">{messages.error.title}</h1>

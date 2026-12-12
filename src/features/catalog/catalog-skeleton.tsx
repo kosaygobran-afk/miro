@@ -2,25 +2,38 @@ import { Skeleton } from "@/components/management/ui/skeleton";
 
 export function ProductCardSkeleton() {
   return (
-    <article className="sf-product-card" aria-hidden="true">
-      <div className="sf-product-media-shell">
-        <div className="sf-product-media">
-          <Skeleton
-            width="full"
-            height="100%"
-            style={{ position: "absolute", inset: 0 }}
-          />
+    <article className="sf-product-card sf-reference-card" aria-hidden="true">
+      <div className="sf-product-preview-source">
+        <div className="sf-product-media-shell">
+          <div className="sf-card-tags">
+            <Skeleton width="sm" />
+          </div>
+          <div className="sf-product-media">
+            <Skeleton
+              width="full"
+              height="100%"
+              style={{ position: "absolute", inset: 0 }}
+            />
+          </div>
+          <div className="sf-card-meta-band">
+            <Skeleton width="full" />
+            <Skeleton width="full" />
+          </div>
+        </div>
+        <div className="sf-product-body">
+          <div className="sf-product-summary">
+            <Skeleton width="sm" />
+            <Skeleton width="full" height="1.4rem" />
+            <Skeleton width="lg" />
+          </div>
+          <div className="sf-card-media-tools sf-card-price-panel">
+            <Skeleton width="md" height="1.5rem" />
+            <Skeleton width="lg" />
+          </div>
         </div>
       </div>
-      <div
-        className="sf-product-body"
-        style={{ display: "grid", gap: "0.8rem" }}
-      >
-        <Skeleton width="sm" />
-        <Skeleton width="full" height="1.4rem" />
-        <Skeleton width="lg" />
-        <Skeleton width="md" height="1.5rem" />
-        <Skeleton width="full" height="2.75rem" />
+      <div className="sf-product-actions">
+        <Skeleton width="full" height="3rem" />
       </div>
     </article>
   );

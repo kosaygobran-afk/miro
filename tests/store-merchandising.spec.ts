@@ -6,6 +6,46 @@ test.describe("Storefront merchandising interactions", () => {
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
   });
 
+  for (const locale of ["en", "he"]) {
+    test(`${locale}: phone toolbar fits all sort labels and both catalog views`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 700 });
+      await page.goto(`/${locale}`);
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-motion-ready",
+        "true",
+      );
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      const catalog = page.locator(".sf-catalog[data-catalog-view]");
+      const toolbar = catalog.locator(".sf-catalog-toolbar");
+      const sort = toolbar.locator("select");
+      const views = toolbar.getByRole("button", { pressed: false });
+      for (const view of ["grid", "list"]) {
+        if (view === "list") await views.click();
+        await expect(catalog).toHaveAttribute("data-catalog-view", view);
+        for (const choice of ["featured", "low", "high", "name"]) {
+          await sort.selectOption(choice);
+          await expect(sort).toHaveValue(choice);
+          const fits = await sort.evaluate((select: HTMLSelectElement) => {
+            const style = getComputedStyle(select);
+            const context = document.createElement("canvas").getContext("2d")!;
+            context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+            const labelWidth = context.measureText(
+              select.selectedOptions[0].label,
+            ).width;
+            const usableWidth =
+              select.clientWidth -
+              parseFloat(style.paddingInlineStart) -
+              parseFloat(style.paddingInlineEnd);
+            return labelWidth <= usableWidth && select.clientHeight >= 44;
+          });
+          expect(fits, choice).toBe(true);
+        }
+      }
+    });
+  }
+
   test("priced cards place accessible stock and SKU beneath the photo", async ({
     page,
   }) => {
@@ -100,12 +140,26 @@ test.describe("Storefront merchandising interactions", () => {
       return;
     }
     await expect(rail).toBeVisible();
-    const segmentCount = await rail.locator(".sf-moving-rail-segment").count();
-    expect(segmentCount).toBeGreaterThanOrEqual(1);
-    if (segmentCount === 1) return;
-    await expect(
-      rail.locator('.sf-moving-rail-segment[aria-hidden="true"]'),
-    ).toHaveCount(1);
+    const viewport = rail.locator(".sf-moving-rail-viewport");
+    const track = rail.locator(".sf-moving-rail-track");
+    if ((await viewport.getAttribute("data-static")) === "true") return;
+    const copies = rail.locator('.sf-moving-rail-segment[aria-hidden="true"]');
+    await expect
+      .poll(async () => {
+        const expected = await track.evaluate((element) => {
+          const stride = Math.abs(
+            parseFloat(
+              getComputedStyle(element).getPropertyValue("--sf-rail-shift"),
+            ),
+          );
+          return Math.max(
+            1,
+            Math.ceil(element.parentElement!.clientWidth / stride),
+          );
+        });
+        return (await copies.count()) - expected;
+      })
+      .toBe(0);
     await expect(
       rail.locator(
         '.sf-moving-rail-segment[aria-hidden="true"] a[tabindex="-1"]',
@@ -117,7 +171,6 @@ test.describe("Storefront merchandising interactions", () => {
       ),
     ).toHaveCount(0);
 
-    const track = rail.locator(".sf-moving-rail-track");
     const before = await track.evaluate(
       (element) => getComputedStyle(element).animationDuration,
     );
@@ -126,9 +179,17 @@ test.describe("Storefront merchandising interactions", () => {
       "data-paused",
       "true",
     );
-    const after = await track.evaluate(
-      (element) => getComputedStyle(element).animationDuration,
-    );
+    const after = await track.evaluate((element) => {
+      const animation = element
+        .getAnimations()
+        .find(
+          (entry) =>
+            entry instanceof CSSAnimation &&
+            entry.animationName === "sf-rail-scroll",
+        );
+      if (animation) animation.currentTime = 0;
+      return getComputedStyle(element).animationDuration;
+    });
     expect(after).toBe(before);
 
     const firstRailCard = rail

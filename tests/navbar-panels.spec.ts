@@ -298,24 +298,34 @@ for (const locale of ["he", "en"] as const) {
       );
       if (viewport.width <= 767) {
         const offsets = await panel
-          .locator(".premium-nav-link > .navbar-text-label")
-          .evaluateAll((labels) =>
-            labels.map((label) => {
-              const text = label.getBoundingClientRect();
-              const tile = label.closest("a")!.getBoundingClientRect();
-              return Math.abs(
-                text.left + text.width / 2 - (tile.left + tile.width / 2),
+          .locator("nav a, .premium-mobile-utilities a")
+          .evaluateAll((tiles) => {
+            const center = (box: DOMRect) => box.left + box.width / 2;
+            return tiles.flatMap((tile) => {
+              const label = tile.querySelector(
+                "span:not(.premium-shopping-shortcut-icon)",
+              )!;
+              const icon = tile.querySelector("svg")!;
+              const text = document.createRange();
+              text.selectNodeContents(label);
+              return [
+                text.getBoundingClientRect(),
+                icon.getBoundingClientRect(),
+              ].map((content) =>
+                Math.abs(
+                  center(content) - center(tile.getBoundingClientRect()),
+                ),
               );
-            }),
-          );
+            });
+          });
         expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
-        if (viewport.width === 402) {
-          const rows = await links.evaluateAll(
-            (items) =>
-              new Set(items.map((item) => item.getBoundingClientRect().top))
-                .size,
+        if (viewport.width === 320 || viewport.width === 402) {
+          const rows = await links.evaluateAll((items) =>
+            items.map((item) => item.getBoundingClientRect().top),
           );
-          expect(rows).toBe(1);
+          expect(rows.map((top) => rows.indexOf(top))).toEqual(
+            viewport.width === 320 ? [0, 0, 0, 3, 3] : [0, 0, 0, 0, 0],
+          );
         }
       }
     }
@@ -328,6 +338,9 @@ for (const locale of ["he", "en"] as const) {
     expect(audit.violations).toEqual([]);
     await search.press("Escape");
     await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveCSS("outline-offset", "3px");
+    await page.setViewportSize({ width: 320, height: 650 });
+    await expect(toggle).toHaveCSS("outline-offset", "-3px");
     await expect(panel).toBeHidden();
   });
 
@@ -349,6 +362,30 @@ for (const locale of ["he", "en"] as const) {
       ".premium-header-actions .premium-account-trigger",
     );
     const panel = page.locator(".premium-account-dropdown");
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(trigger).toBeVisible();
+    const menuToggle = page.locator(".premium-mobile-toggle");
+    await menuToggle.click();
+    const shortcut = page.locator(
+      ".premium-mobile-shortcuts .premium-account-trigger",
+    );
+    await expect(shortcut).toBeVisible();
+    const alignment = await shortcut.evaluate((button) => {
+      const frame = button.getBoundingClientRect();
+      const icon = button.querySelector("svg")!.getBoundingClientRect();
+      const chevron = button.querySelector(".premium-account-chevron")!;
+      const arrow = chevron.getBoundingClientRect();
+      return {
+        offset: Math.abs(icon.x + icon.width / 2 - (frame.x + frame.width / 2)),
+        gap:
+          getComputedStyle(button).direction === "rtl"
+            ? icon.left - arrow.right
+            : arrow.left - icon.right,
+      };
+    });
+    expect(alignment.offset).toBeLessThanOrEqual(1);
+    expect(alignment.gap).toBeGreaterThan(0);
+    await menuToggle.click();
     for (const viewport of [
       { width: 320, height: 700 },
       { width: 390, height: 280 },

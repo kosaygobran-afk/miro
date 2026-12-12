@@ -8,7 +8,14 @@ import {
   useRef,
   useCallback,
 } from "react";
-import { Search, SlidersHorizontal, X, LayoutGrid, List } from "lucide-react";
+import {
+  ChevronDown,
+  LayoutGrid,
+  List,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import { ProductGrid } from "@/components/products/ProductGrid";
 import { SubcategoryBar } from "@/components/products/subcategory-bar";
 import { HeadlineRail } from "@/components/products/headline-rail";
@@ -281,6 +288,13 @@ export function ProductsClient({
           <option value="high">{copy.high}</option>
           <option value="name">{copy.name}</option>
         </select>
+        {enhanced && (
+          <ChevronDown
+            className="sf-sort-chevron"
+            size={16}
+            aria-hidden="true"
+          />
+        )}
       </label>
       {enhanced && (
         <div

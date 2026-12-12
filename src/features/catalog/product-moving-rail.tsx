@@ -427,8 +427,9 @@ export function ProductMovingRail({
   const shouldAnimate =
     ambientMotion && !prefersReducedMotion && featuredProducts.length > 0;
   const viewportRef = useRef<HTMLDivElement>(null);
-  const { interactionPaused } = useRailInteraction(viewportRef, {
+  const { interactionPaused, stopGlide } = useRailInteraction(viewportRef, {
     available: featuredProducts.length > 0,
+    productRail: true,
     loop: shouldAnimate ? "sf-rail-scroll" : undefined,
     reverse: isRtl,
     previewOpen: previews.length > 0,
@@ -448,8 +449,36 @@ export function ProductMovingRail({
     const shift = segment.getBoundingClientRect().width + gap;
     if (shift <= 0) return;
     const duration = shift / motion.pixelsPerSecond;
+    const previousShift = Math.abs(
+      parseFloat(track.style.getPropertyValue("--sf-rail-shift")),
+    );
+    const previousDuration =
+      parseFloat(track.style.getPropertyValue("--sf-rail-duration")) * 1000;
+    const changed =
+      previousShift !== shift || previousDuration !== duration * 1000;
+    const animation =
+      changed && previousShift > 0 && previousDuration > 0
+        ? track
+            .getAnimations()
+            .find(
+              (entry) =>
+                entry instanceof CSSAnimation &&
+                entry.animationName === "sf-rail-scroll",
+            )
+        : undefined;
+    const offset = animation
+      ? ((Number(animation.currentTime ?? 0) % previousDuration) *
+          previousShift) /
+        previousDuration
+      : 0;
     track.style.setProperty("--sf-rail-shift", `${isRtl ? shift : -shift}px`);
     track.style.setProperty("--sf-rail-duration", `${duration}s`);
+    if (animation) {
+      // Resolve the new duration before seeking to the previous visual offset.
+      track.getAnimations();
+      animation.currentTime =
+        ((offset % shift) / motion.pixelsPerSecond) * 1000;
+    }
     // Keep the viewport covered even when the selected products form a short group.
     const copies = Math.max(1, Math.ceil(viewport.clientWidth / shift));
     setCopyCount((previous) => (previous === copies ? previous : copies));
@@ -521,7 +550,10 @@ export function ProductMovingRail({
             <button
               type="button"
               className="sf-moving-rail-toggle"
-              onClick={() => setManualPaused((paused) => !paused)}
+              onClick={() => {
+                stopGlide();
+                setManualPaused((paused) => !paused);
+              }}
               aria-label={manualPaused ? playLabel : pauseLabel}
               aria-pressed={manualPaused}
             >

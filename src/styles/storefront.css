@@ -313,6 +313,9 @@
   font-size: 0.82rem;
   outline-offset: 3px;
 }
+.sf-sort-chevron {
+  display: none;
+}
 .sf-category-filters {
   display: flex;
   gap: 0.55rem;
@@ -2526,6 +2529,20 @@ body:has(.sf-product-dialog[open]) {
   display: grid;
   gap: 1.2rem;
 }
+.sf-checkout-layout--review {
+  grid-template-areas: "fields summary" "actions summary";
+}
+.sf-checkout-layout--review > .sf-checkout-form {
+  grid-area: fields;
+}
+.sf-checkout-layout--review > .sf-checkout-summary {
+  grid-area: summary;
+}
+.sf-checkout-actions {
+  display: grid;
+  grid-area: actions;
+  gap: 1.2rem;
+}
 .sf-checkout-form fieldset {
   padding: 1.25rem;
   border: 1px solid var(--border-subtle);
@@ -2552,6 +2569,9 @@ body:has(.sf-product-dialog[open]) {
 .sf-checkout-fields label:first-child,
 .sf-checkout-wide {
   grid-column: 1 / -1;
+}
+.sf-checkout-method > svg {
+  display: none;
 }
 .sf-checkout-fields textarea {
   min-height: 7rem;
@@ -2612,6 +2632,9 @@ body:has(.sf-product-dialog[open]) {
   .sf-cart-summary,
   .sf-checkout-summary {
     position: static;
+  }
+  .sf-checkout-layout--review {
+    grid-template-areas: "fields" "actions" "summary";
   }
 }
 

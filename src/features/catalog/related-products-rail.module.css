@@ -83,12 +83,11 @@
 }
 .viewport {
   overflow-x: auto;
+  touch-action: pan-y pinch-zoom;
   overscroll-behavior-inline: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-control) transparent;
   padding: 0.5rem 0.25rem 1rem;
-}
-.viewport :global(.sf-moving-rail-card[data-preview-source]) {
 }
 .track {
   display: flex;

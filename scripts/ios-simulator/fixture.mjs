@@ -37,6 +37,7 @@ const products = [
     image_url: "/images/catalog/dome-01.svg",
     model_number: "SIM-CAM",
     is_featured: true,
+    price: 118,
   },
   {
     id: id(5),
@@ -48,6 +49,7 @@ const products = [
     image_url: "/images/catalog/lock-01.svg",
     model_number: "SIM-READER",
     is_featured: true,
+    price: 236,
   },
   {
     id: id(6),
@@ -59,6 +61,7 @@ const products = [
     image_url: "/images/catalog/dome-01.svg",
     model_number: "SIM-OUTDOOR",
     is_featured: false,
+    price: 59,
   },
 ].map((product) => ({
   ...product,
@@ -67,7 +70,6 @@ const products = [
   tracking_mode: "tracked",
   short_description_en: "Synthetic product for local Safari QA.",
   short_description_he: "מוצר סינתטי לבדיקות ספארי מקומיות.",
-  price: 118,
 }));
 const variants = products.map((product, index) => ({
   id: id(10 + index),
@@ -94,6 +96,28 @@ const tables = {
   products,
   product_variants: variants,
   product_images: images,
+  services: [
+    {
+      id: id(30),
+      slug: "fixture-service",
+      name_en: "Fixture installation and planning",
+      name_he: "תכנון והתקנה לבדיקה",
+      short_description_en:
+        "A synthetic service for checking the directory on small screens.",
+      short_description_he: "שירות סינתטי לבדיקת מדריך השירותים במסכים קטנים.",
+      visual_kind: "camera",
+      sort_order: 0,
+      is_active: true,
+      content: {
+        features: [
+          {
+            text_en: "Check how the project notes wrap after opening.",
+            text_he: "בודקים את גלישת הטקסט לאחר פתיחת פרטי הפרויקט.",
+          },
+        ],
+      },
+    },
+  ],
   storefront_rail_items: products
     .filter((product) => product.is_featured)
     .map((product, sort_order) => ({ product_id: product.id, sort_order })),
@@ -181,7 +205,54 @@ addEventListener('scroll', report, { passive: true });
 report();
 </script></html>`;
 
-export async function startFixture() {
+export async function startFixture({ railOverflow = false } = {}) {
+  const railProducts = railOverflow
+    ? Array.from({ length: 6 }, (_, index) => ({
+        ...products[2],
+        id: id(40 + index),
+        slug: `fixture-rail-camera-${index + 1}`,
+        name_en: `Fixture rail camera ${index + 1}`,
+        name_he: `מצלמת פס לבדיקה ${index + 1}`,
+        model_number: `SIM-RAIL-${index + 1}`,
+      }))
+    : [];
+  const fixtureTables = railOverflow
+    ? {
+        ...tables,
+        categories: [
+          ...tables.categories,
+          ...Array.from({ length: 12 }, (_, index) => ({
+            id: id(70 + index),
+            slug: `fixture-section-${index + 1}`,
+            name_en: `Equipment collection for testing ${index + 1}`,
+            name_he: `אוסף ציוד לבדיקת גלילה ${index + 1}`,
+            parent_id: index < 6 ? null : id(1),
+            sort_order: tables.categories.length + index,
+            is_active: true,
+          })),
+        ],
+        products: [...products, ...railProducts],
+        product_variants: [
+          ...variants,
+          ...railProducts.map((product, index) => ({
+            ...variants[2],
+            id: id(50 + index),
+            product_id: product.id,
+            sku: product.model_number,
+          })),
+        ],
+        product_images: [
+          ...images,
+          ...railProducts.map((product, index) => ({
+            ...images[2],
+            id: id(60 + index),
+            product_id: product.id,
+            alt_en: product.name_en,
+            alt_he: product.name_he,
+          })),
+        ],
+      }
+    : tables;
   let smokeState;
   let visitedDone = false;
   const server = createServer(async (req, res) => {
@@ -237,8 +308,8 @@ export async function startFixture() {
         table === "products" &&
         searchParams.get("select")?.includes("match_codes:")
           ? searchRows(searchParams)
-          : Object.hasOwn(tables, table)
-            ? tables[table]
+          : Object.hasOwn(fixtureTables, table)
+            ? fixtureTables[table]
             : [];
       const matches = rows.filter((entry) =>
         [...searchParams].every(

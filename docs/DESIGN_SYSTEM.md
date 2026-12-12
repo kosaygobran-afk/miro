@@ -1,9 +1,30 @@
 # Design System
 
+## iPhone card sizing — 2026-12-13
+
+- At 375px and standard text size the Version 2 catalog can show two 178px cards with an 8px gutter. Each joined control has 44px of usable width after the outer borders. Use one column below this threshold or when safe areas and enlarged text require it.
+- Short badge strips and untagged media share the same overall photo stage on narrow cards. Longer labels, SKU and price details may wrap. Preserve the natural photo fit and the 44px control minimum. Phone Grid cards use content-sized flex bases to keep WebKit from reserving extra space above aligned prices.
+- Phone product rails show part of the next item using a 54vw card width bounded by 12.5rem and 15rem. See the [updated manual motion behavior](ANIMATION_SYSTEM.md#interactive-horizontal-rails--2026-12-02).
+
+## Phone and tablet typography and product rows — 2026-12-12
+
+- Version 2 public type follows the available viewport up to 1200px. Paired gold eyebrows use 12px on phones and 13px on tablets. Their actual headings lead. Standalone gold headings keep the section-title size. At widths below 360px and in short landscape, the public title and section spacing use the compact scale.
+- Reference cards use the named `reference-card` query. Names, body metadata, price context and illustration captions grow with the card’s width. Reference-card captions and VAT start at 12px. List and Wishlist cards switch to the side-by-side layout at 27rem of usable card width. The summary and price share a content-sized column, and the footer spans both columns.
+- Grid columns leave 44px of width for each of the four joined actions. At insufficient width the Grid uses one column. Wider tablet layouts add a third column only when each card has 14.5rem. The stock and SKU halves keep their physical positions. A long price or a promotion can place its context beneath the intact amount.
+- A published detail price uses 26px on phones and 28px at 600–1199px. Target the price block’s publication flag. The detail amount is a formatted string, and unpublished messages retain their own size.
+- Public forms retain native 16px text controls and use larger labels and relevant disclosures. About and solution cards use columns only when their text has room. Product rails share the [gesture and idle contract](ANIMATION_SYSTEM.md#interactive-horizontal-rails--2026-12-02).
+
+## Phone cards and order review — 2026-12-12
+
+- Version 2 uses compact photo stages for the catalog, featured rail and saved products. Keep image fitting independent of the stage size so the full product stays visible. In short landscape viewports the detail gallery uses the available viewport height. Home equipment cards use square thumbnails and a flexible text track. About and solution cards put readable headings and copy beside the leading icons in both directions.
+- The phone catalog keeps native sort selection at 16px and uses 44px Grid and List targets. At 320px the sort field gives the selected label the space it needs in either language. Keep category filters and rails on their existing interactions.
+- The phone checkout puts the order review before the submit action and uses a full-height delivery or pickup picker. Delivery locality fields share a row when the width allows. Keep quantity, price and SKU text isolated and readable. The submit button remains associated with the original form, including its validation and recording behavior.
+
 ## Responsive storefront navigation — 2026-12-02
 
 - The public header uses one theme button at every width. Activation cycles Light → Medium → Dark → Light, and the localized accessible name describes the current and next modes. The control uses the existing theme storage and motion settings. The management toolbar has its own direct theme controls.
 - Version 2 keeps Cart, Account, Language, Theme and Menu in a 44px compact action band. The portaled panel puts full-width search above destination tiles, then groups Wishlist, Account and the guest quote action. Tile order follows the reading direction of the locale. Tablets use a wider row and short landscape viewports place account and shopping actions alongside the destinations.
+- Phone tiles center each glyph directly above its label, including the Wishlist heart and the signed-in Account icon. The Account chevron sits at the reading-end edge. Below 390px the five destination tiles use balanced rows of three and two, and the search field reserves more inline space for its placeholder. The menu toggle draws its keyboard focus outline inside its frame on phones.
 - Opening by touch leaves search unfocused until tapped. Keyboard activation and Tab reach search, and Escape returns to the menu button. The panel retains document scrolling and safe-area clearance. Check both languages at narrow and rotated sizes in `tests/navbar-panels.spec.ts`.
 
 ## Storefront navbar icons — 2026-11-30
@@ -25,7 +46,7 @@ The role and tone definitions live in `src/app/globals.css`. Both appearance ver
 
 ## Storefront planning sections — 2026-11-29
 
-Version 2 storefront gold section labels scale from 18.9 to 22.4px. Keep the trailing rule, localized reading alignment and compact hierarchy. The Complete Picture panel pairs a gold camera, blue entry reader and teal wireless access point with a common network switch. The inline SVG uses the shared palette and has a localized accessible description. The legend follows the same colors and keeps the three system names visible.
+Version 2 desktop storefront gold section labels scale from 18.9 to 22.4px. See the phone and tablet hierarchy above for narrower layouts. Keep the trailing rule, localized reading alignment and compact hierarchy. The Complete Picture panel pairs a gold camera, blue entry reader and teal wireless access point with a common network switch. The inline SVG uses the shared palette and has a localized accessible description. The legend follows the same colors and keeps the three system names visible.
 
 The four benefits use individual panels with floor-plan, connection, checklist and signpost icons. The guide presents the three numbered steps in order with a distinct expansion icon for future capacity. Both sets stack on phones. The historical artwork and layout stay available in Version 1. The optional Dark finish remains governed by the shared glass setting.
 

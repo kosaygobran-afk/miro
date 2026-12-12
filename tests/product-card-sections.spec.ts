@@ -20,6 +20,103 @@ test.beforeEach(async ({ page }) => {
   await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
 });
 
+for (const locale of ["en", "he"] as const) {
+  test(`${locale}: published detail prices and disclosures follow the page width`, async ({
+    page,
+  }) => {
+    await ready(page, locale);
+    const link = page
+      .locator(
+        ".sf-catalog-grid .sf-reference-card:has(.sf-money) .sf-product-title-link",
+      )
+      .first();
+    const path = await link.getAttribute("href");
+    expect(path).toBeTruthy();
+    await page.goto(path!);
+    const amount = page.locator(
+      '.sf-product-price-block[data-price-published="true"] .sf-price-display__amount',
+    );
+    for (const [width, price, note] of [
+      [402, 26, 12],
+      [744, 28, 13],
+    ]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(amount.locator("strong")).toHaveCSS(
+        "font-size",
+        `${price}px`,
+      );
+      await expect(amount.locator("small").first()).toHaveCSS(
+        "font-size",
+        `${note}px`,
+      );
+    }
+  });
+
+  test(`${locale}: compact grid keeps captions readable and all action cells usable`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 402, height: 714 });
+    await ready(page, locale);
+    await page.goto(`/${locale}/store/cameras`);
+    const card = page.locator(".sf-catalog-grid .sf-reference-card").first();
+    await expect(card).toBeVisible();
+    const sizes = await card.evaluate(async (element) => {
+      await document.fonts.ready;
+      const rect = element.getBoundingClientRect();
+      return {
+        width: rect.width,
+        name: parseFloat(
+          getComputedStyle(element.querySelector("h3")!).fontSize,
+        ),
+        meta: [
+          ...element.querySelectorAll(
+            ".sf-card-sku-label, .sf-card-price-label, .sf-card-vat, .sf-product-illustration-caption",
+          ),
+        ].map((item) => {
+          const box = item.getBoundingClientRect();
+          return {
+            fontSize: parseFloat(getComputedStyle(item).fontSize),
+            fits:
+              box.left >= rect.left && box.right <= rect.right && box.width > 0,
+          };
+        }),
+        actions: [
+          ...element.querySelectorAll(".sf-card-action-hint > :is(a, button)"),
+        ].map((item) => item.getBoundingClientRect().width),
+      };
+    });
+    expect(sizes.width).toBeGreaterThanOrEqual(178);
+    expect(sizes.width).toBeLessThan(208);
+    expect(sizes.name).toBeGreaterThanOrEqual(16);
+    expect(sizes.meta.length).toBeGreaterThanOrEqual(2);
+    for (const item of sizes.meta) {
+      expect(item.fontSize).toBeGreaterThanOrEqual(12);
+      expect(item.fits).toBe(true);
+    }
+    expect(sizes.actions).toHaveLength(4);
+    for (const width of sizes.actions) expect(width).toBeGreaterThanOrEqual(44);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const compact = await card.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const next = element.nextElementSibling?.getBoundingClientRect();
+      return {
+        width: rect.width,
+        sameRow: next && Math.abs(next.top - rect.top) < 1,
+        spill: document.documentElement.scrollWidth - innerWidth,
+        actions: Array.from(
+          element.querySelectorAll(".sf-card-action-hint > :is(a,button)"),
+          (node) => node.getBoundingClientRect().width,
+        ),
+      };
+    });
+    expect(compact.width).toBeGreaterThanOrEqual(178);
+    expect(compact.sameRow).toBe(true);
+    expect(compact.spill).toBeLessThanOrEqual(1);
+    expect(Math.min(...compact.actions)).toBeGreaterThanOrEqual(44);
+  });
+}
+
 function productCard(page: Page, kind: CardKind) {
   return kind === "grid"
     ? page.locator(".sf-product-card").first()
@@ -408,7 +505,7 @@ for (const { name, width, locale, kind } of [
   { name: "tablet grid", width: 820, locale: "he", kind: "grid" },
   { name: "phone rail", width: 390, locale: "en", kind: "rail" },
 ] as const) {
-  test(`${name}: a native 500ms hold previews with feedback and release does not navigate`, async ({
+  test(`${name}: a 500ms hold previews and release does not navigate`, async ({
     browser,
     browserName,
   }) => {
@@ -426,11 +523,16 @@ for (const { name, width, locale, kind } of [
       const originalUrl = page.url();
       await touch(session, "touchStart", [point]);
       await expect(card).toHaveAttribute("data-preview-pressing", "true");
-      await expect
-        .poll(() =>
-          source.evaluate((element) => getComputedStyle(element).transform),
-        )
-        .not.toBe("none");
+      if (kind === "rail") {
+        await expect(source).toHaveCSS("transform", "none");
+        await expect(source).toHaveCSS("box-shadow", "none");
+      } else {
+        await expect
+          .poll(() =>
+            source.evaluate((element) => getComputedStyle(element).transform),
+          )
+          .not.toBe("none");
+      }
       await page.clock.fastForward(499);
       await expect(page.locator(".sf-hover-preview")).toHaveCount(0);
       await page.clock.fastForward(1);

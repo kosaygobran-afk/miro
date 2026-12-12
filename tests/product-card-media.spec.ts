@@ -13,6 +13,7 @@ for (const width of [1440, 390, 320]) {
     let png: Buffer;
     for (const pattern of [
       "**/_next/image?*",
+      "**/images/catalog/*.svg",
       "**/storage/v1/object/public/product-media/**",
     ])
       await page.route(pattern, (route) =>
