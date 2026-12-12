@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { runInNewContext } from "node:vm";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import ts from "typescript";
@@ -59,11 +60,9 @@ async function loadWorker({
       reconcileAttempt: async (_attemptId, signal) => {
         operationSignals.push(signal);
         if (jobs[offset - 1]?.slow) {
-          await new Promise((_, reject) => {
-            const abort = () => reject(signal.reason);
-            if (signal.aborted) abort();
-            else signal.addEventListener("abort", abort, { once: true });
-          });
+          // AbortSignal.timeout alone does not keep Node 22 running. Model
+          // an outstanding request that would complete if never canceled.
+          await delay(1_000, undefined, { signal });
         }
         return { state: "captured" };
       },
@@ -185,6 +184,7 @@ test("worker aborts a slow active reconciliation and defers its lease", async ()
     { claimed: 1, completed: 0, deferred: 1 },
   );
   assert.equal(worker.operationSignals.length, 1);
+  assert.equal(worker.operationSignals[0].reason?.name, "TimeoutError");
   assert.equal(worker.finishes[0].p_success, false);
   assert.equal(worker.finishes[0].p_error_code, "effect_outcome_unknown");
 });
