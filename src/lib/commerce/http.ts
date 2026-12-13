@@ -167,6 +167,11 @@ export function checkRpcError(
     "Provider event key payload conflict": ["idempotency_conflict", 409],
     "Intent unavailable": ["intent_unavailable", 409],
     "Intent has been released": ["intent_unavailable", 409],
+    "Website payment terms changed": ["checkout_review_required", 409],
+    "Website payment remains unresolved": [
+      "payment_reconciliation_required",
+      409,
+    ],
     "Tender allocations exceed intent total": [
       "tender_allocation_conflict",
       409,

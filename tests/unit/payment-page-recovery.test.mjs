@@ -39,16 +39,22 @@ const status = () => ({
     read_only_expired: false,
     total_agorot: 1000,
     remaining_agorot: 1000,
+    vat_agorot: 153,
+    discount_agorot: 0,
+    revision: 1,
+    expires_at: "2099-12-13T10:00:00Z",
     order_id: null,
+    order_number: null,
   },
   attempts: [],
-  readiness: {
-    configured: true,
-    capabilities: {
-      hostedCard: "enabled",
-      bit: "enabled",
-      installments: "enabled",
-    },
+  items: [],
+  collection: {
+    can_start: true,
+    methods: ["credit_card", "bit"],
+    card_installments: [1, 2, 3],
+    provider: "MIRO test",
+    test_mode: "mock",
+    reason: "available",
   },
 });
 const leg = () => ({
@@ -71,6 +77,9 @@ test("payment status authority is bound to the currently requested intent and bo
     { currency: "USD" },
     { read_only_expired: undefined },
     { channel: "unknown" },
+    { expires_at: "unparseable" },
+    { status: "paid" },
+    { vat_agorot: 1001 },
   ]) {
     const candidate = status();
     Object.assign(candidate.intent, patch);
@@ -144,6 +153,38 @@ test("finished, expired, exception, unconfigured and exhausted requests cannot c
     assert.equal(exported.isPaymentPageCollectable(candidate), false);
   }
   const unavailable = status();
-  unavailable.readiness.configured = false;
+  unavailable.collection = {
+    can_start: false,
+    methods: [],
+    card_installments: [],
+    provider: "MIRO test",
+    test_mode: "mock",
+    reason: "unavailable",
+  };
+  assert.equal(exported.isPaymentPageStatus(unavailable, id), true);
   assert.equal(exported.isPaymentPageCollectable(unavailable), false);
+});
+
+test("collection rejects empty or contradictory methods and requires new review when terms change", () => {
+  for (const patch of [
+    { methods: [] },
+    { methods: ["google_pay"] },
+    { methods: ["bit"], card_installments: [1] },
+    { card_installments: [1, 3, 2] },
+    { card_installments: [1, 25] },
+  ]) {
+    const candidate = status();
+    Object.assign(candidate.collection, patch);
+    assert.equal(exported.isPaymentPageStatus(candidate, id), false);
+  }
+  const fresh = status();
+  assert.equal(exported.hasSamePaymentTerms(status(), fresh), true);
+  fresh.collection.card_installments = [1, 2];
+  assert.equal(exported.hasSamePaymentTerms(status(), fresh), false);
+  const revision = status();
+  revision.intent.revision = 2;
+  assert.equal(exported.hasSamePaymentTerms(status(), revision), false);
+  const balance = status();
+  balance.intent.remaining_agorot = 750;
+  assert.equal(exported.hasSamePaymentTerms(status(), balance), false);
 });

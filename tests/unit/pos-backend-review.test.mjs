@@ -779,8 +779,15 @@ async function checkoutStatusHarness({ guest = false, paid = false } = {}) {
         if (error) throw error;
       },
     },
-    "@/lib/commerce/config": {
-      commerceReadiness: () => ({ configured: false }),
+    "@/lib/commerce/payment-policy": {
+      getPaymentPolicy: () => ({
+        can_start: false,
+        methods: [],
+        card_installments: [],
+        provider: null,
+        test_mode: null,
+        reason: "unavailable",
+      }),
     },
     "@/lib/commerce/money": money,
     "@/lib/commerce/checkout-dto": await moduleAt(

@@ -357,6 +357,7 @@ export const startAttemptSchema = z
   .object({
     intent_id: id,
     method: z.enum(["credit_card", "bit"]),
+    expected_intent_revision: revision.optional(),
     idempotency_key: effectKeySchema,
     amount_agorot: agorotSchema.refine((n) => n > 0).optional(),
     installments: z.number().int().min(1).max(24).default(1),

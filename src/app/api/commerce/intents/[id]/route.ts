@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { authorizeCheckout } from "@/lib/commerce/checkout-service";
-import { commerceReadiness } from "@/lib/commerce/config";
+import { getPaymentPolicy } from "@/lib/commerce/payment-policy";
 import { checkoutItemsDto } from "@/lib/commerce/checkout-dto";
 import { sumAgorot } from "@/lib/commerce/money";
 import {
@@ -20,14 +20,14 @@ export async function GET(
       .uuid()
       .safeParse((await context.params).id);
     if (!id.success) throw new CommerceError("not_found", 404);
-    const { admin, intent, actor, readOnlyExpired } = await authorizeCheckout(
-      request,
-      id.data,
-    );
+    const { admin, intent, actor, viewerRole, readOnlyExpired } =
+      await authorizeCheckout(request, id.data);
     const [attempts, items, order] = await Promise.all([
       admin
         .from("payment_attempts")
-        .select("id,state,method,amount_agorot,collection_kind,idempotency_key")
+        .select(
+          "id,state,method,amount_agorot,collection_kind,idempotency_key,provider,environment",
+        )
         .eq("intent_id", intent.id)
         .order("created_at")
         .limit(501),
@@ -61,6 +61,22 @@ export async function GET(
         )
         .map((attempt) => attempt.amount_agorot),
     );
+    const remainingAgorot = intent.finalized_order_id
+      ? 0
+      : Math.max(0, intent.total_agorot - capturedAgorot);
+    const { test_mode, ...collection } = getPaymentPolicy({
+      channel: intent.channel,
+      role: viewerRole,
+      closed:
+        readOnlyExpired ||
+        remainingAgorot === 0 ||
+        !["reserved", "awaiting_payment", "partially_paid"].includes(
+          intent.status,
+        ),
+    });
+    const testAttempt = attempts.data?.find(
+      (attempt) => attempt.environment === "sandbox",
+    );
     return commerceJson({
       intent: {
         id: intent.id,
@@ -76,13 +92,36 @@ export async function GET(
         read_only_expired: readOnlyExpired === true,
         order_id: intent.finalized_order_id,
         order_number: order.data?.order_number ?? null,
-        remaining_agorot: intent.finalized_order_id
-          ? 0
-          : Math.max(0, intent.total_agorot - capturedAgorot),
+        remaining_agorot: remainingAgorot,
       },
-      attempts: attempts.data,
+      attempts: (attempts.data ?? []).map(
+        ({
+          id,
+          state,
+          method,
+          amount_agorot,
+          collection_kind,
+          idempotency_key,
+        }) => ({
+          id,
+          state,
+          method,
+          amount_agorot,
+          collection_kind,
+          idempotency_key,
+        }),
+      ),
       items: checkoutItemsDto(items.data),
-      readiness: commerceReadiness(),
+      collection: {
+        ...collection,
+        test_mode:
+          test_mode ??
+          (testAttempt
+            ? testAttempt.provider === "mock"
+              ? "mock"
+              : "sandbox"
+            : null),
+      },
       // Only a signed-in cashier gets a console link. A verified customer
       // payment capability grants access to this intent, never console access.
       resume_pos_url: intent.channel === "pos" && actor ? "/admin/pos" : null,

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { commerceReadiness } from "@/lib/commerce/config";
+import { getPaymentPolicy } from "@/lib/commerce/payment-policy";
 import { hasSameOrigin } from "@/lib/request-origin";
 import {
   checkoutOfferContextFields,
@@ -46,14 +46,9 @@ export async function POST(request: Request) {
     if (!hasSameOrigin(request)) throw new CommerceError("forbidden", 403);
     const parsed = inputSchema.safeParse(await readCommerceJson(request));
     if (!parsed.success) throw new CommerceError("invalid_input");
-    const readiness = commerceReadiness();
-    if (
-      process.env.COMMERCE_PUBLIC_CHECKOUT_ENABLED !== "true" ||
-      !readiness.configured ||
-      (readiness.capabilities.hostedCard !== "enabled" &&
-        readiness.capabilities.bit !== "enabled")
-    )
-      return commerceJson({ eligible: false });
+    const viewer = await getStoreViewer();
+    const policy = getPaymentPolicy({ channel: "website", role: viewer.role });
+    if (!policy.can_start) return commerceJson({ eligible: false });
     const admin = createAdminClient();
     const rate = await checkManagementRateLimit(admin, getClientIp(request));
     if (rate !== "ok")
@@ -68,11 +63,6 @@ export async function POST(request: Request) {
       )
       .in("id", [...new Set(parsed.data.items.map((item) => item.product_id))]);
     checkRpcError(result.error);
-    // Online payment currently supports customers and guests only. Keep the
-    // quote-request path available for workers until role-aware charging is verified.
-    const viewer = await getStoreViewer();
-    if (viewer.role && viewer.role !== "customer")
-      return commerceJson({ eligible: false });
     const hasOffers = parsed.data.items.some(
       (item) => item.offer_id !== undefined,
     );

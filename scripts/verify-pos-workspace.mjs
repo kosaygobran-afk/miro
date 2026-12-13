@@ -688,6 +688,9 @@ try {
             id: pendingId,
             status: "reserved",
             total_agorot: 5900,
+            discount_agorot: 0,
+            vat_agorot: 900,
+            revision: 1,
             remaining_agorot: 5900,
             channel: "website",
             read_only_expired: false,
@@ -698,14 +701,14 @@ try {
           },
           resume_pos_url: null,
           attempts: [],
-          readiness: {
-            configured: true,
-            environment: "sandbox",
-            capabilities: {
-              hostedCard: "enabled",
-              bit: "enabled",
-              installments: "enabled",
-            },
+          items: [],
+          collection: {
+            can_start: true,
+            provider: "MIRO test",
+            test_mode: "mock",
+            methods: ["credit_card", "bit"],
+            card_installments: [1, 2, 3],
+            reason: "available",
           },
         };
         await context.route(`**/api/commerce/intents/${pendingId}`, (route) =>
@@ -739,18 +742,15 @@ try {
         await page
           .getByLabel("Installments", { exact: true })
           .selectOption("3");
-        await page
-          .getByRole("button", { name: "Pay by card", exact: true })
-          .click();
+        const continuePayment = page.getByRole("button", {
+          name: /Continue to MIRO test/,
+        });
+        await continuePayment.click();
         await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
         assert.equal(attemptedLegs.length, 1);
-        await expect(
-          page.getByRole("button", {
-            name: /Pay by card|Pay with bit|Resume card request|Resume bit request/,
-          }),
-        ).toHaveCount(0);
+        await expect(continuePayment).toHaveCount(0);
         await page.reload({ waitUntil: "networkidle" });
         await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
@@ -759,27 +759,15 @@ try {
         await page
           .getByRole("button", { name: "Check status", exact: true })
           .click();
+        await expect(continuePayment).toBeEnabled();
         await expect(
-          page.getByRole("button", {
-            name: "Resume card request",
-            exact: true,
-          }),
-        ).toBeEnabled();
-        await expect(
-          page.getByRole("button", { name: "Resume bit request", exact: true }),
+          page.getByRole("radio", { name: "bit", exact: true }),
         ).toBeDisabled();
         await expect(
           page.getByLabel("Installments", { exact: true }),
         ).toBeDisabled();
-        await page
-          .getByRole("button", { name: "Resume card request", exact: true })
-          .click();
-        await expect(
-          page.getByRole("button", {
-            name: "Resume card request",
-            exact: true,
-          }),
-        ).toBeEnabled();
+        await continuePayment.click();
+        await expect(continuePayment).toBeEnabled();
         assert.equal(attemptedLegs.length, 2);
         assert.deepEqual(attemptedLegs[1], attemptedLegs[0]);
         wrongIntent = true;
@@ -789,11 +777,7 @@ try {
         await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
-        await expect(
-          page.getByRole("button", {
-            name: /Resume card request|Resume bit request/,
-          }),
-        ).toHaveCount(0);
+        await expect(continuePayment).toHaveCount(0);
         await context.unroute(`**/api/commerce/intents/${pendingId}`);
         await context.unroute("**/api/commerce/attempts");
         report.flows.push({

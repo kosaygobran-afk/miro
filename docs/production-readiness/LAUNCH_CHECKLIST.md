@@ -2,6 +2,8 @@
 
 ## Engineering and rehearsal
 
+[Payment engineering checklist](../commerce/PAYMENT_READINESS_HANDOFF.md) · 2026-12-13. CEO method controls, wallet support, price and delivery parity, existing-intent pause behavior, and responsive payment recovery remain open alongside merchant acceptance.
+
 | Area                | Acceptance requirement                                                                         | Status                  | Owner and action                                                                             |
 | ------------------- | ---------------------------------------------------------------------------------------------- | ----------------------- | -------------------------------------------------------------------------------------------- |
 | Security            | Authorized management GET and HEAD, private responses and protected mutations                  | FIXED                   | Engineering maintains the loopback and hosted-ingress regression coverage                    |

@@ -349,8 +349,11 @@ try {
         json: {
           intent: {
             id: intentId,
-            status: paymentState === "complete" ? "paid" : "awaiting_payment",
+            status: paymentState === "complete" ? "paid" : "reserved",
             total_agorot: 11800,
+            discount_agorot: 0,
+            vat_agorot: 1800,
+            revision: 1,
             remaining_agorot: paymentState === "complete" ? 0 : 11800,
             channel: "website",
             read_only_expired: paymentState === "expired",
@@ -360,6 +363,7 @@ try {
             expires_at: "2030-01-01T00:00:00Z",
           },
           resume_pos_url: null,
+          items: [],
           attempts:
             paymentState === "pending"
               ? [
@@ -372,14 +376,13 @@ try {
                   },
                 ]
               : [],
-          readiness: {
-            configured: paymentState !== "disabled",
-            environment: "sandbox",
-            capabilities: {
-              hostedCard: "enabled",
-              bit: "enabled",
-              installments: "enabled",
-            },
+          collection: {
+            can_start: paymentState === "ready",
+            provider: "MIRO test",
+            test_mode: "mock",
+            methods: paymentState === "ready" ? ["credit_card", "bit"] : [],
+            card_installments: paymentState === "ready" ? [1, 2, 3] : [],
+            reason: paymentState === "ready" ? "available" : "unavailable",
           },
         },
       });

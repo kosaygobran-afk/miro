@@ -1,6 +1,6 @@
 "use client";
 
-import { BrandArtwork } from "@/components/brand/brand-artwork";
+import { CreditCard, LockKeyhole, Smartphone } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -10,18 +10,24 @@ import {
 } from "react";
 import Link from "@/components/motion/motion-link";
 import { formatAgorot, MAX_AGOROT } from "@/lib/commerce/money";
+import type { PaymentMethod } from "@/lib/commerce/payments";
 import type {
-  PaymentCapabilities,
-  PaymentMethod,
-} from "@/lib/commerce/payments";
+  HostedMethod,
+  PaymentCollection,
+} from "@/lib/commerce/payment-policy";
+import type { checkoutItemsDto } from "@/lib/commerce/checkout-dto";
+import { PaymentSummary } from "./payment-summary";
 import styles from "./payment.module.css";
 
-type CheckoutStatus = {
+export type CheckoutStatus = {
   intent: {
     id: string;
     status: string;
     total_agorot: number;
+    discount_agorot: number;
+    vat_agorot: number;
     remaining_agorot: number;
+    revision: number;
     channel: "pos" | "website";
     read_only_expired: boolean;
     order_number: string | null;
@@ -37,28 +43,18 @@ type CheckoutStatus = {
     amount_agorot: number;
     idempotency_key: string;
   }[];
-  readiness: {
-    configured: boolean;
-    environment: string | null;
-    capabilities: Pick<
-      PaymentCapabilities,
-      "hostedCard" | "bit" | "installments"
-    > &
-      Partial<Pick<PaymentCapabilities, "wallets">>;
-  };
+  items: ReturnType<typeof checkoutItemsDto>;
+  collection: PaymentCollection;
 };
 type AmbiguousLeg = {
   intentId: string;
   method: PaymentMethod;
   count: number;
   amount: number;
+  revision?: number;
   key: string;
   selector: string;
 };
-const WALLETS = [
-  { method: "apple_pay", capability: "applePay", name: "Apple Pay" },
-  { method: "google_pay", capability: "googlePay", name: "Google Pay" },
-] as const;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UNRESOLVED_STATES = new Set([
@@ -76,6 +72,42 @@ const RESOLVED_STATES = new Set([
   "refunded",
 ]);
 
+function isAgorot(value: number) {
+  return Number.isSafeInteger(value) && value >= 0 && value <= MAX_AGOROT;
+}
+
+function isCollection(value: PaymentCollection) {
+  if (
+    !value ||
+    ![null, "PayPlus", "MIRO test"].includes(value.provider) ||
+    ![null, "mock", "sandbox"].includes(value.test_mode) ||
+    !Array.isArray(value.methods) ||
+    value.methods.some(
+      (method) => method !== "credit_card" && method !== "bit",
+    ) ||
+    new Set(value.methods).size !== value.methods.length ||
+    !Array.isArray(value.card_installments) ||
+    value.card_installments.some(
+      (count, index, counts) =>
+        !Number.isInteger(count) ||
+        count < 1 ||
+        count > 24 ||
+        (index > 0 && count <= counts[index - 1]),
+    ) ||
+    (value.methods.includes("credit_card")
+      ? value.card_installments[0] !== 1
+      : value.card_installments.length !== 0)
+  )
+    return false;
+  return value.can_start === true
+    ? value.reason === "available" &&
+        value.methods.length > 0 &&
+        value.provider !== null
+    : value.can_start === false &&
+        value.methods.length === 0 &&
+        ["unavailable", "closed"].includes(value.reason);
+}
+
 /** A successful HTTP response for a different intent is never authority to collect. */
 export function isPaymentPageStatus(
   value: unknown,
@@ -91,12 +123,23 @@ export function isPaymentPageStatus(
     ["pos", "website"].includes(intent.channel) &&
     typeof intent.read_only_expired === "boolean" &&
     typeof intent.status === "string" &&
-    Number.isSafeInteger(intent.total_agorot) &&
-    intent.total_agorot >= 0 &&
-    intent.total_agorot <= MAX_AGOROT &&
-    Number.isSafeInteger(intent.remaining_agorot) &&
-    intent.remaining_agorot >= 0 &&
+    isAgorot(intent.total_agorot) &&
+    isAgorot(intent.vat_agorot) &&
+    intent.vat_agorot <= intent.total_agorot &&
+    isAgorot(intent.discount_agorot) &&
+    isAgorot(intent.remaining_agorot) &&
     intent.remaining_agorot <= intent.total_agorot &&
+    Number.isSafeInteger(intent.revision) &&
+    intent.revision >= 0 &&
+    typeof intent.expires_at === "string" &&
+    Number.isFinite(Date.parse(intent.expires_at)) &&
+    (intent.status === "paid"
+      ? typeof intent.order_id === "string" &&
+        UUID_PATTERN.test(intent.order_id) &&
+        typeof intent.order_number === "string" &&
+        intent.order_number.trim().length > 0 &&
+        intent.remaining_agorot === 0
+      : intent.order_id === null && intent.order_number === null) &&
     Array.isArray(data.attempts) &&
     data.attempts.every(
       (attempt) =>
@@ -108,12 +151,23 @@ export function isPaymentPageStatus(
         attempt.amount_agorot > 0 &&
         attempt.amount_agorot <= MAX_AGOROT,
     ) &&
-    data.readiness &&
-    typeof data.readiness.configured === "boolean" &&
-    data.readiness.capabilities &&
-    typeof data.readiness.capabilities.hostedCard === "string" &&
-    typeof data.readiness.capabilities.bit === "string" &&
-    typeof data.readiness.capabilities.installments === "string",
+    Array.isArray(data.items) &&
+    data.items.length <= 100 &&
+    data.items.every(
+      (item) =>
+        item &&
+        Number.isSafeInteger(item.line_no) &&
+        item.line_no > 0 &&
+        Number.isSafeInteger(item.quantity) &&
+        item.quantity > 0 &&
+        item.quantity <= 10_000 &&
+        isAgorot(item.gross_agorot) &&
+        isAgorot(item.discount_agorot) &&
+        [item.product_name_he, item.product_name_en, item.sku_snapshot].every(
+          (text) => text === null || typeof text === "string",
+        ),
+    ) &&
+    isCollection(data.collection),
   );
 }
 export function isAmbiguousPaymentLeg(
@@ -132,26 +186,14 @@ export function isAmbiguousPaymentLeg(
     Number.isSafeInteger(leg.amount) &&
     leg.amount > 0 &&
     leg.amount <= MAX_AGOROT &&
+    (leg.revision === undefined ||
+      (Number.isSafeInteger(leg.revision) && leg.revision >= 0)) &&
     typeof leg.key === "string" &&
     UUID_PATTERN.test(leg.key) &&
     leg.selector === `${leg.method}:${leg.count}:${leg.amount}`
   );
 }
 
-function isPaymentMethodAvailable(
-  status: CheckoutStatus,
-  method: PaymentMethod,
-): boolean {
-  const { capabilities } = status.readiness;
-  if (method === "credit_card") return capabilities.hostedCard === "enabled";
-  if (method === "bit") return capabilities.bit === "enabled";
-  const wallet = WALLETS.find((entry) => entry.method === method);
-  return Boolean(
-    wallet &&
-    status.intent.channel === "website" &&
-    capabilities.wallets?.[wallet.capability] === "enabled",
-  );
-}
 function hasUnresolvedAttempt(status: CheckoutStatus): boolean {
   return status.attempts.some(
     (attempt) =>
@@ -161,7 +203,8 @@ function hasUnresolvedAttempt(status: CheckoutStatus): boolean {
 }
 export function isPaymentPageCollectable(status: CheckoutStatus): boolean {
   return (
-    status.readiness.configured &&
+    status.collection.can_start &&
+    status.collection.methods.length > 0 &&
     !status.intent.read_only_expired &&
     !status.intent.order_id &&
     ["reserved", "awaiting_payment", "partially_paid"].includes(
@@ -169,6 +212,22 @@ export function isPaymentPageCollectable(status: CheckoutStatus): boolean {
     ) &&
     status.intent.remaining_agorot > 0 &&
     !hasUnresolvedAttempt(status)
+  );
+}
+
+export function hasSamePaymentTerms(
+  shown: CheckoutStatus,
+  fresh: CheckoutStatus,
+) {
+  return (
+    shown.intent.revision === fresh.intent.revision &&
+    shown.intent.total_agorot === fresh.intent.total_agorot &&
+    shown.intent.remaining_agorot === fresh.intent.remaining_agorot &&
+    shown.collection.provider === fresh.collection.provider &&
+    shown.collection.test_mode === fresh.collection.test_mode &&
+    shown.collection.methods.join() === fresh.collection.methods.join() &&
+    shown.collection.card_installments.join() ===
+      fresh.collection.card_installments.join()
   );
 }
 
@@ -190,13 +249,23 @@ export function PaymentPageClient({
   const [verified, setVerified] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [installments, setInstallments] = useState(1);
+  const [selection, setSelection] = useState<HostedMethod | null>(null);
   const [linkToken, setLinkToken] = useState("");
   const [ambiguousLeg, setAmbiguousLeg] = useState<AmbiguousLeg | null>(null);
   const ambiguousRef = useRef<AmbiguousLeg | null>(null);
+  const alertRef = useRef<HTMLParagraphElement>(null);
+  const focusAlert = useRef(false);
+  useLayoutEffect(() => {
+    if (error && focusAlert.current) {
+      focusAlert.current = false;
+      alertRef.current?.focus();
+    }
+  }, [error]);
   const submittingRef = useRef(false);
   const verifiedRef = useRef(false);
   const keys = useRef<Record<string, string>>({});
   const controller = useRef<AbortController | null>(null);
+  const retryAfter = useRef(0);
   const contextRef = useRef({ intentId, generation: 0 });
   useLayoutEffect(() => {
     controller.current?.abort();
@@ -208,79 +277,99 @@ export function PaymentPageClient({
     ambiguousRef.current = null;
     submittingRef.current = false;
     verifiedRef.current = false;
+    retryAfter.current = 0;
   }, [intentId]);
 
-  const load = useCallback(async (): Promise<CheckoutStatus | null> => {
-    if (contextRef.current.intentId !== intentId) return null;
-    const generation = contextRef.current.generation;
-    controller.current?.abort();
-    const current = new AbortController();
-    controller.current = current;
-    verifiedRef.current = false;
-    setVerified(false);
-    setLoading(true);
-    const isCurrent = () =>
-      !current.signal.aborted &&
-      contextRef.current.intentId === intentId &&
-      contextRef.current.generation === generation;
+  const clearAmbiguity = useCallback(() => {
+    ambiguousRef.current = null;
+    setAmbiguousLeg(null);
     try {
-      const response = await fetch(`/api/commerce/intents/${intentId}`, {
-        cache: "no-store",
-        signal: current.signal,
-      });
-      const data: unknown = await response.json().catch(() => null);
-      if (!response.ok || !isPaymentPageStatus(data, intentId))
-        throw new Error("unavailable");
-      if (!isCurrent()) return null;
-      const uncertain = ambiguousRef.current;
-      if (uncertain) {
-        // Absence can race a still-running write: retain that exact leg/key until its attempt is observed.
-        const attempt = data.attempts.find(
-          (entry) => entry.idempotency_key === uncertain.key,
-        );
-        if (
-          attempt &&
-          (attempt.method !== uncertain.method ||
-            attempt.amount_agorot !== uncertain.amount)
-        )
-          throw new Error("operation_conflict");
-        if (
-          attempt &&
-          ["captured", "declined", "voided"].includes(attempt.state)
-        ) {
-          ambiguousRef.current = null;
-          setAmbiguousLeg(null);
-          try {
-            sessionStorage.removeItem(
-              `miro.payment.keys.${intentId}.uncertain`,
-            );
-          } catch {
-            /* memory still retains safety state */
-          }
-        }
-      }
-      verifiedRef.current = true;
-      setVerified(true);
-      setStatus(data);
-      setLinkToken("");
-      setError("");
-      return data;
+      sessionStorage.removeItem(`miro.payment.keys.${intentId}.uncertain`);
     } catch {
-      if (isCurrent()) {
-        verifiedRef.current = false;
-        setVerified(false);
-        setStatus(null);
-        setError(
-          localeRef.current
-            ? "לא ניתן לאמת את מצב התשלום. בדקו את המצב; אין לנסות חיוב נוסף לפני אימות."
-            : "Payment status could not be verified. Check status; another charge stays blocked until verification.",
-        );
-      }
-      return null;
-    } finally {
-      if (isCurrent()) setLoading(false);
+      // The in-memory state still reflects the result.
     }
   }, [intentId]);
+
+  const load = useCallback(
+    async (quiet = false): Promise<CheckoutStatus | null> => {
+      if (
+        contextRef.current.intentId !== intentId ||
+        Date.now() < retryAfter.current ||
+        (quiet && controller.current)
+      )
+        return null;
+      const generation = contextRef.current.generation;
+      controller.current?.abort();
+      const current = new AbortController();
+      controller.current = current;
+      if (!quiet) {
+        verifiedRef.current = false;
+        setVerified(false);
+        setLoading(true);
+      }
+      const isCurrent = () =>
+        !current.signal.aborted &&
+        contextRef.current.intentId === intentId &&
+        contextRef.current.generation === generation;
+      try {
+        const response = await fetch(`/api/commerce/intents/${intentId}`, {
+          cache: "no-store",
+          signal: current.signal,
+        });
+        if (isCurrent() && response.status === 429) {
+          const seconds = Number(response.headers.get("Retry-After"));
+          retryAfter.current = Date.now() + 1000 * (seconds > 0 ? seconds : 60);
+        }
+        const data: unknown = await response.json().catch(() => null);
+        if (!response.ok || !isPaymentPageStatus(data, intentId))
+          throw new Error("unavailable");
+        if (!isCurrent()) return null;
+        const uncertain = ambiguousRef.current;
+        if (uncertain) {
+          // Absence can race a still-running write: retain that exact leg/key until its attempt is observed.
+          const attempt = data.attempts.find(
+            (entry) => entry.idempotency_key === uncertain.key,
+          );
+          if (
+            attempt &&
+            (attempt.method !== uncertain.method ||
+              attempt.amount_agorot !== uncertain.amount)
+          )
+            throw new Error("operation_conflict");
+          if (
+            attempt &&
+            ["captured", "declined", "voided"].includes(attempt.state)
+          ) {
+            clearAmbiguity();
+          }
+        }
+        verifiedRef.current = true;
+        setVerified(true);
+        setStatus(data);
+        setLinkToken("");
+        if (!quiet) setError("");
+        return data;
+      } catch {
+        if (isCurrent()) {
+          verifiedRef.current = false;
+          setVerified(false);
+          setStatus(null);
+          setError(
+            localeRef.current
+              ? "לא ניתן לאמת את מצב התשלום. בדקו את המצב; אין לנסות חיוב נוסף לפני אימות."
+              : "Payment status could not be verified. Check status; another charge stays blocked until verification.",
+          );
+        }
+        return null;
+      } finally {
+        if (isCurrent()) {
+          controller.current = null;
+          setLoading(false);
+        }
+      }
+    },
+    [clearAmbiguity, intentId],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -298,6 +387,7 @@ export function PaymentPageClient({
       setVerified(false);
       setSubmitting(false);
       setInstallments(1);
+      setSelection(null);
       setLinkToken("");
       setAmbiguousLeg(null);
       try {
@@ -370,9 +460,16 @@ export function PaymentPageClient({
     if (linkToken || final) return;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible" && !submittingRef.current)
-        void load();
+        void load(true);
     }, 10_000);
-    return () => window.clearInterval(timer);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted && !submittingRef.current) void load(true);
+    };
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pageshow", restore);
+    };
   }, [linkToken, final, load]);
   const unresolved = currentStatus
     ? hasUnresolvedAttempt(currentStatus)
@@ -382,9 +479,10 @@ export function PaymentPageClient({
     !currentStatus ||
     !isPaymentPageCollectable(currentStatus) ||
     (ambiguousLeg !== null &&
-      ambiguousLeg.amount !== currentStatus.intent.remaining_agorot);
+      (ambiguousLeg.amount !== currentStatus.intent.remaining_agorot ||
+        ambiguousLeg.revision !== currentStatus.intent.revision));
 
-  async function start(method: PaymentMethod) {
+  async function start(method: HostedMethod) {
     if (
       submittingRef.current ||
       !verifiedRef.current ||
@@ -397,6 +495,16 @@ export function PaymentPageClient({
     submittingRef.current = true;
     setSubmitting(true);
     setError("");
+    function showReview() {
+      setSelection(null);
+      setInstallments(1);
+      focusAlert.current = true;
+      setError(
+        he
+          ? "פרטי התשלום השתנו. יש לבדוק את ההזמנה המעודכנת."
+          : "Payment details changed. Review the updated order before continuing.",
+      );
+    }
     try {
       // Always query authority at the user action boundary, never rely on a previous render/poll.
       const fresh = await load();
@@ -406,14 +514,18 @@ export function PaymentPageClient({
         !isPaymentPageCollectable(fresh)
       )
         return;
-      if (!isPaymentMethodAvailable(fresh, method)) return;
       const uncertain = ambiguousRef.current;
-      const count = uncertain
-        ? uncertain.count
-        : method === "credit_card" &&
-            fresh.readiness.capabilities.installments === "enabled"
-          ? installments
-          : 1;
+      const count =
+        uncertain?.count ?? (method === "credit_card" ? installments : 1);
+      if (
+        !hasSamePaymentTerms(currentStatus, fresh) ||
+        !fresh.collection.methods.includes(method) ||
+        (method === "credit_card" &&
+          !fresh.collection.card_installments.includes(count))
+      ) {
+        showReview();
+        return;
+      }
       const amount = fresh.intent.remaining_agorot;
       const selector = `${method}:${count}:${amount}`;
       if (
@@ -421,6 +533,7 @@ export function PaymentPageClient({
         (uncertain.intentId !== intentId ||
           uncertain.method !== method ||
           uncertain.amount !== amount ||
+          uncertain.revision !== fresh.intent.revision ||
           uncertain.selector !== selector)
       ) {
         setError(
@@ -451,6 +564,7 @@ export function PaymentPageClient({
         ["declined", "voided"].includes(previous.state)
       )
         delete keys.current[selector];
+      const freshKey = !uncertain && !keys.current[selector];
       keys.current[selector] =
         uncertain?.key ?? keys.current[selector] ?? crypto.randomUUID();
       const leg: AmbiguousLeg = {
@@ -458,6 +572,7 @@ export function PaymentPageClient({
         method,
         count,
         amount,
+        revision: fresh.intent.revision,
         selector,
         key: keys.current[selector],
       };
@@ -476,6 +591,7 @@ export function PaymentPageClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           intent_id: intentId,
+          expected_intent_revision: fresh.intent.revision,
           method,
           installments: count,
           amount_agorot: amount,
@@ -485,8 +601,34 @@ export function PaymentPageClient({
       });
       const data = (await response.json().catch(() => null)) as {
         redirect_url?: string;
+        code?: string;
       } | null;
       if (contextRef.current.generation !== generation) return;
+      if (
+        freshKey &&
+        !response.ok &&
+        data?.code &&
+        [
+          "checkout_review_required",
+          "online_checkout_unavailable",
+          "payment_method_unavailable",
+          "installments_unavailable",
+        ].includes(data.code)
+      ) {
+        // These rejections precede the financial write. A key already used in
+        // an earlier request still requires normal reconciliation.
+        clearAmbiguity();
+        delete keys.current[selector];
+        try {
+          sessionStorage.setItem(storageKey, JSON.stringify(keys.current));
+        } catch {
+          // The in-memory key is already cleared.
+        }
+        const updated = await load();
+        if (updated && contextRef.current.generation === generation)
+          showReview();
+        return;
+      }
       if (!response.ok || !data?.redirect_url) throw new Error("unknown");
       const redirect = new URL(data.redirect_url, window.location.origin);
       if (
@@ -515,256 +657,260 @@ export function PaymentPageClient({
     }
   }
 
-  const availableWallets =
-    currentStatus && !final
-      ? WALLETS.filter(({ method }) =>
-          isPaymentMethodAvailable(currentStatus, method),
-        )
-      : [];
-  function isMethodBlocked(method: PaymentMethod) {
-    return (
-      submitting ||
-      newPaymentBlocked ||
-      (ambiguousLeg !== null && ambiguousLeg.method !== method)
+  const methods = currentStatus?.collection.methods ?? [];
+  const cardCounts = currentStatus?.collection.card_installments ?? [];
+  const preferredMethod = ambiguousLeg?.method ?? selection;
+  const method =
+    preferredMethod === "credit_card" || preferredMethod === "bit"
+      ? methods.includes(preferredMethod)
+        ? preferredMethod
+        : undefined
+      : methods[0];
+  const count = ambiguousLeg?.count ?? installments;
+  const validCount = method !== "credit_card" || cardCounts.includes(count);
+  const canChoose = currentStatus && isPaymentPageCollectable(currentStatus);
+  const confirmed = currentStatus?.intent.status === "paid";
+  const checking = currentStatus && unresolved;
+  const expired =
+    currentStatus?.intent.read_only_expired ||
+    currentStatus?.intent.status === "expired";
+  const cancelled = currentStatus?.intent.status === "cancelled";
+  const needsReview =
+    currentStatus?.intent.status === "exception" ||
+    currentStatus?.attempts.some(
+      ({ state }) =>
+        !RESOLVED_STATES.has(state) &&
+        !["created", "pending", "authorized"].includes(state),
     );
-  }
-
-  const labels: Record<string, string> = he
-    ? {
-        reserved: "מוכן לתשלום",
-        awaiting_payment: "ממתין לאישור תשלום",
-        partially_paid: "תשלום חלקי",
-        paid: "התשלום אושר",
-        expired: "תוקף הבקשה הסתיים",
-        cancelled: "הבקשה בוטלה",
-        exception: "התשלום דורש בדיקה",
-      }
-    : {
-        reserved: "Ready for payment",
-        awaiting_payment: "Awaiting payment confirmation",
-        partially_paid: "Partially paid",
-        paid: "Payment confirmed",
-        expired: "Request expired",
-        cancelled: "Request cancelled",
-        exception: "Payment needs review",
-      };
+  const outcome = confirmed
+    ? he
+      ? "התשלום אושר"
+      : "Payment confirmed"
+    : needsReview
+      ? he
+        ? "לא הצלחנו לאמת את התוצאה. אין לשלם שוב."
+        : "We could not confirm the result. Please do not pay again."
+      : checking
+        ? he
+          ? "התשלום בבדיקה. אין לשלם שוב."
+          : "Checking your payment. Please do not pay again."
+        : cancelled
+          ? he
+            ? "הבקשה בוטלה"
+            : "Request cancelled"
+          : expired
+            ? he
+              ? "תוקף בקשת התשלום פג"
+              : "Payment request expired"
+            : he
+              ? "התשלום המקוון אינו זמין"
+              : "Online payment unavailable";
+  const fallback = currentStatus && !canChoose && !confirmed;
   return (
-    <section
-      className={styles.page}
-      dir={he ? "rtl" : "ltr"}
-      aria-label={he ? "תשלום מאובטח" : "Secure payment"}
-    >
-      <section className={styles.card} aria-busy={loading || submitting}>
-        <div className={styles.brand}>
-          <BrandArtwork locale={locale} />
-        </div>
-        <h1>{he ? "תשלום מאובטח" : "Secure payment"}</h1>
-        <p>
-          {he
-            ? "פרטי האשראי מוזנים בעמוד של ספק הסליקה. מצב התשלום מתעדכן לאחר אימות בשרת."
-            : "Card details are entered on the payment provider's page. The payment status updates after server verification."}
-        </p>
-        {linkToken ? (
-          <button
-            type="button"
-            className="miro-button miro-button-primary"
-            disabled={submitting}
-            onClick={() => void claimLink()}
-          >
-            {he ? "פתיחת בקשת התשלום" : "Open payment request"}
-          </button>
-        ) : null}
-        {loading ? (
-          <p role="status">
-            {he ? "בודק מצב תשלום…" : "Checking payment status…"}
+    <section className={styles.page} dir={he ? "rtl" : "ltr"}>
+      <div className={styles.layout}>
+        {currentStatus?.collection.test_mode ? (
+          <p className={styles.testBanner}>
+            <strong>
+              {he ? "בדיקה בלבד · ללא חיוב" : "Test only · No charge"}
+            </strong>
+            <span>
+              {currentStatus.collection.test_mode === "mock"
+                ? he
+                  ? "הדמיה מקומית"
+                  : "Local simulation"
+                : he
+                  ? "סביבת הבדיקה של ספק התשלום"
+                  : "Payment provider sandbox"}
+            </span>
           </p>
         ) : null}
+        <h1>{he ? "תשלום מאובטח" : "Secure payment"}</h1>
+        <div
+          role="status"
+          className={fallback || submitting ? styles.announcement : undefined}
+        >
+          {submitting
+            ? he
+              ? "עמוד התשלום המאובטח נפתח…"
+              : "Opening secure payment…"
+            : loading && !currentStatus
+              ? he
+                ? "מצב התשלום בבדיקה…"
+                : "Checking payment status…"
+              : fallback || confirmed
+                ? outcome
+                : null}
+        </div>
         {error ? (
-          <p role="alert" className={styles.error}>
+          <p ref={alertRef} role="alert" tabIndex={-1} className={styles.error}>
             {error}
           </p>
         ) : null}
-        {currentStatus ? (
-          <>
-            <p className={styles.amount} dir="ltr">
-              {formatAgorot(currentStatus.intent.total_agorot, locale)}
-            </p>
-            {currentStatus.intent.remaining_agorot !==
-              currentStatus.intent.total_agorot &&
-            !currentStatus.intent.order_id ? (
-              <p>
-                {he ? "יתרה לתשלום:" : "Remaining balance:"}{" "}
-                <strong dir="ltr">
-                  {formatAgorot(currentStatus.intent.remaining_agorot, locale)}
-                </strong>
-              </p>
-            ) : null}
-            <p role="status">
-              {labels[currentStatus.intent.status] ??
-                (he ? "דורש בדיקה" : "Needs review")}
-            </p>
-            {currentStatus.readiness.environment === "sandbox" ? (
-              <p className={styles.warning}>
-                {he
-                  ? "סביבת בדיקה — אין חיוב אמיתי"
-                  : "Sandbox — no real payment"}
-              </p>
-            ) : null}
-            {currentStatus.intent.order_id ? (
-              <p>
-                {currentStatus.intent.order_number
-                  ? he
-                    ? "מספר הזמנה:"
-                    : "Order:"
-                  : he
-                    ? "מזהה הזמנה:"
-                    : "Order ID:"}{" "}
-                <span dir="ltr">
-                  {currentStatus.intent.order_number ??
-                    currentStatus.intent.order_id}
-                </span>
-              </p>
-            ) : null}
-            {!final && !currentStatus.readiness.configured ? (
-              <p>
-                {he
-                  ? "סליקה מקוונת עדיין אינה זמינה. אפשר לפנות לעסק להשלמת התשלום."
-                  : "Online collection is not available yet. Contact the business to complete payment."}
-              </p>
-            ) : null}
-            {currentStatus.intent.read_only_expired ? (
-              <p className={styles.warning}>
-                {he
-                  ? "הבקשה אינה פתוחה לחיוב נוסף. ניתן להמשיך לבדוק את התוצאה או לפנות לעסק."
-                  : "This request is closed to new charges. Continue checking its result or contact the business."}
-              </p>
-            ) : null}
-            {unresolved ? (
-              <p className={styles.warning}>
-                {he
-                  ? "קיים ניסיון תשלום פתוח. ממתינים לאימות לפני חיוב נוסף."
-                  : "A payment attempt is open. Awaiting verification before another charge."}
-              </p>
-            ) : null}
-            {ambiguousLeg && verified && !unresolved && !final ? (
-              <p className={styles.warning}>
-                {he
-                  ? "הבקשה הקודמת טרם אומתה. בדקו שוב או המשיכו את אותו תשלום, אם זמין. אמצעי התשלום והתשלומים נשארים מוגנים משינוי."
-                  : "The previous request has not been confirmed. Check again or resume that same payment if available. Its method and installments stay locked."}
-              </p>
-            ) : null}
-            {availableWallets.length ? (
-              <div className={styles.wallets}>
-                <div className={styles.actions}>
-                  {availableWallets.map(({ method, name }) => (
-                    <button
-                      key={method}
-                      type="button"
-                      className="miro-button miro-button-primary"
-                      disabled={isMethodBlocked(method)}
-                      onClick={() => void start(method)}
-                    >
-                      {he
-                        ? ambiguousLeg?.method === method
-                          ? "המשך בקשת "
-                          : "המשך עם "
-                        : ambiguousLeg?.method === method
-                          ? "Resume "
-                          : "Continue with "}
-                      <bdi>{name}</bdi>
-                    </button>
-                  ))}
-                </div>
-                <p>
-                  {he
-                    ? "הארנק ייפתח בעמוד התשלום של PayPlus במכשיר נתמך."
-                    : "PayPlus opens the wallet on a supported device."}
-                </p>
-              </div>
-            ) : null}
-            {!final &&
-            currentStatus.readiness.capabilities.installments === "enabled" &&
-            isPaymentMethodAvailable(currentStatus, "credit_card") ? (
-              <label>
-                {he ? "תשלומים" : "Installments"}
-                <select
-                  value={installments}
-                  aria-label={he ? "תשלומים" : "Installments"}
-                  disabled={
-                    submitting ||
-                    !verified ||
-                    !!ambiguousLeg ||
-                    !!unresolved ||
-                    !!final ||
-                    newPaymentBlocked
-                  }
-                  onChange={(event) =>
-                    setInstallments(Number(event.target.value))
-                  }
-                >
-                  {Array.from({ length: 24 }, (_, index) => (
-                    <option key={index} value={index + 1}>
-                      {index + 1}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            {!final ? (
-              <div className={styles.actions}>
-                {isPaymentMethodAvailable(currentStatus, "credit_card") ? (
-                  <button
-                    className="miro-button miro-button-primary"
-                    disabled={isMethodBlocked("credit_card")}
-                    onClick={() => void start("credit_card")}
-                  >
-                    {ambiguousLeg
-                      ? he
-                        ? "המשך בקשת אשראי"
-                        : "Resume card request"
-                      : he
-                        ? "תשלום באשראי"
-                        : "Pay by card"}
-                  </button>
-                ) : null}
-                {isPaymentMethodAvailable(currentStatus, "bit") ? (
-                  <button
-                    className="miro-button miro-button-secondary"
-                    disabled={isMethodBlocked("bit")}
-                    onClick={() => void start("bit")}
-                  >
-                    {ambiguousLeg
-                      ? he
-                        ? "המשך בקשת bit"
-                        : "Resume bit request"
-                      : he
-                        ? "תשלום ב־bit"
-                        : "Pay with bit"}
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
-          </>
-        ) : null}
-        <div className={styles.actions}>
-          <button
-            className="miro-button miro-button-secondary"
-            onClick={() => void load()}
-            disabled={submitting}
+        <div className={styles.panels} data-summary={Boolean(currentStatus)}>
+          {currentStatus ? (
+            <PaymentSummary
+              status={currentStatus}
+              locale={locale}
+              showBalance={Boolean(canChoose || checking)}
+            />
+          ) : null}
+          <section
+            className={styles.panel}
+            aria-busy={loading && !currentStatus}
+            aria-label={he ? "אפשרויות תשלום" : "Payment options"}
           >
-            {he ? "בדיקת מצב" : "Check status"}
-          </button>
-          {currentStatus?.resume_pos_url === "/admin/pos" ? (
-            <Link href={`/${locale}/admin/pos?resume=1`}>
-              {he ? "חזרה לקופה ובדיקת המכירה" : "Return to POS and check sale"}
-            </Link>
-          ) : (
-            <Link href={`/${locale}`}>
-              {he ? "חזרה לחנות" : "Back to store"}
-            </Link>
-          )}
+            {linkToken ? (
+              <button
+                type="button"
+                className={styles.primary}
+                disabled={submitting}
+                onClick={() => void claimLink()}
+              >
+                {he ? "פתיחת בקשת התשלום" : "Open payment request"}
+              </button>
+            ) : null}
+            {confirmed && currentStatus ? (
+              <p>
+                {he ? "הזמנה" : "Order"}{" "}
+                <bdi dir="ltr">{currentStatus.intent.order_number}</bdi>
+              </p>
+            ) : null}
+            {fallback && !checking ? (
+              <p>
+                {he
+                  ? "אפשר לפנות למירו לקבלת עזרה בהשלמת ההזמנה."
+                  : "Contact MIRO for help with this order."}
+              </p>
+            ) : null}
+            {canChoose ? (
+              <>
+                {ambiguousLeg ? (
+                  <p className={styles.warning}>
+                    {he
+                      ? "הבקשה הקודמת טרם אומתה. בדקו את המצב לפני שינוי התשלום."
+                      : "The previous request is unresolved. Check its status before changing the payment."}
+                  </p>
+                ) : null}
+                <fieldset
+                  className={styles.methods}
+                  disabled={submitting || Boolean(ambiguousLeg)}
+                >
+                  <legend>
+                    {he ? "בחירת אמצעי תשלום" : "Choose a payment method"}
+                  </legend>
+                  {methods.map((entry) => {
+                    const Icon =
+                      entry === "credit_card" ? CreditCard : Smartphone;
+                    return (
+                      <label key={entry} className={styles.method}>
+                        <Icon aria-hidden="true" size={22} />
+                        <bdi>
+                          {entry === "bit"
+                            ? "bit"
+                            : he
+                              ? "כרטיס אשראי"
+                              : "Credit card"}
+                        </bdi>
+                        <input
+                          type="radio"
+                          name="payment-method"
+                          value={entry}
+                          checked={method === entry}
+                          onChange={() => {
+                            setSelection(entry);
+                            setInstallments(1);
+                          }}
+                        />
+                      </label>
+                    );
+                  })}
+                </fieldset>
+                {method === "credit_card" && cardCounts.length > 1 ? (
+                  <label className={styles.terms}>
+                    <span>{he ? "מספר תשלומים" : "Installments"}</span>
+                    <select
+                      value={validCount ? count : ""}
+                      disabled={submitting || Boolean(ambiguousLeg)}
+                      onChange={(event) =>
+                        setInstallments(Number(event.target.value))
+                      }
+                    >
+                      {!validCount ? (
+                        <option value="" disabled>
+                          {he
+                            ? "בחירת מספר תשלומים"
+                            : "Choose installment count"}
+                        </option>
+                      ) : null}
+                      {cardCounts.map((entry) => (
+                        <option key={entry} value={entry}>
+                          {entry === 1
+                            ? he
+                              ? "תשלום אחד"
+                              : "Single payment"
+                            : entry}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                {method ? (
+                  <button
+                    type="button"
+                    className={styles.primary}
+                    disabled={newPaymentBlocked || submitting || !validCount}
+                    onClick={() => void start(method)}
+                  >
+                    <LockKeyhole aria-hidden="true" size={20} />
+                    <span>
+                      {he ? "המשך ל־" : "Continue to "}
+                      <bdi>{currentStatus.collection.provider}</bdi>
+                      {" · "}
+                      <bdi dir="ltr">
+                        {formatAgorot(
+                          currentStatus.intent.remaining_agorot,
+                          locale,
+                        )}
+                      </bdi>
+                    </span>
+                  </button>
+                ) : null}
+                <p className={styles.hint}>
+                  {he
+                    ? "אישור התשלום מתבצע באתר של ספק התשלום."
+                    : "You’ll confirm payment on the provider’s page."}
+                </p>
+              </>
+            ) : null}
+            <div className={styles.actions}>
+              {!confirmed && !linkToken ? (
+                <button
+                  type="button"
+                  onClick={() => void load()}
+                  disabled={submitting}
+                >
+                  {he ? "בדיקת מצב" : "Check status"}
+                </button>
+              ) : null}
+              <Link href={`/${locale}/contact`}>
+                {he ? "יצירת קשר עם מירו" : "Contact MIRO"}
+              </Link>
+              {currentStatus?.resume_pos_url === "/admin/pos" ? (
+                <Link href={`/${locale}/admin/pos?resume=1`}>
+                  {he
+                    ? "חזרה לקופה ובדיקת המכירה"
+                    : "Return to POS and check sale"}
+                </Link>
+              ) : (
+                <Link href={`/${locale}/store`}>
+                  {he ? "חזרה לחנות" : "Back to store"}
+                </Link>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </section>
   );
 }

@@ -102,7 +102,7 @@ do $$ declare x jsonb; a jsonb; i uuid; p jsonb; begin
   i:=(x->'intent'->>'id')::uuid;
   -- Quote-time stock tracking survives catalog edits while payment is pending.
   update public.products set tracking_mode='none' where id='00000000-0000-0000-0000-000000001211';
-  a:=public.commerce_start_guest_attempt(jsonb_build_object('intent_id',i,'method','credit_card','amount_agorot',10000,'idempotency_key','integrity-guest-attempt','provider','payplus','environment','sandbox','merchant_ref','fictional-integrity'),x->>'guest_capability');
+  a:=public.commerce_start_guest_attempt(jsonb_build_object('intent_id',i,'method','credit_card','amount_agorot',10000,'idempotency_key','integrity-guest-attempt','expected_intent_revision',1,'provider','payplus','environment','sandbox','merchant_ref','fictional-integrity'),x->>'guest_capability');
   p:=jsonb_build_object('verified',true,'verification_source','server_query','provider','payplus','environment','sandbox','merchant_ref','fictional-integrity','amount_agorot',10000,'currency','ILS','state','captured','transaction_uid','fictional-integrity-transaction','transaction_kind','charge');
   perform public.commerce_provider_result((a->'attempt'->>'id')::uuid,'integrity-provider-capture',p);
   perform public.commerce_provider_result((a->'attempt'->>'id')::uuid,'integrity-provider-capture',p);

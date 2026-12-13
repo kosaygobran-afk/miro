@@ -25,6 +25,13 @@ const output = ts.transpileModule(source, {
     target: ts.ScriptTarget.ES2022,
   },
 }).outputText;
+const policyOutput = ts.transpileModule(
+  await readFile(
+    new URL("../../src/lib/commerce/payment-policy.ts", import.meta.url),
+    "utf8",
+  ),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS } },
+).outputText;
 const intentId = "123e4567-e89b-42d3-a456-426614174000";
 const attemptId = "123e4567-e89b-42d3-a456-426614174001";
 function harness(options = {}) {
@@ -37,10 +44,12 @@ function harness(options = {}) {
     total_agorot: 12345,
     status: "reserved",
     currency: "ILS",
+    revision: 1,
+    expires_at: "2099-12-13T10:00:00Z",
   };
   const attempt = {
     id: attemptId,
-    provider: "payplus",
+    provider: options.provider ?? "payplus",
     environment: "sandbox",
     merchant_ref: "merchant",
     request_uid: "request",
@@ -87,11 +96,17 @@ function harness(options = {}) {
     },
   };
   const gateway = {
-    provider: "payplus",
+    provider: options.provider ?? "payplus",
     capabilities: {
       hostedCard: "enabled",
       bit: "enabled",
-      installments: "disabled",
+      installments: "enabled",
+      ...options.capabilities,
+    },
+    limits: {
+      methods: options.methods ?? ["credit_card", "bit"],
+      currencies: ["ILS"],
+      installments: { method: "credit_card", min: 2, max: 12 },
     },
     async createHostedSession() {
       hostedCalls++;
@@ -125,9 +140,17 @@ function harness(options = {}) {
     set() {},
   };
   const exports = {};
+  const policy = {};
+  runInNewContext(policyOutput, { exports: policy, require: () => ({}) });
   runInNewContext(output, {
     exports,
-    process,
+    process: {
+      env: {
+        COMMERCE_PUBLIC_CHECKOUT_ENABLED: options.websiteEnabled
+          ? "true"
+          : "false",
+      },
+    },
     Buffer,
     URL,
     Request,
@@ -155,10 +178,12 @@ function harness(options = {}) {
           getClientIp: () => "test",
         };
       if (specifier === "./http") return { CommerceError, checkRpcError };
+      if (specifier === "./payment-policy") return policy;
       if (specifier === "./config")
         return {
           loadCommerceRuntime: () => ({
             gateway,
+            provider: gateway.provider,
             environment: "sandbox",
             merchantRef: "merchant",
             providerMerchantId: "page-id",
@@ -275,4 +300,86 @@ test("guest scopes cannot authorize POS or another customer's intent without a v
   const authorized = await scoped.authorizeCheckout(request(), intentId, true);
   assert.equal(authorized.actor, null);
   assert.equal(authorized.capability, "scoped-capability");
+});
+
+const website = {
+  provider: "mock",
+  actor: { user: { id: "buyer" }, role: "customer", status: "active" },
+  intent: { channel: "website", customer_id: "buyer" },
+};
+
+test("a paused website intent cannot start a provider attempt or replay a saved redirect", async () => {
+  for (const replayed of [false, true]) {
+    const h = harness({
+      ...website,
+      replayed,
+      savedMetadata: { hosted_url: "https://checkout.payplus.co.il/session" },
+    });
+    await assert.rejects(h.startHostedCheckout(request(), input), {
+      code: "online_checkout_unavailable",
+    });
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.hostedCalls(), 0);
+  }
+});
+
+test("out-of-range installments never reserve a POS attempt", async () => {
+  const h = harness();
+  await assert.rejects(
+    h.startHostedCheckout(request(), { ...input, installments: 13 }),
+    {
+      code: "installments_unavailable",
+    },
+  );
+  assert.deepEqual(h.calls, []);
+  assert.equal(h.hostedCalls(), 0);
+});
+
+const websiteInput = {
+  ...input,
+  expected_intent_revision: 1,
+  amount_agorot: 12345,
+};
+test("website rejects disabled methods, wallet-only configuration, stale terms and worker without payment effects", async () => {
+  for (const [options, requestInput, code] of [
+    [{ methods: ["bit"] }, websiteInput, "payment_method_unavailable"],
+    [{ methods: ["apple_pay"] }, websiteInput, "online_checkout_unavailable"],
+    [{ methods: [] }, websiteInput, "online_checkout_unavailable"],
+    [{ provider: "payplus" }, websiteInput, "online_checkout_unavailable"],
+    [
+      { actor: { ...website.actor, role: "worker" } },
+      websiteInput,
+      "online_checkout_unavailable",
+    ],
+    [
+      {},
+      { ...websiteInput, expected_intent_revision: 0 },
+      "checkout_review_required",
+    ],
+    [{}, { ...websiteInput, installments: 13 }, "installments_unavailable"],
+  ]) {
+    const h = harness({ ...website, websiteEnabled: true, ...options });
+    await assert.rejects(h.startHostedCheckout(request(), requestInput), {
+      code,
+    });
+    assert.deepEqual(h.calls, []);
+    assert.equal(h.hostedCalls(), 0);
+  }
+});
+
+test("mock checkout accepts the advertised maximum and a pause preserves verification", async () => {
+  const enabled = harness({ ...website, websiteEnabled: true });
+  const result = await enabled.startHostedCheckout(request(), {
+    ...websiteInput,
+    installments: 12,
+  });
+  assert.equal(result.state, "pending");
+  assert.equal(enabled.hostedCalls(), 1);
+  const paused = harness(website);
+  await paused.reconcileAttempt(result.attempt_id);
+  assert.deepEqual(
+    paused.calls.map(({ name }) => name),
+    ["commerce_provider_result"],
+  );
+  assert.equal(paused.hostedCalls(), 0);
 });
