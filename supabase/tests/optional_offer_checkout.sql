@@ -97,11 +97,26 @@ reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.jwt.claim.sub','',true);
-do $$ declare r jsonb; attempt uuid; intent uuid:=current_setting('optional.test.intent')::uuid; begin
+do $$ declare r jsonb; p jsonb; invalid jsonb; attempt uuid; intent uuid:=current_setting('optional.test.intent')::uuid; begin
  r:=public.commerce_create_guest_optional_offers_intent(current_setting('optional.test.guest_payload')::jsonb);
  if (r->'intent'->>'total_agorot')::bigint<>29480 or length(r->>'guest_capability')<32 then raise exception 'Guest replay repriced removed offer'; end if;
- r:=public.commerce_start_provider_attempt(jsonb_build_object('intent_id',intent,'method','credit_card','idempotency_key','optional-provider-attempt-001','provider','payplus','environment','sandbox','merchant_ref','optional-fixture','amount_agorot',50960),'c1100000-0000-4000-8000-000000000002',null);
+ p:=jsonb_build_object('intent_id',intent,'method','credit_card','idempotency_key','optional-provider-attempt-001','expected_intent_revision',1,'provider','payplus','environment','sandbox','merchant_ref','optional-fixture','amount_agorot',50960);
+ foreach invalid in array array[p-'expected_intent_revision',p||'{"expected_intent_revision":0}',p||'{"amount_agorot":50959}',p-'amount_agorot'] loop
+   begin
+     perform public.commerce_start_provider_attempt(invalid,'c1100000-0000-4000-8000-000000000002',null);
+     raise exception 'Unreviewed website attempt written';
+   exception when sqlstate 'PT409' then null; end;
+ end loop;
+ if exists(select 1 from public.payment_attempts where intent_id=intent) then raise exception 'Rejected attempt wrote a row'; end if;
+ r:=public.commerce_start_provider_attempt(p,'c1100000-0000-4000-8000-000000000002',null);
  attempt:=(r->'attempt'->>'id')::uuid;
+ r:=public.commerce_start_provider_attempt(p,'c1100000-0000-4000-8000-000000000002',null);
+ if (r->>'replayed')::boolean is not true or (r->'attempt'->>'id')::uuid is distinct from attempt then raise exception 'Identical attempt did not replay'; end if;
+ begin
+   perform public.commerce_start_provider_attempt(p||'{"idempotency_key":"optional-provider-attempt-002"}','c1100000-0000-4000-8000-000000000002',null);
+   raise exception 'Unresolved website attempt was replaced';
+ exception when sqlstate 'PT409' then null; end;
+ if (select count(*) from public.payment_attempts where intent_id=intent)<>1 then raise exception 'Website attempt duplicated'; end if;
  perform public.commerce_provider_result(attempt,'optional-capture-001',jsonb_build_object('verified',true,'verification_source','server_query','provider','payplus','environment','sandbox','merchant_ref','optional-fixture','amount_agorot',50960,'currency','ILS','state','captured','transaction_uid','optional-tx-001','transaction_kind','charge','safe_metadata','{}'::jsonb));
 end $$;
 reset role;

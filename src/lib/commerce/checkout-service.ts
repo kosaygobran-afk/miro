@@ -12,6 +12,7 @@ import {
 } from "@/app/api/management/_shared";
 import { checkRpcError, CommerceError } from "./http";
 import { loadCommerceRuntime } from "./config";
+import { resolvePaymentPolicy } from "./payment-policy";
 import type { z } from "zod";
 import type { startAttemptSchema } from "./validation";
 
@@ -82,6 +83,7 @@ export async function authorizeCheckout(
   }
   return {
     actor: scopedGuest ? null : actor,
+    viewerRole: actor?.role ?? null,
     client,
     admin,
     intent,
@@ -94,21 +96,41 @@ export async function startHostedCheckout(
   request: Request,
   input: z.infer<typeof startAttemptSchema>,
 ) {
-  if (input.method === "bit" && input.installments !== 1)
-    throw new CommerceError("installments_unavailable", 409);
-  const runtime = loadCommerceRuntime();
-  if (
-    runtime.gateway.capabilities[
-      input.method === "bit" ? "bit" : "hostedCard"
-    ] !== "enabled"
-  )
+  const context = await authorizeCheckout(request, input.intent_id, true);
+  const website = context.intent.channel === "website";
+  const publicCheckoutEnabled =
+    process.env.COMMERCE_PUBLIC_CHECKOUT_ENABLED === "true";
+  if (website && !publicCheckoutEnabled)
+    throw new CommerceError("online_checkout_unavailable", 503);
+  let runtime;
+  try {
+    runtime = loadCommerceRuntime();
+  } catch (error) {
+    if (website) throw new CommerceError("online_checkout_unavailable", 503);
+    throw error;
+  }
+  const policy = resolvePaymentPolicy(
+    runtime,
+    { channel: context.intent.channel, role: context.viewerRole },
+    publicCheckoutEnabled,
+  );
+  if (website && !policy.can_start)
+    throw new CommerceError("online_checkout_unavailable", 503);
+  if (!policy.methods.includes(input.method))
     throw new CommerceError("payment_method_unavailable", 409);
   if (
-    input.installments > 1 &&
-    runtime.gateway.capabilities.installments !== "enabled"
+    input.method === "credit_card"
+      ? !policy.card_installments.includes(input.installments)
+      : input.installments !== 1
   )
     throw new CommerceError("installments_unavailable", 409);
-  const context = await authorizeCheckout(request, input.intent_id, true);
+  if (
+    website &&
+    (input.expected_intent_revision !== context.intent.revision ||
+      input.amount_agorot === undefined ||
+      context.intent.currency !== "ILS")
+  )
+    throw new CommerceError("checkout_review_required", 409);
   const result = await context.admin.rpc("commerce_start_provider_attempt", {
     p_payload: {
       ...input,

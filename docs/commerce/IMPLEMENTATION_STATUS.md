@@ -1,5 +1,21 @@
 # Commerce implementation status
 
+## First payment implementation milestone · 2026-12-13
+
+| Requirements                | Implemented locally                                                                                                                                                                                                                                                                                                                                               | Remaining work and owner                                                                                                                                                                                                  |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| C01, C06, C07               | Shared collection decision across eligibility, reservation, status and hosted attempt. The website supports the isolated loopback mock for checkout testing. PayPlus website collection remains closed pending merchant verification and CEO publication. The database locks the intent and validates the reviewed revision, full balance and competing attempts. | Engineering owns the persisted policy, direct reservation RPC enforcement, and end-to-end authenticated checkout and recovery. The business and provider own merchant selection and signed sandbox proof.                 |
+| C06, C12, C18               | Responsive bilingual payment review shows stored item snapshots, VAT, discounts, remaining balance and expiry. Available methods use a native radio group and the adapter's installment bounds. Ambiguous results keep the original key, method, amount and revision.                                                                                             | Engineering owns cart price and delivery parity, reload recovery for reservation creation, and paid-cart reconciliation. QA owns native device, screen-reader and provider return acceptance.                             |
+| C03, C04, C05, C11, C13–C16 | The existing production and issuance gates apply. The initial website pause gate does not interrupt reconciliation or the POS collection flow.                                                                                                                                                                                                                    | Finance and the business own fiscal approval, delivery prices, refund and settlement contracts. Operations owns monitored reconciliation and alerting. Engineering owns the CEO Payments controls and wallet integration. |
+
+[Project status and verification](../PROJECT_STATUS.md#payment-policy-and-payment-review-implementation--2026-12-13) · [Implementation handoff](PAYMENT_READINESS_HANDOFF.md)
+
+## Payment review · 2026-12-13
+
+The [payment handoff](PAYMENT_READINESS_HANDOFF.md) updates the historical C01, C03, C04, C05, C06, C07, C11–C16 and C18 evidence. CEO method publication, consistent pause enforcement, wallet implementation, order-price and delivery parity, full recovery and real-device verification remain open. The [responsive design](PAYMENT_PAGE_DESIGN.md) and [offline preview](payment-preview.html) are proposals. No provider, database, fiscal, POS or storefront behavior changed.
+
+## Original scope · 2026-10-06
+
 Started 2026-10-06. Owner authorized implementation of the existing handoff and the supplied master audit specification. This is a single-business extension of MIRO, with an independent internal document issuer. Live money/official issuance remain off until their external readiness is verified.
 
 ## Runtime and baseline

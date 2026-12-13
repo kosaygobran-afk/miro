@@ -66,7 +66,12 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
     null,
   );
   const inFlight = useRef(false);
-  const eligibilityKey = JSON.stringify(checkoutCartLines(items));
+  const eligibilityKey = JSON.stringify([
+    owner,
+    locale,
+    fulfillment,
+    checkoutCartLines(items),
+  ]);
   const lineLimitExceeded =
     checkoutCartLines(items).length > MAX_CHECKOUT_LINES;
   const [onlineSelection, setOnlineSelection] = useState<{
@@ -571,8 +576,8 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                 ? copy.submitting
                 : onlineItems
                   ? locale === "he"
-                    ? "המשך לתשלום מאובטח"
-                    : "Continue to secure payment"
+                    ? "מעבר לבדיקת התשלום"
+                    : "Review secure payment"
                   : copy.submit}
             </button>
             {!onlineItems ? (

@@ -84,9 +84,21 @@ def verify_optional_offers_concurrency(sql, run):
         assert held == 9, held
         print("PASS optional concurrency contextual plus standalone quantities never oversell stock")
 
-        payload = json.dumps({"intent_id": intent, "method": "credit_card", "idempotency_key": "optional-concurrent-attempt-001",
-                              "provider": "payplus", "environment": "sandbox", "merchant_ref": "optional-concurrency", "amount_agorot": 34000})
-        attempt = query(f"select public.commerce_start_provider_attempt('{payload}'::jsonb,'{customer}',null)", service=True)["attempt"]["id"]
+        def start_attempt(index):
+            payload = json.dumps({"intent_id": intent, "method": "credit_card", "idempotency_key": f"optional-concurrent-attempt-{index:03}",
+                                  "provider": "payplus", "environment": "sandbox", "merchant_ref": "optional-concurrency",
+                                  "amount_agorot": 34000, "expected_intent_revision": 1})
+            try:
+                return query(f"select public.commerce_start_provider_attempt('{payload}'::jsonb,'{customer}',null)", service=True)["attempt"]["id"]
+            except RuntimeError as error:
+                if "Website payment remains unresolved" not in str(error):
+                    raise
+                return None
+
+        attempts = [attempt for attempt in parallel([lambda: start_attempt(1), lambda: start_attempt(2)]) if attempt]
+        assert len(attempts) == 1, attempts
+        attempt, = attempts
+        print("PASS optional concurrency two competing website starts reserve exactly one payment attempt")
         capture = json.dumps({"verified": True, "verification_source": "server_query", "provider": "payplus", "environment": "sandbox",
                               "merchant_ref": "optional-concurrency", "amount_agorot": 34000, "currency": "ILS", "state": "captured",
                               "transaction_uid": "optional-concurrent-transaction", "transaction_kind": "charge", "safe_metadata": {}})

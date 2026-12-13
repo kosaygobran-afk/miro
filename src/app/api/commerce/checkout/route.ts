@@ -16,11 +16,10 @@ import {
 } from "@/lib/commerce/http";
 import { storeGuestCapability } from "@/lib/commerce/checkout-service";
 import { checkoutItemsDto } from "@/lib/commerce/checkout-dto";
+import { getPaymentPolicy } from "@/lib/commerce/payment-policy";
 
 export async function POST(request: Request) {
   try {
-    if (process.env.COMMERCE_PUBLIC_CHECKOUT_ENABLED !== "true")
-      throw new CommerceError("online_checkout_unavailable", 503);
     if (!hasSameOrigin(request)) throw new CommerceError("forbidden", 403);
     const parsed = createPublicIntentSchema.safeParse(
       await readCommerceJson(request),
@@ -30,6 +29,11 @@ export async function POST(request: Request) {
     const actor = await getAuthContext(client);
     if (actor && (actor.status !== "active" || actor.role !== "customer"))
       throw new CommerceError("forbidden", 403);
+    if (
+      !getPaymentPolicy({ channel: "website", role: actor?.role ?? null })
+        .can_start
+    )
+      throw new CommerceError("online_checkout_unavailable", 503);
     const admin = createAdminClient();
     const rate = await checkManagementRateLimit(
       admin,

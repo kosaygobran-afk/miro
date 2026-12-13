@@ -177,6 +177,32 @@ function storedItem(extra = {}) {
     ...extra,
   };
 }
+function paymentPolicy(options = {}) {
+  return load(
+    "src/lib/commerce/payment-policy.ts",
+    {
+      "./config": {
+        loadCommerceRuntime: () => {
+          if (options.runtimeMissing) throw new Error("No runtime");
+          return {
+            provider: options.provider ?? "mock",
+            environment: "sandbox",
+            gateway: {
+              capabilities: { hostedCard: "enabled", bit: "enabled" },
+              limits: {
+                currencies: ["ILS"],
+                methods: options.methods ?? ["credit_card"],
+                installments: null,
+              },
+            },
+          };
+        },
+      },
+    },
+    options.enabled === false ? { process: { env: {} } } : {},
+  );
+}
+
 function checkoutHarness(options = {}) {
   const calls = [],
     cookies = [];
@@ -215,6 +241,7 @@ function checkoutHarness(options = {}) {
         storeGuestCapability: async (...args) => cookies.push(args),
       },
       "@/lib/commerce/checkout-dto": dto,
+      "@/lib/commerce/payment-policy": paymentPolicy(options),
     },
     options.enabled === false ? { process: { env: {} } } : {},
   );
@@ -297,9 +324,14 @@ test("checkout rejects monetary injection and incomplete offer context before ev
 test("checkout preserves role, origin and disabled-payment gates", async () => {
   for (const [options, foreign, status] of [
     [{ actor: { ...customer, role: "admin" } }, false, 403],
+    [{ actor: { ...customer, role: "worker" } }, false, 403],
     [{ actor: { ...customer, status: "suspended" } }, false, 403],
     [{}, true, 403],
     [{ enabled: false }, false, 503],
+    [{ runtimeMissing: true }, false, 503],
+    [{ methods: [] }, false, 503],
+    [{ methods: ["google_pay"] }, false, 503],
+    [{ provider: "payplus" }, false, 503],
   ]) {
     const h = checkoutHarness(options);
     const response = await h.POST(
@@ -423,12 +455,7 @@ function eligibilityHarness(options = {}) {
         }),
       }),
     },
-    "@/lib/commerce/config": {
-      commerceReadiness: () => ({
-        configured: true,
-        capabilities: { hostedCard: "enabled" },
-      }),
-    },
+    "@/lib/commerce/payment-policy": paymentPolicy(options),
     "@/lib/request-origin": origin,
     "@/lib/commerce/validation": validation,
     "@/lib/store-data": {
@@ -476,6 +503,11 @@ test("eligibility refuses stale, orphaned, aggregate-stock or privileged selecti
       ],
     ],
     [{ role: "admin" }, eligibilityLines],
+    [{ role: "worker" }, eligibilityLines],
+    [{ enabled: false }, eligibilityLines],
+    [{ runtimeMissing: true }, eligibilityLines],
+    [{ methods: [] }, eligibilityLines],
+    [{ methods: ["apple_pay"] }, eligibilityLines],
   ]) {
     const response = await eligibilityHarness(options).POST(
       request("commerce/eligibility", { items: lines }),
