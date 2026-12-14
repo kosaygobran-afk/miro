@@ -1,5 +1,22 @@
 # Commerce implementation status
 
+## Website price reconciliation milestone · 2026-12-14
+
+C01, C05, C06, C07 and C18 now include local evidence for the catalog price, reservation, amount review, captured order, tender and mock refund. Standalone and qualifying parent lines use the catalog's variant, active customer and public promotion rules. An identical replay keeps the original price even after a promotion changes. The rollout must verify the installed catalog promotion schema and general storefront variants in restored staging. Delivery rules, reload recovery, paid-cart reconciliation, hosted provider verification and settlement remain open. [Checks and rollout](../PROJECT_STATUS.md#website-checkout-catalog-pricing--2026-12-14)
+
+## Payment verification follow-up · 2026-12-14
+
+C01, C06, C07 and C18 now include persisted test-runtime binding for new website reservations, continued read and reconciliation support for older reservations, and browser recovery from a definitive pause or stale policy. The checkout asks for another submission after refreshing the available path. Durable reload recovery and real merchant acceptance stay open. [Checks and rollout](../PROJECT_STATUS.md#website-payment-verification-follow-up--2026-12-14)
+
+## CEO publication and pause milestone · 2026-12-14
+
+| Requirements                | Implemented and locally exercised                                                                                                                                                                                                                                                                                                         | Remaining work                                                                                                                                                           |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| C01, C06, C07, C13          | A default-paused, revisioned publication controls the loopback mock. Eligibility, reservation, status and new attempts use the same policy. PostgreSQL rejects stale revisions and checks the bound method and installment limit under lock. Signed mock notifications and the worker finalized a guest and customer payment after pause. | Engineering owns pricing, delivery and recovery parity. Merchant-backed sandbox, independent evidence, wallet implementation and production approval remain separate.    |
+| C03, C04, C05, C11–C16, C18 | The bilingual CEO workspace publishes and pauses mock methods with atomic audit. Admins read the published state. Strict API and SQL role checks cover stale revisions, invalid methods and a failed audit. The loopback runner verifies order, payment, stock and draft effects independently.                                           | Business, finance, legal, privacy and operations retain their launch gates. QA owns native payment interactions and real provider device and accessibility verification. |
+
+[Project status](../PROJECT_STATUS.md#ceo-website-test-payment-publication--2026-12-14) · [Implementation handoff](PAYMENT_READINESS_HANDOFF.md)
+
 ## First payment implementation milestone · 2026-12-13
 
 | Requirements                | Implemented locally                                                                                                                                                                                                                                                                                                                                               | Remaining work and owner                                                                                                                                                                                                  |

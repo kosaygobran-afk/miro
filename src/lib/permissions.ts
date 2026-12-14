@@ -3,6 +3,7 @@ import type { AppRole } from "@/lib/roles";
 export type Capability =
   | "manageUsers"
   | "manageCatalog"
+  | "viewCatalogImageHealth"
   | "manageInventory"
   | "manageRequests"
   | "recordSale"
@@ -24,6 +25,7 @@ const capabilityMap: Record<AppRole, Capability[]> = {
   ceo: [
     "manageUsers",
     "manageCatalog",
+    "viewCatalogImageHealth",
     "manageInventory",
     "manageRequests",
     "recordSale",

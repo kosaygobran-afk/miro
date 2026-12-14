@@ -64,16 +64,20 @@ export async function GET(
     const remainingAgorot = intent.finalized_order_id
       ? 0
       : Math.max(0, intent.total_agorot - capturedAgorot);
-    const { test_mode, ...collection } = getPaymentPolicy({
-      channel: intent.channel,
-      role: viewerRole,
-      closed:
-        readOnlyExpired ||
-        remainingAgorot === 0 ||
-        !["reserved", "awaiting_payment", "partially_paid"].includes(
-          intent.status,
-        ),
-    });
+    const { test_mode, ...collection } = await getPaymentPolicy(
+      {
+        channel: intent.channel,
+        role: viewerRole,
+        intentMerchantRef: intent.website_test_merchant_ref ?? null,
+        closed:
+          readOnlyExpired ||
+          remainingAgorot === 0 ||
+          !["reserved", "awaiting_payment", "partially_paid"].includes(
+            intent.status,
+          ),
+      },
+      admin,
+    );
     const testAttempt = attempts.data?.find(
       (attempt) => attempt.environment === "sandbox",
     );

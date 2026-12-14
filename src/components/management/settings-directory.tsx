@@ -194,7 +194,19 @@ const groups: {
         keywords: { he: "שקל מטבע מע״מ", en: "ILS VAT inclusive" },
       },
       {
-        key: "integrations",
+        path: "admin/integrations#payments",
+        label: { he: "תשלומים מקוונים", en: "Online payments" },
+        keywords: {
+          he: "אשראי כרטיס ביט ארנקים ספק תשלומים החזרים סביבת בדיקה",
+          en: "credit card bit wallets apple pay google pay provider installments refunds sandbox",
+        },
+      },
+      {
+        path: "admin/integrations#business-identity",
+        label: {
+          he: "זהות עסקית ושילובים",
+          en: "Business identity & integrations",
+        },
         keywords: {
           he: "זהות עסקית תשלומים ספקים חשבוניות מוכנות",
           en: "legal business identity invoices pay payments fiscal providers readiness",

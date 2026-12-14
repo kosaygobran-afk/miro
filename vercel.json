@@ -8,6 +8,10 @@
     {
       "path": "/api/commerce/jobs",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/catalog-image-checks",
+      "schedule": "0 3 * * *"
     }
   ]
 }

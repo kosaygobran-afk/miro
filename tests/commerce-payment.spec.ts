@@ -45,6 +45,7 @@ function paymentStatus() {
       can_start: true,
       provider: "MIRO test",
       test_mode: "mock",
+      revision: 1,
       methods: ["credit_card", "bit"],
       card_installments: Array.from({ length: 12 }, (_, index) => index + 1),
       reason: "available",

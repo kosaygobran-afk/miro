@@ -7,12 +7,24 @@ export const generateMetadata = privateMetadata("admin", "products");
 
 export default async function ProductEditorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; id: string }>;
+  searchParams: Promise<{ section?: string | string[] }>;
 }) {
-  const { locale, id } = await params;
+  const [{ locale, id }, { section }] = await Promise.all([
+    params,
+    searchParams,
+  ]);
   const safeLocale = (isLocale(locale) ? locale : "he") as Locale;
   await requireRole(safeLocale, ["admin", "ceo"]);
 
-  return <ProductEditor locale={safeLocale} productId={id} />;
+  return (
+    <ProductEditor
+      key={`${id}:${section === "media" ? "media" : "general"}`}
+      locale={safeLocale}
+      productId={id}
+      initialSection={section === "media" ? "media" : "general"}
+    />
+  );
 }

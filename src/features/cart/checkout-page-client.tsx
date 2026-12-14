@@ -42,6 +42,45 @@ const initialFields: CheckoutFields = {
   company: "",
 };
 
+type OnlineSelection = {
+  key: string;
+  revision: number;
+  items: {
+    variant_id: string;
+    quantity: number;
+    line_id?: string;
+    offer_id?: string;
+    parent_line_id?: string;
+    offer_revision?: number;
+  }[];
+};
+
+async function readOnlineSelection(
+  locale: "he" | "en",
+  items: ReturnType<typeof checkoutCartLines>,
+  key: string,
+  signal?: AbortSignal,
+): Promise<OnlineSelection | null> {
+  const response = await fetch("/api/commerce/eligibility", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ locale, items }),
+    signal,
+  });
+  if (!response.ok) throw new Error("Checkout eligibility unavailable");
+  const result = await response.json();
+  if (result.eligible === false) return null;
+  if (
+    result.eligible !== true ||
+    !Number.isSafeInteger(result.policy_revision) ||
+    result.policy_revision < 0 ||
+    !Array.isArray(result.items) ||
+    result.items.length === 0
+  )
+    throw new Error("Checkout eligibility unavailable");
+  return { key, items: result.items, revision: result.policy_revision };
+}
+
 export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
   const { items, subtotal, hydrated, clearCart, account, saving, syncIssue } =
     useCart();
@@ -74,21 +113,13 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
   ]);
   const lineLimitExceeded =
     checkoutCartLines(items).length > MAX_CHECKOUT_LINES;
-  const [onlineSelection, setOnlineSelection] = useState<{
-    key: string;
-    items: {
-      variant_id: string;
-      quantity: number;
-      line_id?: string;
-      offer_id?: string;
-      parent_line_id?: string;
-      offer_revision?: number;
-    }[];
-  } | null>(null);
-  const onlineItems =
+  const [onlineSelection, setOnlineSelection] =
+    useState<OnlineSelection | null>(null);
+  const selectedCheckout =
     fulfillment === "delivery" && onlineSelection?.key === eligibilityKey
-      ? onlineSelection.items
+      ? onlineSelection
       : null;
+  const onlineItems = selectedCheckout?.items ?? null;
   const paymentKey = useRef<string | null>(null);
   const requestAttempt = useRef<{
     key: string;
@@ -106,23 +137,14 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
     )
       return;
     const controller = new AbortController();
-    void fetch("/api/commerce/eligibility", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        locale,
-        items: checkoutCartLines(items),
-      }),
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!controller.signal.aborted)
-          setOnlineSelection(
-            response.ok && result.eligible === true
-              ? { key: eligibilityKey, items: result.items }
-              : null,
-          );
+    void readOnlineSelection(
+      locale,
+      checkoutCartLines(items),
+      eligibilityKey,
+      controller.signal,
+    )
+      .then((selection) => {
+        if (!controller.signal.aborted) setOnlineSelection(selection);
       })
       .catch(() => {
         if (!controller.signal.aborted) setOnlineSelection(null);
@@ -170,7 +192,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
     setSubmitting(true);
     setError(null);
     try {
-      if (onlineItems) {
+      if (selectedCheckout) {
         paymentKey.current ??= crypto.randomUUID();
         const response = await fetch("/api/commerce/checkout", {
           method: "POST",
@@ -178,7 +200,8 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           body: JSON.stringify({
             locale,
             idempotency_key: paymentKey.current,
-            items: onlineItems,
+            items: selectedCheckout.items,
+            expected_policy_revision: selectedCheckout.revision,
             customer_snapshot: {
               name: fields.name.trim(),
               email: fields.email.trim(),
@@ -190,6 +213,37 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           }),
         });
         const result = await response.json();
+        if (
+          (response.status === 503 &&
+            result.code === "online_checkout_unavailable") ||
+          (response.status === 409 &&
+            result.code === "checkout_review_required")
+        ) {
+          // The server rejected this operation before creating a reservation.
+          // Update the available action and wait for another explicit submit.
+          const updated =
+            response.status === 503
+              ? null
+              : await readOnlineSelection(
+                  locale,
+                  checkoutCartLines(items),
+                  eligibilityKey,
+                ).catch(() => undefined);
+          if (updated !== undefined) {
+            setOnlineSelection((current) =>
+              current === selectedCheckout ? updated : current,
+            );
+            throw new Error(
+              updated
+                ? locale === "he"
+                  ? "אפשרויות התשלום השתנו. יש לעיין בפרטים המעודכנים לפני המשך."
+                  : "Payment options changed. Review the updated checkout before continuing."
+                : locale === "he"
+                  ? "התשלום המקוון אינו זמין כרגע. אפשר לשלוח בקשת הזמנה."
+                  : "Online payment is currently unavailable. You can send a checkout request.",
+            );
+          }
+        }
         if (!response.ok || typeof result.next_url !== "string")
           throw new Error(
             locale === "he"

@@ -106,6 +106,7 @@ export const createPublicIntentSchema = createIntentSchema
   .omit({ channel: true })
   .extend({
     items: z.array(publicCheckoutItemSchema).min(1).max(100),
+    expected_policy_revision: revision.optional(),
     customer_snapshot: customerSnapshotSchema.omit({ customer_id: true }),
     locale: z.enum(["he", "en"]).default("he"),
   })
@@ -358,6 +359,7 @@ export const startAttemptSchema = z
     intent_id: id,
     method: z.enum(["credit_card", "bit"]),
     expected_intent_revision: revision.optional(),
+    expected_policy_revision: revision.optional(),
     idempotency_key: effectKeySchema,
     amount_agorot: agorotSchema.refine((n) => n > 0).optional(),
     installments: z.number().int().min(1).max(24).default(1),

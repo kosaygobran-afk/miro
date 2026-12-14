@@ -25,6 +25,7 @@ import {
   Notice,
 } from "../ui";
 import { editorCopy, mediaCopy } from "./copy";
+import { ProductImagePreview } from "../product-image-preview";
 import type { Locale, ProductImage } from "./types";
 import type { BackgroundRemovalInfo } from "@/lib/product-image-processing";
 import styles from "./product-editor.module.css";
@@ -972,13 +973,17 @@ export function MediaGallery({
                       {mediaCopy.primary[locale]}
                     </span>
                   ) : null}
-                  <Image
+                  <ProductImagePreview
                     src={image.image_url}
                     alt={altText}
-                    fill
                     className="object-contain"
                     sizes="(max-width: 640px) 50vw, 176px"
-                    unoptimized={image.image_url.endsWith(".svg")}
+                    fallback={
+                      <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-3 text-center text-sm text-muted-foreground">
+                        <ImageIcon size={20} aria-hidden="true" />
+                        {he ? "התמונה אינה זמינה" : "Image unavailable"}
+                      </span>
+                    }
                   />
                 </div>
                 <div className={styles.tileBody}>

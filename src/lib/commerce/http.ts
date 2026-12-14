@@ -167,6 +167,9 @@ export function checkRpcError(
     "Provider event key payload conflict": ["idempotency_conflict", 409],
     "Intent unavailable": ["intent_unavailable", 409],
     "Intent has been released": ["intent_unavailable", 409],
+    "Website payment collection paused": ["online_checkout_unavailable", 503],
+    "Website payment method unavailable": ["payment_method_unavailable", 409],
+    "Website installments unavailable": ["installments_unavailable", 409],
     "Website payment terms changed": ["checkout_review_required", 409],
     "Website payment remains unresolved": [
       "payment_reconciliation_required",

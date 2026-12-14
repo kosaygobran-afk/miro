@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { RevealImage as Image } from "@/components/ui/reveal-image";
+import { ProductImagePreview } from "../product-image-preview";
 import { Plus, Trash2, GripVertical, Edit2 } from "lucide-react";
 
 type ProductImage = {
@@ -210,12 +210,16 @@ export function ImagesManager({
               onDrop={(e) => handleDrop(e, index)}
             >
               <div className="relative aspect-video w-full overflow-hidden rounded-lg">
-                <Image
+                <ProductImagePreview
                   src={img.image_url}
                   alt={he ? (img.alt_he ?? "") : (img.alt_en ?? "")}
-                  fill
                   className="object-cover transition-transform duration-200 group-hover:scale-105"
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  fallback={
+                    <span className="absolute inset-0 grid place-items-center bg-surface-muted text-sm text-muted-foreground">
+                      {he ? "התמונה אינה זמינה" : "Image unavailable"}
+                    </span>
+                  }
                 />
               </div>
 

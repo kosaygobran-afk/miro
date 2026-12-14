@@ -408,7 +408,10 @@ export async function POST(request: NextRequest) {
         const price = selectedOffer
           ? selectedOffer.unitPrice
           : resolvePrice({
-              basePrice: product.basePriceIls ?? product.priceIls,
+              basePrice:
+                product.basePriceIls === undefined
+                  ? product.priceIls
+                  : product.basePriceIls,
               variants: product.variants,
               selectedVariantId: variant.id,
               defaultVariantId:

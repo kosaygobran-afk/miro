@@ -26,6 +26,7 @@ BIN = pathlib.Path(INITDB).parent
 PSQL = str(BIN / "psql")
 
 SHOPPING_REVIEW = os.getenv("SHOPPING_REVIEW") == "1"
+PAYMENT_REVIEW = os.getenv("PAYMENT_REVIEW") == "1"
 POSTGREST = os.getenv("MIRO_POSTGREST_BIN") or shutil.which("postgrest")
 if SHOPPING_REVIEW and not POSTGREST:
     raise SystemExit("Set MIRO_POSTGREST_BIN to the local PostgREST executable.")
@@ -114,9 +115,9 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "ceo": {"id": "00000000-0000-4000-8000-000000009902", "email": "fixture-ceo@local.test", "name": "Fixture CEO", "token": "fixture-ceo-token"},
             "inactive": {"id": "00000000-0000-4000-8000-000000009903", "email": "fixture-inactive@local.test", "name": "Fixture Inactive Admin", "token": "fixture-inactive-token"},
         }
-        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW or PAYMENT_REVIEW:
             actors["worker"] = {"id": "00000000-0000-4000-8000-000000009905", "email": "fixture-worker@local.test", "name": "Fixture Worker", "token": "fixture-worker-token"}
-        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("THEME_REVIEW") or os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW or PAYMENT_REVIEW:
             actors["customer"] = {"id": "00000000-0000-4000-8000-000000009904", "email": "fixture-customer@local.test", "name": "Fixture Customer", "token": "fixture-customer-token"}
         if SHOPPING_REVIEW:
             actors["other"] = {
@@ -131,7 +132,7 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             f"('{a['id']}','{a['email']}',now(),'{{\"full_name\":\"{a['name']}\"}}'::jsonb)" for a in actors.values()
         ) + ";"
         seed += f" update public.user_roles set role='admin' where user_id='{actors['admin']['id']}'; update public.user_roles set role='ceo' where user_id='{actors['ceo']['id']}'; update public.profiles set account_status='active' where id in ('{actors['admin']['id']}','{actors['ceo']['id']}'); update public.user_roles set role='admin' where user_id='{actors['inactive']['id']}'; update public.profiles set account_status='suspended' where id='{actors['inactive']['id']}';"
-        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW:
+        if os.getenv("ACCESS_REVIEW") or SHOPPING_REVIEW or PAYMENT_REVIEW:
             seed += f" update public.user_roles set role='worker' where user_id='{actors['worker']['id']}';"
         run(psql, input=seed)
         if os.getenv("DOCUMENT_PREVIEW_REVIEW"):
@@ -166,6 +167,33 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             env["COMMERCE_OUTPUT_DIR"] = os.environ["COMMERCE_OUTPUT_DIR"]
         if os.getenv("COMMERCE_RENDERER_FIXTURE_DIR"):
             env["COMMERCE_RENDERER_FIXTURE_DIR"] = os.environ["COMMERCE_RENDERER_FIXTURE_DIR"]
+        if PAYMENT_REVIEW:
+            if os.getenv("PAYMENT_REVIEW_BROWSER") == "1":
+                env["PAYMENT_REVIEW_BROWSER"] = "1"
+            if SHOPPING_REVIEW or os.getenv("COMMERCE_PRODUCTION") == "1":
+                raise SystemExit("Run PAYMENT_REVIEW independently in development.")
+            run(psql + ["-f", str(ROOT / "scripts/shopping-review-fixtures.sql")])
+            run(psql, input=f"""
+              begin;
+              select set_config('request.jwt.claim.sub','{actors['ceo']['id']}',true);
+              update public.products set sales_channel='pos_and_online', tracking_mode='serial'
+              where id='00000000-0000-4000-8000-000000008011';
+              insert into public.product_prices(product_id,role,price)
+              values('00000000-0000-4000-8000-000000008011','customer',110);
+              commit;
+            """)
+            del env["VERCEL"]
+            env.update({
+                "PAYMENT_REVIEW": "1",
+                "COMMERCE_PAYMENT_PROVIDER": "mock",
+                "COMMERCE_GATEWAY_ENABLED": "true",
+                "COMMERCE_PUBLIC_CHECKOUT_ENABLED": "true",
+                "COMMERCE_MOCK_PAYMENTS_ENABLED": "true",
+                "COMMERCE_MOCK_WEBHOOK_SECRET": secrets.token_urlsafe(48),
+                "COMMERCE_JOB_AUTH_SECRET": secrets.token_urlsafe(48),
+                "COMMERCE_APP_ORIGIN": f"http://127.0.0.1:{next_port}",
+                "COMMERCE_JOBS_BATCH_SIZE": "2",
+            })
         fixture_script = "commerce-fixture-server.mjs"
         if SHOPPING_REVIEW:
             run(psql + ["-f", str(ROOT / "scripts/shopping-review-fixtures.sql")])
@@ -228,6 +256,8 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
                 script = "verify-management-access.mjs"
             if SHOPPING_REVIEW:
                 script = "verify-shopping-journey.mjs"
+            if PAYMENT_REVIEW:
+                script = "verify-website-payments.mjs"
             result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
             print(result)
         except Exception as error:

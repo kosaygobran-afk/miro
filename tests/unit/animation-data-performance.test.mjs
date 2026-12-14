@@ -24,8 +24,21 @@ const servicesSource = await readFile(
   new URL("../../src/lib/public-services.ts", import.meta.url),
   "utf8",
 );
+const money = {};
+runInNewContext(
+  compile(
+    await readFile(
+      new URL("../../src/lib/commerce/money.ts", import.meta.url),
+      "utf8",
+    ),
+  ),
+  { exports: money },
+);
 const pricing = {};
-runInNewContext(compile(pricingSource), { exports: pricing });
+runInNewContext(compile(pricingSource), {
+  exports: pricing,
+  require: (name) => (name === "../commerce/money" ? money : undefined),
+});
 const routes = {};
 runInNewContext(
   compile(

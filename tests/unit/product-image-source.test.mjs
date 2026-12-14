@@ -66,3 +66,18 @@ test("product images allow same-origin paths and the owned public bucket plus sa
   }
   assert.equal(isAllowedProductImageSource(undefined), false);
 });
+
+test("the unavailable Fruugo catalog image is excluded from rendering and optimization", () => {
+  const path = "/product/4/88/1764580884_max.jpg";
+  const host = "img.fruugo.com";
+  assert.equal(
+    exports.isAllowedProductImageSource(`https://${host}${path}`),
+    false,
+  );
+  assert.equal(
+    legacyPaths.some(
+      ({ hostname, pathname }) => hostname === host && pathname === path,
+    ),
+    false,
+  );
+});

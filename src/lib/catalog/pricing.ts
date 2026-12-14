@@ -1,4 +1,5 @@
 import type { ProductVariant } from "@/features/catalog/product-data";
+import { percentageAmount, toAgorot } from "../commerce/money";
 
 export function priceBeforeVat(
   gross: number | null,
@@ -210,14 +211,19 @@ function applyPublicPromotion(
   }
 
   const basePrice = baseResult.effectivePrice;
-  const discountedPrice =
-    promo.type === "percent"
-      ? basePrice * (1 - promo.value / 100)
-      : basePrice - promo.value;
+  let finalPrice: number;
+  try {
+    const baseAgorot = toAgorot(basePrice);
+    const promotionValue = toAgorot(promo.value);
+    const finalAgorot =
+      promo.type === "percent"
+        ? percentageAmount(baseAgorot, Math.max(0, 10_000 - promotionValue))
+        : Math.max(0, baseAgorot - promotionValue);
+    finalPrice = finalAgorot / 100;
+  } catch {
+    return { ...baseResult, publicPromotion: null, compareAtPrice: null };
+  }
   const compareAtPrice = promo.compareAtPrice ?? basePrice;
-
-  // Ensure price doesn't go negative
-  const finalPrice = Math.max(0, discountedPrice);
 
   // If discounted price equals base price, don't show as promotion
   if (finalPrice >= basePrice) {
@@ -230,7 +236,7 @@ function applyPublicPromotion(
 
   return {
     ...baseResult,
-    effectivePrice: Math.round(finalPrice * 100) / 100, // Round to 2 decimal places
+    effectivePrice: finalPrice,
     publicPromotion: promo,
     compareAtPrice,
   };

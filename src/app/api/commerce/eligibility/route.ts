@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { getAuthContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getPaymentPolicy } from "@/lib/commerce/payment-policy";
 import { hasSameOrigin } from "@/lib/request-origin";
@@ -6,7 +7,7 @@ import {
   checkoutOfferContextFields,
   validateCheckoutOfferContext,
 } from "@/lib/commerce/validation";
-import { getStoreCatalog, getStoreViewer } from "@/lib/store-data";
+import { getStoreCatalog } from "@/lib/store-data";
 import {
   resolveCartOptionalOffers,
   OptionalOfferCartChanged,
@@ -46,11 +47,21 @@ export async function POST(request: Request) {
     if (!hasSameOrigin(request)) throw new CommerceError("forbidden", 403);
     const parsed = inputSchema.safeParse(await readCommerceJson(request));
     if (!parsed.success) throw new CommerceError("invalid_input");
-    const viewer = await getStoreViewer();
-    const policy = getPaymentPolicy({ channel: "website", role: viewer.role });
+    const actor = await getAuthContext();
+    if (actor && actor.status !== "active")
+      return commerceJson({ eligible: false });
+    const role = actor?.role ?? null;
+    const policy = await getPaymentPolicy({
+      channel: "website",
+      role,
+    });
     if (!policy.can_start) return commerceJson({ eligible: false });
     const admin = createAdminClient();
-    const rate = await checkManagementRateLimit(admin, getClientIp(request));
+    const rate = await checkManagementRateLimit(
+      admin,
+      getClientIp(request),
+      actor?.user.id,
+    );
     if (rate !== "ok")
       throw new CommerceError(
         rate === "limited" ? "rate_limited" : "commerce_unavailable",
@@ -59,7 +70,7 @@ export async function POST(request: Request) {
     const result = await admin
       .from("products")
       .select(
-        "id,status,sales_channel,price,product_variants(id,is_default,is_active,stock_qty),categories!products_category_id_fkey(is_active)",
+        "id,status,sales_channel,product_variants(id,is_default,is_active)",
       )
       .in("id", [...new Set(parsed.data.items.map((item) => item.product_id))]);
     checkRpcError(result.error);
@@ -67,7 +78,7 @@ export async function POST(request: Request) {
       (item) => item.offer_id !== undefined,
     );
     if (hasOffers) {
-      const catalog = await getStoreCatalog(parsed.data.locale, viewer.role);
+      const catalog = await getStoreCatalog(parsed.data.locale, role);
       if (catalog.error) throw new CommerceError("commerce_unavailable", 503);
       try {
         await resolveCartOptionalOffers(
@@ -89,11 +100,7 @@ export async function POST(request: Request) {
       if (
         !product ||
         product.status !== "active" ||
-        !["online_checkout", "pos_and_online"].includes(
-          product.sales_channel,
-        ) ||
-        !Number.isFinite(Number(product.price)) ||
-        Number(product.price) <= 0
+        !["online_checkout", "pos_and_online"].includes(product.sales_channel)
       )
         return commerceJson({ eligible: false });
       const variants = product.product_variants.filter(
@@ -120,8 +127,18 @@ export async function POST(request: Request) {
           : {}),
       });
     }
+    const priced = await admin.rpc("commerce_website_items_quoteable", {
+      p_items: items,
+      p_customer_id: actor?.user.id ?? null,
+    });
+    checkRpcError(priced.error);
+    if (priced.data !== true) return commerceJson({ eligible: false });
     // Advisory only: intent RPC locks and rechecks price/channel/stock atomically.
-    return commerceJson({ eligible: true, items });
+    return commerceJson({
+      eligible: true,
+      items,
+      policy_revision: policy.revision,
+    });
   } catch (error) {
     return commerceFailure(error, "checkout_eligibility");
   }

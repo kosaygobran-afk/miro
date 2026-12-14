@@ -1,0 +1,74 @@
+.trigger {
+  position: relative;
+  flex: 0 0 auto;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  min-inline-size: 1rem;
+  min-block-size: 1rem;
+  padding-inline: 0.125rem;
+  border-radius: 999px;
+  background: var(--miro-gold);
+  color: var(--miro-on-gold);
+  font-size: 0.625rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.panel,
+.findings {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.panel p {
+  margin: 0;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.summary button {
+  min-block-size: 44px;
+}
+
+.findings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.findings li {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.findings a {
+  display: flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}

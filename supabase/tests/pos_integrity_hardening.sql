@@ -1,5 +1,7 @@
 -- Fictional fixtures in disposable PostgreSQL; every change rolls back.
 begin;
+select set_config('test.website_merchant_ref',merchant_ref,true) from public.website_payment_publication;
+update public.website_payment_publication set paused=false,requested_methods=array['credit_card'];
 insert into auth.users(id,raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000001201','{"full_name":"POS integrity CEO"}'),
  ('00000000-0000-0000-0000-000000001202','{"full_name":"POS integrity admin"}'),
@@ -97,13 +99,13 @@ set local role service_role;
 select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.jwt.claim.sub','',true);
 do $$ declare x jsonb; a jsonb; i uuid; p jsonb; begin
-  x:=public.commerce_create_guest_intent('{"channel":"website","idempotency_key":"integrity-guest-intent","customer_snapshot":{"name":"Fixture guest"},"items":[{"variant_id":"00000000-0000-0000-0000-000000001212","quantity":1}]}');
+  x:=public.commerce_create_website_intent('{"channel":"website","idempotency_key":"integrity-guest-intent","customer_snapshot":{"name":"Fixture guest"},"items":[{"variant_id":"00000000-0000-0000-0000-000000001212","quantity":1}]}',null,false,0,current_setting('test.website_merchant_ref'));
   if x->'items'->0 ? 'unit_cost_agorot' then raise exception 'Website quote leaked acquisition cost'; end if;
   i:=(x->'intent'->>'id')::uuid;
   -- Quote-time stock tracking survives catalog edits while payment is pending.
   update public.products set tracking_mode='none' where id='00000000-0000-0000-0000-000000001211';
-  a:=public.commerce_start_guest_attempt(jsonb_build_object('intent_id',i,'method','credit_card','amount_agorot',10000,'idempotency_key','integrity-guest-attempt','expected_intent_revision',1,'provider','payplus','environment','sandbox','merchant_ref','fictional-integrity'),x->>'guest_capability');
-  p:=jsonb_build_object('verified',true,'verification_source','server_query','provider','payplus','environment','sandbox','merchant_ref','fictional-integrity','amount_agorot',10000,'currency','ILS','state','captured','transaction_uid','fictional-integrity-transaction','transaction_kind','charge');
+  a:=public.commerce_start_guest_attempt(jsonb_build_object('intent_id',i,'method','credit_card','amount_agorot',10000,'idempotency_key','integrity-guest-attempt','expected_intent_revision',1,'expected_policy_revision',0,'provider','mock','environment','sandbox','merchant_ref',current_setting('test.website_merchant_ref')),x->>'guest_capability');
+  p:=jsonb_build_object('verified',true,'verification_source','server_query','provider','mock','environment','sandbox','merchant_ref',current_setting('test.website_merchant_ref'),'amount_agorot',10000,'currency','ILS','state','captured','transaction_uid','fictional-integrity-transaction','transaction_kind','charge');
   perform public.commerce_provider_result((a->'attempt'->>'id')::uuid,'integrity-provider-capture',p);
   perform public.commerce_provider_result((a->'attempt'->>'id')::uuid,'integrity-provider-capture',p);
   if (select count(*) from public.orders where commerce_intent_id=i)<>1 or (select stock_qty from public.product_variants where id='00000000-0000-0000-0000-000000001212')<>6 then raise exception 'Guest provider capture did not consume tracked stock once'; end if;

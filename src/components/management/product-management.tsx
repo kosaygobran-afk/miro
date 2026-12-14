@@ -9,7 +9,8 @@ import { CollectionSummary } from "./ui/collection-summary";
 import { ScrollRegion } from "./ui/scroll-region";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { RevealImage as Image } from "@/components/ui/reveal-image";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
+import { ProductImagePreview } from "./product-image-preview";
 import Link from "@/components/motion/motion-link";
 import {
   Plus,
@@ -250,9 +251,9 @@ export function ProductManagement({
   };
 
   const getPrimaryImage = (product: Product) =>
-    [...(product.product_images ?? [])].sort(
-      (first, second) => first.sort_order - second.sort_order,
-    )[0] ?? null;
+    [...(product.product_images ?? [])]
+      .sort((first, second) => first.sort_order - second.sort_order)
+      .find((image) => isAllowedProductImageSource(image.image_url));
 
   const formatDate = (date: string) =>
     new Intl.DateTimeFormat(he ? "he-IL" : "en-IL", {
@@ -498,39 +499,53 @@ export function ProductManagement({
                 const effectivePrice = getEffectivePrice(product);
                 const totalStock = getTotalStock(product);
                 const primaryImage = getPrimaryImage(product);
+                const imageCount = product.product_images?.length ?? 0;
+                const unavailableImage = he
+                  ? "התמונה אינה זמינה"
+                  : "Image unavailable";
                 return (
                   <tr
                     key={product.id}
                     className="border-b border-border-subtle hover:bg-surface-muted/50"
                   >
                     <td className="p-4">
-                      {primaryImage ? (
+                      {imageCount > 0 ? (
                         <div className="relative h-14 w-14 overflow-hidden rounded-xl border border-border-subtle bg-surface-muted shadow-sm">
-                          <Image
-                            src={primaryImage.image_url}
+                          <ProductImagePreview
+                            src={primaryImage?.image_url}
                             alt={
                               (he
-                                ? primaryImage.alt_he
-                                : primaryImage.alt_en) ??
+                                ? primaryImage?.alt_he
+                                : primaryImage?.alt_en) ??
                               (he ? product.name_he : product.name_en)
                             }
-                            fill
                             className="object-cover"
                             sizes="56px"
-                            unoptimized={primaryImage.image_url.endsWith(
-                              ".svg",
-                            )}
+                            fallback={
+                              <span
+                                className="absolute inset-0 flex items-center justify-center text-muted-foreground"
+                                title={unavailableImage}
+                              >
+                                <ImageIcon
+                                  className="h-5 w-5"
+                                  aria-hidden="true"
+                                />
+                                <span className="sr-only">
+                                  {unavailableImage}
+                                </span>
+                              </span>
+                            }
                           />
                           <span
                             className="product-management__image-count"
                             aria-label={
                               he
-                                ? `${product.product_images.length} תמונות`
-                                : `${product.product_images.length} images`
+                                ? `${imageCount} תמונות`
+                                : `${imageCount} images`
                             }
                           >
                             <ImageIcon aria-hidden="true" />
-                            {product.product_images.length}
+                            {imageCount}
                           </span>
                         </div>
                       ) : (

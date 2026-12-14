@@ -177,16 +177,46 @@ function storedItem(extra = {}) {
     ...extra,
   };
 }
+const websitePaymentSettings = load(
+  "src/lib/commerce/website-payment-settings.ts",
+);
+const testMerchant = "a".repeat(64);
+function readPublication(options = {}) {
+  return {
+    select: () => ({
+      eq: () => ({
+        single: async () => ({
+          data: {
+            revision: 1,
+            paused: false,
+            merchant_ref: testMerchant,
+            requested_methods: ["credit_card"],
+            max_card_installments: 1,
+            updated_at: null,
+            ...options.publication,
+          },
+          error: null,
+        }),
+      }),
+    }),
+  };
+}
+
 function paymentPolicy(options = {}) {
   return load(
     "src/lib/commerce/payment-policy.ts",
     {
+      "./website-payment-settings": websitePaymentSettings,
+      "@/lib/supabase/admin": {
+        createAdminClient: () => ({ from: () => readPublication(options) }),
+      },
       "./config": {
         loadCommerceRuntime: () => {
           if (options.runtimeMissing) throw new Error("No runtime");
           return {
             provider: options.provider ?? "mock",
             environment: "sandbox",
+            merchantRef: testMerchant,
             gateway: {
               capabilities: { hostedCard: "enabled", bit: "enabled" },
               limits: {
@@ -208,6 +238,7 @@ function checkoutHarness(options = {}) {
     cookies = [];
   function client(scope) {
     return {
+      from: () => readPublication(options),
       async rpc(name, payload) {
         calls.push({ scope, name, payload });
         if (options.throwRpc) throw new Error("PRIVATE upstream diagnostic");
@@ -242,6 +273,9 @@ function checkoutHarness(options = {}) {
       },
       "@/lib/commerce/checkout-dto": dto,
       "@/lib/commerce/payment-policy": paymentPolicy(options),
+      "@/lib/commerce/config": {
+        loadCommerceRuntime: () => ({ merchantRef: testMerchant }),
+      },
     },
     options.enabled === false ? { process: { env: {} } } : {},
   );
@@ -249,6 +283,7 @@ function checkoutHarness(options = {}) {
 }
 const checkoutBody = (items = checkoutLines) => ({
   locale: "en",
+  expected_policy_revision: 1,
   idempotency_key: "optional-offer-checkout-key",
   customer_snapshot: { name: "Fixture customer", email: "test@example.com" },
   items,
@@ -262,13 +297,11 @@ for (const actor of [null, customer]) {
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(h.calls.length, 1);
-    assert.equal(h.calls[0].scope, actor ? "user" : "service");
-    assert.equal(
-      h.calls[0].name,
-      actor
-        ? "commerce_create_optional_offers_intent"
-        : "commerce_create_guest_optional_offers_intent",
-    );
+    assert.equal(h.calls[0].scope, "service");
+    assert.equal(h.calls[0].name, "commerce_create_website_intent");
+    assert.equal(h.calls[0].payload.p_actor_id, actor?.user.id ?? null);
+    assert.equal(h.calls[0].payload.p_optional_offers, true);
+    assert.equal(h.calls[0].payload.p_policy_revision, 1);
     assert.deepEqual(
       JSON.parse(JSON.stringify(h.calls[0].payload.p_payload.items)),
       checkoutLines,
@@ -283,22 +316,33 @@ for (const actor of [null, customer]) {
     assert.equal(h.cookies.length, actor ? 0 : 1);
     assert.match(response.headers.get("cache-control"), /no-store/);
   });
-  test(`${kind} standalone checkout keeps original RPC and strips optional line identity`, async () => {
+  test(`${kind} standalone checkout uses the protected writer and strips optional line identity`, async () => {
     const h = checkoutHarness({ actor });
     const response = await h.POST(
       request("commerce/checkout", checkoutBody([checkoutLines[0]])),
     );
     assert.equal(response.status, 200);
-    assert.equal(
-      h.calls[0].name,
-      actor ? "commerce_create_intent" : "commerce_create_guest_intent",
-    );
+    assert.equal(h.calls[0].name, "commerce_create_website_intent");
+    assert.equal(h.calls[0].payload.p_optional_offers, false);
     assert.deepEqual(
       JSON.parse(JSON.stringify(h.calls[0].payload.p_payload.items)),
       [{ variant_id: ids.pv, quantity: 2 }],
     );
   });
 }
+
+test("checkout rejects a paused or stale publication before calling the intent writer", async () => {
+  for (const [publication, status, code] of [
+    [{ paused: true }, 503, "online_checkout_unavailable"],
+    [{ revision: 2 }, 409, "checkout_review_required"],
+  ]) {
+    const h = checkoutHarness({ publication });
+    const response = await h.POST(request("commerce/checkout", checkoutBody()));
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).code, code);
+    assert.deepEqual(h.calls, []);
+  }
+});
 
 test("checkout rejects monetary injection and incomplete offer context before every RPC", async () => {
   for (const patch of [
@@ -436,6 +480,7 @@ test("public loader fails closed for missing authoritative prices, foreign paren
 
 function eligibilityHarness(options = {}) {
   const offers = offerHarness(options);
+  const quoteChecks = [];
   const products = (options.catalog ?? catalog).map((product) => ({
     id: product.id,
     status: "active",
@@ -453,13 +498,26 @@ function eligibilityHarness(options = {}) {
         from: () => ({
           select: () => ({ in: async () => ({ data: products, error: null }) }),
         }),
+        async rpc(name, payload) {
+          quoteChecks.push({ name, payload });
+          return { data: options.quoteable ?? true, error: null };
+        },
       }),
+    },
+    "@/lib/auth": {
+      getAuthContext: async () =>
+        options.role
+          ? {
+              ...customer,
+              role: options.role,
+              status: options.status ?? "active",
+            }
+          : null,
     },
     "@/lib/commerce/payment-policy": paymentPolicy(options),
     "@/lib/request-origin": origin,
     "@/lib/commerce/validation": validation,
     "@/lib/store-data": {
-      getStoreViewer: async () => ({ role: options.role ?? null }),
       getStoreCatalog: async () => ({
         products: options.catalog ?? catalog,
         error: options.catalogError,
@@ -469,7 +527,7 @@ function eligibilityHarness(options = {}) {
     "@/app/api/management/_shared": shared,
     "@/lib/commerce/http": http,
   });
-  return { ...route, offers };
+  return { ...route, offers, quoteChecks };
 }
 
 test("eligibility verifies fresh offer projection and forwards complete identity without browser prices", async () => {
@@ -482,6 +540,28 @@ test("eligibility verifies fresh offer projection and forwards complete identity
   assert.equal(body.eligible, true);
   assert.deepEqual(body.items, checkoutLines);
   assert.equal(h.offers.rpcCalls.length, 1);
+  assert.equal(h.quoteChecks[0].name, "commerce_website_items_quoteable");
+  assert.equal(h.quoteChecks[0].payload.p_customer_id, null);
+});
+
+test("eligibility accepts a priced variant with no product base and keeps an unpriced variant request-only", async () => {
+  const variantOnly = catalog.map((product) => ({
+    ...product,
+    priceIls: null,
+  }));
+  for (const quoteable of [true, false]) {
+    const h = eligibilityHarness({
+      role: "customer",
+      catalog: variantOnly,
+      quoteable,
+    });
+    const response = await h.POST(
+      request("commerce/eligibility", { items: [eligibilityLines[0]] }),
+    );
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).eligible, quoteable);
+    assert.equal(h.quoteChecks[0].payload.p_customer_id, customer.user.id);
+  }
 });
 
 test("eligibility refuses stale, orphaned, aggregate-stock or privileged selections", async () => {
@@ -504,6 +584,7 @@ test("eligibility refuses stale, orphaned, aggregate-stock or privileged selecti
     ],
     [{ role: "admin" }, eligibilityLines],
     [{ role: "worker" }, eligibilityLines],
+    [{ role: "customer", status: "suspended" }, eligibilityLines],
     [{ enabled: false }, eligibilityLines],
     [{ runtimeMissing: true }, eligibilityLines],
     [{ methods: [] }, eligibilityLines],

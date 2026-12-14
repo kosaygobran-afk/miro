@@ -1,0 +1,96 @@
+.anchor {
+  scroll-margin-block-start: 7rem;
+}
+
+.anchor:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.workspace {
+  container-type: inline-size;
+  display: grid;
+  min-inline-size: 0;
+  gap: 1rem;
+}
+
+.summary,
+.columns,
+.methods,
+.actions {
+  display: grid;
+  gap: 0.65rem;
+  min-inline-size: 0;
+  align-content: start;
+}
+
+.summary span,
+.method p {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.methods {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.methods legend {
+  margin-block-end: 0.55rem;
+  font-weight: 600;
+}
+
+.method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.65rem;
+  padding: 0.6rem 0.75rem;
+  min-block-size: 3rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface-muted);
+}
+
+.toggle,
+.limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.toggle,
+.limit select,
+.actions a,
+.actions button {
+  min-block-size: 44px;
+}
+
+.limit select {
+  color: var(--foreground);
+  background: var(--surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-sm);
+  padding-inline: 0.75rem;
+}
+
+.actions a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent-text);
+  text-decoration: underline;
+}
+
+.actions button {
+  white-space: normal;
+}
+
+@container (min-width: 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 1.5rem;
+  }
+}

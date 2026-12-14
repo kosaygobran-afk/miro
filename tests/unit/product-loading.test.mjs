@@ -216,6 +216,9 @@ function loadClient(fetch) {
   const imports = {
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
+    "@/lib/catalog/product-image-source": {
+      isAllowedProductImageSource: (src) => src.startsWith("/"),
+    },
     "./use-collection-page": {
       useCollectionPage: (items) => ({ visibleItems: items, pager: {} }),
     },
@@ -344,7 +347,7 @@ test("summary-only product rows retain default price, active stock and gallery c
           product_images: [
             {
               id: "second",
-              image_url: "https://media.example/second.jpg",
+              image_url: "/images/catalog/switch-01.svg",
               alt_he: null,
               alt_en: "Second",
               sort_order: 1,
@@ -388,7 +391,7 @@ test("summary-only product rows retain default price, active stock and gallery c
   assert.ok(
     findElement(
       content,
-      (element) => element.props.src === "https://media.example/first.jpg",
+      (element) => element.props.src === "/images/catalog/switch-01.svg",
     ),
   );
   assert.ok(findElement(content, (element) => element.props.text === "CAM1"));

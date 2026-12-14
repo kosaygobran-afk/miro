@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { useState } from "react";
 import { Package, Plus, Layers } from "lucide-react";
 import {
@@ -69,7 +70,8 @@ export function PosProductCard({
         aria-label={`${name}, ${price}${product.variants.length > 1 ? `, ${choose}` : ""}${!inStock ? `, ${he ? "אזל מהמלאי" : "Out of stock"}` : ""}`}
       >
         <span className={styles.productImage}>
-          {product.image_url && failedImage !== product.image_url ? (
+          {isAllowedProductImageSource(product.image_url) &&
+          failedImage !== product.image_url ? (
             <Image
               src={product.image_url}
               alt=""

@@ -1,6 +1,8 @@
 -- Foreign session dates must not select another day's Israeli tax window.
 -- All tax rows below are fictional, isolated and rolled back.
 begin;
+select set_config('test.website_merchant_ref',merchant_ref,true) from public.website_payment_publication;
+update public.website_payment_publication set paused=false,requested_methods=array['credit_card'];
 insert into auth.users(id,raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000001801','{"full_name":"Business date CEO"}'),
  ('00000000-0000-0000-0000-000000001802','{"full_name":"Business date customer"}');
@@ -39,9 +41,12 @@ do $$ declare x jsonb; v_order uuid; begin
   begin perform public.commerce_create_intent('{"channel":"pos","idempotency_key":"business-date-invalid-intent","customer_snapshot":{"name":"Fictional date buyer"},"items":[]}'); raise exception 'Invalid quote accepted'; exception when sqlstate '22023' then null; end;
   if current_setting('TimeZone')<>current_setting('pos.tax.foreign_zone') then raise exception 'Failed quote leaked timezone into caller session'; end if;
 end $$;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000001802',true);
+reset role;
+set local role service_role;
+select set_config('request.jwt.claim.role','service_role',true);
+select set_config('request.jwt.claim.sub','',true);
 do $$ declare x jsonb; begin
-  x:=public.commerce_create_intent('{"channel":"website","idempotency_key":"business-date-website-intent","customer_snapshot":{"name":"Fictional date buyer"},"items":[{"variant_id":"00000000-0000-0000-0000-000000001812","quantity":1}]}');
+  x:=public.commerce_create_website_intent('{"channel":"website","idempotency_key":"business-date-website-intent","customer_snapshot":{"name":"Fictional date buyer"},"items":[{"variant_id":"00000000-0000-0000-0000-000000001812","quantity":1}]}','00000000-0000-0000-0000-000000001802',false,0,current_setting('test.website_merchant_ref'));
   if (x->'items'->0->>'vat_rate')::numeric<>7 or (x->'items'->0->>'net_agorot')::bigint<>10000 then raise exception 'Website quote used foreign tax date'; end if;
   if current_setting('TimeZone')<>current_setting('pos.tax.foreign_zone') then raise exception 'Website quote leaked timezone into caller session'; end if;
 end $$;

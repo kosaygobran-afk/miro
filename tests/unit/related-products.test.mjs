@@ -16,7 +16,9 @@ const compile = (path, imports = {}) => {
   );
   return exports;
 };
-const pricing = compile("../../src/lib/catalog/pricing.ts");
+const pricing = compile("../../src/lib/catalog/pricing.ts", {
+  "../commerce/money": compile("../../src/lib/commerce/money.ts"),
+});
 const { getRelatedProducts } = compile(
   "../../src/lib/catalog/related-products.ts",
   { "./pricing": pricing },

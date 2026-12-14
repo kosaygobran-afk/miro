@@ -189,6 +189,97 @@ test.describe("customer cart and checkout", () => {
     await expect(page.locator(".premium-cart-count")).toHaveCount(0);
   });
 
+  for (const reason of ["paused", "revised"] as const) {
+    test(`requires a new checkout submit after payment policy is ${reason}`, async ({
+      page,
+    }) => {
+      let policyRevision = 1;
+      const starts: {
+        expected_policy_revision: number;
+        idempotency_key: string;
+      }[] = [];
+      let enquiries = 0;
+      await page.route("**/api/commerce/eligibility", (route) => {
+        return route.fulfill({
+          json: {
+            eligible: true,
+            policy_revision: policyRevision,
+            items: [
+              {
+                variant_id: "10000000-0000-4000-8000-000000000021",
+                quantity: 1,
+              },
+            ],
+          },
+        });
+      });
+      await page.route("**/api/commerce/checkout", (route) => {
+        starts.push(route.request().postDataJSON());
+        if (starts.length > 1) return route.fulfill({ status: 502, json: {} });
+        policyRevision = 2;
+        return route.fulfill(
+          reason === "paused"
+            ? { status: 503, json: { code: "online_checkout_unavailable" } }
+            : { status: 409, json: { code: "checkout_review_required" } },
+        );
+      });
+      await page.route("**/api/enquiries", (route) => {
+        enquiries++;
+        return route.fulfill({
+          json: { ok: true, requestId: "pause-fixture-request" },
+        });
+      });
+      await page
+        .locator(".sf-product-card .sf-add-cart-button")
+        .first()
+        .click();
+      await page.locator(".premium-cart-link").click();
+      await page.getByRole("link", { name: "Continue to checkout" }).click();
+      await page.getByLabel("Full name").fill("Test Customer");
+      await page.getByLabel("Email").fill("customer@example.invalid");
+      await page.getByLabel("Phone").fill("0500000000");
+      await page.getByLabel("Street address").fill("1 Test Street");
+      await page.getByLabel("City").fill("Tel Aviv");
+      const payment = page.getByRole("button", {
+        name: "Review secure payment",
+      });
+      const checkoutAlert = page
+        .locator(".sf-checkout-form")
+        .getByRole("alert");
+      await payment.click();
+
+      if (reason === "paused") {
+        await expect(checkoutAlert).toContainText(
+          "Online payment is currently unavailable",
+        );
+        expect(enquiries).toBe(0);
+        expect(starts).toHaveLength(1);
+        await page
+          .getByRole("button", { name: "Send checkout request" })
+          .click();
+        await expect(
+          page.getByRole("heading", { name: "Your request was received" }),
+        ).toBeVisible();
+        expect(enquiries).toBe(1);
+      } else {
+        await expect(checkoutAlert).toContainText("Payment options changed");
+        expect(starts).toHaveLength(1);
+        expect(enquiries).toBe(0);
+        await payment.click();
+        await expect(checkoutAlert).toContainText(
+          "Payment could not be prepared",
+        );
+        expect(
+          starts.map(
+            ({ expected_policy_revision }) => expected_policy_revision,
+          ),
+        ).toEqual([1, 2]);
+        expect(starts[1].idempotency_key).toBe(starts[0].idempotency_key);
+        expect(enquiries).toBe(0);
+      }
+    });
+  }
+
   test("switching product thumbnails replaces the visible main image", async ({
     page,
   }) => {

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
-function load(file) {
+function load(file, imports = {}) {
   const exports = {};
   runInNewContext(
     ts.transpileModule(readFileSync(file, "utf8"), {
@@ -12,12 +12,14 @@ function load(file) {
         target: ts.ScriptTarget.ES2022,
       },
     }).outputText,
-    { exports },
+    { exports, require: (name) => imports[name] },
   );
   return exports;
 }
 const { getVariantImages } = load("src/lib/catalog/variant-media.ts");
-const { priceBeforeVat, resolvePrice } = load("src/lib/catalog/pricing.ts");
+const { priceBeforeVat, resolvePrice } = load("src/lib/catalog/pricing.ts", {
+  "../commerce/money": load("src/lib/commerce/money.ts"),
+});
 
 test("the storefront derives net from the effective rate only", () => {
   assert.equal(priceBeforeVat(125, 25), 100);
@@ -114,4 +116,22 @@ test("promotion uses the selected variant price, including zero stock", () => {
       .effectivePrice,
     225,
   );
+});
+
+test("website percentages round half an agora up with the same calculation as checkout", () => {
+  const publicPromotion = { type: "percent", value: 50, compareAtPrice: null };
+  for (const [basePrice, expected] of [
+    [1.13, 0.57],
+    [10.01, 5.01],
+  ]) {
+    assert.equal(
+      resolvePrice({
+        ...input,
+        basePrice,
+        selectedVariantId: "c",
+        publicPromotion,
+      }).effectivePrice,
+      expected,
+    );
+  }
 });

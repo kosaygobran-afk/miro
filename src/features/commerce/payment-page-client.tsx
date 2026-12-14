@@ -167,7 +167,11 @@ export function isPaymentPageStatus(
           (text) => text === null || typeof text === "string",
         ),
     ) &&
-    isCollection(data.collection),
+    isCollection(data.collection) &&
+    (data.collection.revision === null
+      ? intent.channel !== "website" || !data.collection.can_start
+      : Number.isSafeInteger(data.collection.revision) &&
+        data.collection.revision >= 0),
   );
 }
 export function isAmbiguousPaymentLeg(
@@ -223,6 +227,7 @@ export function hasSamePaymentTerms(
     shown.intent.revision === fresh.intent.revision &&
     shown.intent.total_agorot === fresh.intent.total_agorot &&
     shown.intent.remaining_agorot === fresh.intent.remaining_agorot &&
+    shown.collection.revision === fresh.collection.revision &&
     shown.collection.provider === fresh.collection.provider &&
     shown.collection.test_mode === fresh.collection.test_mode &&
     shown.collection.methods.join() === fresh.collection.methods.join() &&
@@ -592,6 +597,7 @@ export function PaymentPageClient({
         body: JSON.stringify({
           intent_id: intentId,
           expected_intent_revision: fresh.intent.revision,
+          expected_policy_revision: fresh.collection.revision ?? undefined,
           method,
           installments: count,
           amount_agorot: amount,

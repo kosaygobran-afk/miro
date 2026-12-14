@@ -23,6 +23,81 @@ const allowedRpcs = new Set([
   "commerce_pos_available_stock",
 ]);
 
+const paymentReview = process.env.PAYMENT_REVIEW === "1";
+const paymentRpcSignatures = {
+  publish_test_website_payments: [
+    ["p_actor_id", "uuid"],
+    ["p_expected_revision", "integer"],
+    ["p_paused", "boolean"],
+    ["p_requested_methods", "text[]"],
+    ["p_max_card_installments", "integer"],
+  ],
+  commerce_create_website_intent: [
+    ["p_payload", "jsonb"],
+    ["p_actor_id", "uuid"],
+    ["p_optional_offers", "boolean"],
+    ["p_policy_revision", "integer"],
+    ["p_merchant_ref", "text"],
+  ],
+  commerce_website_items_quoteable: [
+    ["p_items", "jsonb"],
+    ["p_customer_id", "uuid"],
+  ],
+  commerce_start_provider_attempt: [
+    ["p_payload", "jsonb"],
+    ["p_actor_id", "uuid"],
+    ["p_capability", "text"],
+  ],
+  commerce_guest_status: [
+    ["p_intent_id", "uuid"],
+    ["p_capability", "text"],
+  ],
+  commerce_bind_attempt: [
+    ["p_attempt_id", "uuid"],
+    ["p_request_uid", "text"],
+    ["p_metadata", "jsonb"],
+  ],
+  commerce_queue_notification: [
+    ["p_attempt_id", "uuid"],
+    ["p_event_key", "text"],
+    ["p_reference", "jsonb"],
+  ],
+  commerce_provider_result: [
+    ["p_attempt_id", "uuid"],
+    ["p_event_key", "text"],
+    ["p_result", "jsonb"],
+  ],
+  commerce_request_refund: [["p_payload", "jsonb"]],
+  commerce_refund_result: [
+    ["p_refund_id", "uuid"],
+    ["p_event_key", "text"],
+    ["p_result", "jsonb"],
+  ],
+  commerce_expire_intents: [["p_limit", "integer"]],
+  commerce_claim_outbox: [
+    ["p_worker_id", "text"],
+    ["p_limit", "integer"],
+    ["p_lease_seconds", "integer"],
+  ],
+  commerce_finish_outbox: [
+    ["p_outbox_id", "uuid"],
+    ["p_lease_token", "uuid"],
+    ["p_success", "boolean"],
+    ["p_error_code", "text"],
+  ],
+  commerce_create_document_draft_for_order: [["p_order_id", "uuid"]],
+  commerce_outbox_status: [],
+  commerce_outbox_failures: [["p_limit", "integer"]],
+};
+
+function fixtureArgument(value, type) {
+  if (value == null) return "null";
+  if (type === "jsonb") return literal(value);
+  if (type === "text[]")
+    return `array[${value.map(textLiteral).join(",")}]::text[]`;
+  return `${textLiteral(value)}::${type}`;
+}
+
 function json(res, status, body) {
   res.writeHead(status, {
     "content-type": "application/json",
@@ -58,12 +133,12 @@ function psqlQuery(sql) {
     { input: sql, encoding: "utf8", timeout: 15000 },
   );
   if (proc.status !== 0) {
-    const code =
-      proc.stderr.match(/ERROR:\s+[^\n]*\n(?:.*\n)*?CONTEXT:/)?.[0] ||
-      proc.stderr;
+    const message =
+      proc.stderr.match(/ERROR:\s+[A-Z0-9]{5}:\s*([^\n]+)/)?.[1] ||
+      "Fixture SQL failed";
     const sqlState =
       proc.stderr.match(/ERROR:\s+([A-Z0-9]{5}):/)?.[1] || "XX000";
-    return { error: { code: sqlState, message: code.slice(0, 500) } };
+    return { error: { code: sqlState, message: message.slice(0, 500) } };
   }
   const out = proc.stdout.trim();
   if (!out) return { data: null };
@@ -92,7 +167,8 @@ function filterExact(filter) {
   return match ? match[1].replace(/\\(.)/g, "$1") : null;
 }
 function callRpc(name, args, actor, privileged) {
-  if (!allowedRpcs.has(name))
+  const paymentRpc = paymentReview && Object.hasOwn(paymentRpcSignatures, name);
+  if (!allowedRpcs.has(name) && !paymentRpc)
     return {
       error: {
         code: "PGRST202",
@@ -100,12 +176,23 @@ function callRpc(name, args, actor, privileged) {
       },
     };
   if (name === "check_rate_limit") return { data: true };
-  const role = privileged ? "service_role" : "authenticated";
+  const role = privileged ? "service_role" : actor ? "authenticated" : "anon";
   const claims =
     `set local role ${role}; set local request.jwt.claim.role='${role}';` +
     (actor ? ` set local request.jwt.claim.sub='${actor.id}';` : "");
   let expression;
-  if (name === "commerce_read")
+  if (paymentRpc) {
+    const parameters = paymentRpcSignatures[name].map(([key, type]) =>
+      fixtureArgument(args[key], type),
+    );
+    const call = `public.${name}(${parameters.join(",")})`;
+    expression =
+      name === "commerce_claim_outbox"
+        ? `coalesce(json_agg(job), '[]'::json) from ${call} job;`
+        : name === "commerce_website_items_quoteable"
+          ? `to_json(${call});`
+          : `${call};`;
+  } else if (name === "commerce_read")
     expression = `public.commerce_read(${textLiteral(args.p_section)},${literal(args.p_filters)});`;
   else if (name === "commerce_write")
     expression = `public.commerce_write(${textLiteral(args.p_action)},${literal(args.p_payload)});`;
@@ -153,7 +240,11 @@ const server = createServer(async (req, res) => {
     const privileged =
       apiKey === secret &&
       /^Bearer\s+sb_secret_/.test(req.headers.authorization || "");
-    if (!privileged && (apiKey !== publishable || !actor))
+    const guestStatus =
+      paymentReview &&
+      name === "commerce_guest_status" &&
+      apiKey === publishable;
+    if (!privileged && !guestStatus && (apiKey !== publishable || !actor))
       return json(res, 401, {
         code: "42501",
         message: "Authentication required",
@@ -190,6 +281,13 @@ const server = createServer(async (req, res) => {
       selectSql = `select id,full_name,phone,account_status from public.profiles where id='${id}'::uuid`;
     else if (table === "user_roles")
       selectSql = `select role from public.user_roles where user_id='${id}'::uuid`;
+    else if (
+      paymentReview &&
+      privileged &&
+      table === "website_payment_publication"
+    )
+      selectSql =
+        "select revision, paused, requested_methods, max_card_installments, updated_at, merchant_ref from public.website_payment_publication where singleton";
     else if (table === "orders")
       selectSql = `select o.*, coalesce((select json_agg(row_to_json(i)) from public.order_items i where i.order_id=o.id), '[]'::json) as order_items from public.orders o order by o.created_at desc`;
     else if (privileged && table === "products") {
@@ -198,9 +296,12 @@ const server = createServer(async (req, res) => {
         .get("categories.id")
         ?.replace(/^eq\./, "");
       const ids =
-        url.searchParams
-          .get("or")
-          ?.match(/id\.in\.\(([^)]+)\)/)?.[1]
+        (
+          url.searchParams.get("or")?.match(/id\.in\.\(([^)]+)\)/)?.[1] ??
+          (paymentReview
+            ? url.searchParams.get("id")?.match(/^in\.\(([^)]+)\)$/)?.[1]
+            : undefined)
+        )
           ?.split(",")
           .filter((id) => /^[0-9a-f-]{36}$/.test(id)) || [];
       const extra = term
@@ -225,7 +326,8 @@ const server = createServer(async (req, res) => {
       ].includes(table)
     ) {
       const column =
-        table === "commerce_intent_items" || table === "payment_attempts"
+        table === "commerce_intent_items" ||
+        (table === "payment_attempts" && !url.searchParams.has("id"))
           ? "intent_id"
           : "id";
       const target = url.searchParams.get(column)?.replace(/^eq\./, "");

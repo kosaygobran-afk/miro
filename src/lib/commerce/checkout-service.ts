@@ -12,7 +12,10 @@ import {
 } from "@/app/api/management/_shared";
 import { checkRpcError, CommerceError } from "./http";
 import { loadCommerceRuntime } from "./config";
-import { resolvePaymentPolicy } from "./payment-policy";
+import {
+  readWebsitePaymentPublication,
+  resolvePaymentPolicy,
+} from "./payment-policy";
 import type { z } from "zod";
 import type { startAttemptSchema } from "./validation";
 
@@ -52,7 +55,7 @@ export async function authorizeCheckout(
   const { data: intent, error } = await admin
     .from("commerce_intents")
     .select(
-      "id,channel,customer_id,status,revision,subtotal_agorot,discount_agorot,vat_agorot,total_agorot,currency,expires_at,finalized_order_id",
+      "id,channel,customer_id,status,revision,subtotal_agorot,discount_agorot,vat_agorot,total_agorot,currency,expires_at,finalized_order_id,website_test_merchant_ref",
     )
     .eq("id", intentId)
     .maybeSingle();
@@ -111,8 +114,13 @@ export async function startHostedCheckout(
   }
   const policy = resolvePaymentPolicy(
     runtime,
-    { channel: context.intent.channel, role: context.viewerRole },
+    {
+      channel: context.intent.channel,
+      role: context.viewerRole,
+      intentMerchantRef: context.intent.website_test_merchant_ref ?? null,
+    },
     publicCheckoutEnabled,
+    website ? await readWebsitePaymentPublication(context.admin) : null,
   );
   if (website && !policy.can_start)
     throw new CommerceError("online_checkout_unavailable", 503);
@@ -127,6 +135,7 @@ export async function startHostedCheckout(
   if (
     website &&
     (input.expected_intent_revision !== context.intent.revision ||
+      input.expected_policy_revision !== policy.revision ||
       input.amount_agorot === undefined ||
       context.intent.currency !== "ILS")
   )
@@ -154,6 +163,7 @@ export async function startHostedCheckout(
       .single();
     checkRpcError(saved.error);
     if (
+      !website &&
       saved.data?.state === "pending" &&
       typeof saved.data.safe_metadata?.hosted_url === "string"
     )

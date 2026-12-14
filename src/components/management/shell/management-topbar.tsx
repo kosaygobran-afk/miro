@@ -24,6 +24,7 @@ import {
 } from "./nav-config";
 import { IconAction, IconLink } from "../ui/icon-action";
 import { AccountMenu } from "./account-menu";
+import { CatalogImageAlerts } from "./catalog-image-alerts";
 import { WorkspaceDisplay, WorkspaceTools } from "./workspace-tools";
 
 import { NavigationThemeSelector } from "@/components/layout/navigation-theme-selector";
@@ -159,6 +160,18 @@ export function ManagementTopbar({
     const newLocale = locale === "he" ? "en" : "he";
     switchNavigationLocale(pathname, newLocale, router);
   }
+
+  const languageButton = (
+    <button
+      type="button"
+      className="mgmt-topbar__lang-btn"
+      onClick={handleLocaleChange}
+      aria-label={he ? "Switch to English" : "מעבר לעברית"}
+      title={he ? "Switch to English" : "מעבר לעברית"}
+    >
+      {he ? "EN" : "עב"}
+    </button>
+  );
 
   return (
     <header ref={topbarRef} className="mgmt-topbar">
@@ -352,17 +365,17 @@ export function ManagementTopbar({
           <div
             className="mgmt-topbar__control-group mgmt-topbar__control-group--identity"
             role="group"
-            aria-label={he ? "שפה ותפקיד" : "Language and role"}
+            aria-label={
+              role === "ceo"
+                ? he
+                  ? "תפקיד"
+                  : "Role"
+                : he
+                  ? "שפה ותפקיד"
+                  : "Language and role"
+            }
           >
-            <button
-              type="button"
-              className="mgmt-topbar__lang-btn"
-              onClick={handleLocaleChange}
-              aria-label={he ? "Switch to English" : "מעבר לעברית"}
-              title={he ? "Switch to English" : "מעבר לעברית"}
-            >
-              {he ? "EN" : "עב"}
-            </button>
+            {role !== "ceo" ? languageButton : null}
             <span
               className={`mgmt-role-badge mgmt-role-badge--${role}`}
               title={roleLabel(role, locale)}
@@ -371,6 +384,12 @@ export function ManagementTopbar({
             </span>
           </div>
         </div>
+        {role === "ceo" ? (
+          <>
+            {languageButton}
+            <CatalogImageAlerts locale={locale} />
+          </>
+        ) : null}
         <AccountMenu
           locale={locale}
           role={role}

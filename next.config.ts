@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   outputFileTracingIncludes: {
     "/api/management/commerce/**": ["./assets/fonts/commerce/**/*"],
+    "/api/management/catalog-image-health": ["./public/**/*"],
+    "/api/catalog-image-checks": ["./public/**/*"],
     "/api/commerce/jobs": ["./assets/fonts/commerce/**/*"],
   },
   async headers() {

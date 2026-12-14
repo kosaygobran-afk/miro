@@ -1,6 +1,8 @@
 -- End-to-end commerce intent/payment/refund lifecycle. Fictional fixtures only;
 -- this suite runs in the disposable verifier DB and rolls everything back.
 begin;
+select set_config('test.website_merchant_ref',merchant_ref,true) from public.website_payment_publication;
+update public.website_payment_publication set paused=false,requested_methods=array['credit_card'];
 
 insert into auth.users(id,raw_user_meta_data) values
  ('00000000-0000-0000-0000-000000000901','{"full_name":"Lifecycle CEO"}'),
@@ -122,15 +124,15 @@ select set_config('request.jwt.claim.sub','',true);
 update public.product_variants set stock_qty=1 where id='00000000-0000-0000-0000-000000000913';
 do $$ declare p jsonb; begin
   begin
-    perform public.commerce_create_guest_intent(jsonb_build_object('channel','website','idempotency_key','quote-only-online-001','items',jsonb_build_array(jsonb_build_object('variant_id','00000000-0000-0000-0000-000000000914','quantity',1))));
+    perform public.commerce_create_website_intent(jsonb_build_object('channel','website','idempotency_key','quote-only-online-001','items',jsonb_build_array(jsonb_build_object('variant_id','00000000-0000-0000-0000-000000000914','quantity',1))),null,false,0,current_setting('test.website_merchant_ref'));
     raise exception 'Quote-only product accepted for online checkout';
   exception when sqlstate '22023' then null; end;
 end $$;
 do $$ declare g jsonb; cap text; gid uuid; begin
-  g:=public.commerce_create_guest_intent(jsonb_build_object('channel','website','idempotency_key','guest-lifecycle-001','items',jsonb_build_array(jsonb_build_object('variant_id','00000000-0000-0000-0000-000000000913','quantity',1))));
+  g:=public.commerce_create_website_intent(jsonb_build_object('channel','website','idempotency_key','guest-lifecycle-001','items',jsonb_build_array(jsonb_build_object('variant_id','00000000-0000-0000-0000-000000000913','quantity',1))),null,false,0,current_setting('test.website_merchant_ref'));
   gid:=(g->'intent'->>'id')::uuid; cap:=g->>'guest_capability';
   if length(cap)<32 then raise exception 'Guest capability was not issued'; end if;
-  begin perform public.commerce_start_guest_attempt(jsonb_build_object('intent_id',gid,'method','credit_card','idempotency_key','guest-attempt-wrong-cap','provider','payplus','environment','sandbox','merchant_ref','fixture-merchant'),'wrong-capability'); raise exception 'Wrong guest capability accepted'; exception when insufficient_privilege then null; end;
+  begin perform public.commerce_start_guest_attempt(jsonb_build_object('intent_id',gid,'method','credit_card','idempotency_key','guest-attempt-wrong-cap','provider','mock','environment','sandbox','merchant_ref',current_setting('test.website_merchant_ref'),'expected_policy_revision',0),'wrong-capability'); raise exception 'Wrong guest capability accepted'; exception when insufficient_privilege then null; end;
   if public.commerce_guest_status(gid,cap)->>'intent_id' is distinct from gid::text then raise exception 'Guest token could not read its own intent'; end if;
   begin perform public.commerce_guest_status(gid,'wrong-capability'); raise exception 'Guest token read another intent'; exception when insufficient_privilege then null; end;
   update public.commerce_intents set expires_at=now()-interval '1 minute' where id=gid;

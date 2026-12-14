@@ -16,6 +16,7 @@ import {
 } from "@/lib/commerce/http";
 import { storeGuestCapability } from "@/lib/commerce/checkout-service";
 import { checkoutItemsDto } from "@/lib/commerce/checkout-dto";
+import { loadCommerceRuntime } from "@/lib/commerce/config";
 import { getPaymentPolicy } from "@/lib/commerce/payment-policy";
 
 export async function POST(request: Request) {
@@ -29,12 +30,15 @@ export async function POST(request: Request) {
     const actor = await getAuthContext(client);
     if (actor && (actor.status !== "active" || actor.role !== "customer"))
       throw new CommerceError("forbidden", 403);
-    if (
-      !getPaymentPolicy({ channel: "website", role: actor?.role ?? null })
-        .can_start
-    )
-      throw new CommerceError("online_checkout_unavailable", 503);
     const admin = createAdminClient();
+    const policy = await getPaymentPolicy(
+      { channel: "website", role: actor?.role ?? null },
+      admin,
+    );
+    if (!policy.can_start)
+      throw new CommerceError("online_checkout_unavailable", 503);
+    if (parsed.data.expected_policy_revision !== policy.revision)
+      throw new CommerceError("checkout_review_required", 409);
     const rate = await checkManagementRateLimit(
       admin,
       getClientIp(request),
@@ -45,29 +49,24 @@ export async function POST(request: Request) {
         rate === "limited" ? "rate_limited" : "commerce_unavailable",
         rate === "limited" ? 429 : 503,
       );
-    const { locale, ...payload } = parsed.data;
+    const { locale, expected_policy_revision, ...payload } = parsed.data;
     const hasOffers = payload.items.some((item) => item.offer_id !== undefined);
-    const result = await (actor ? client : admin).rpc(
-      hasOffers
-        ? actor
-          ? "commerce_create_optional_offers_intent"
-          : "commerce_create_guest_optional_offers_intent"
-        : actor
-          ? "commerce_create_intent"
-          : "commerce_create_guest_intent",
-      {
-        p_payload: {
-          ...payload,
-          items: hasOffers
-            ? payload.items
-            : payload.items.map((item) => ({
-                variant_id: item.variant_id,
-                quantity: item.quantity,
-              })),
-          channel: "website",
-        },
+    const result = await admin.rpc("commerce_create_website_intent", {
+      p_actor_id: actor?.user.id ?? null,
+      p_optional_offers: hasOffers,
+      p_policy_revision: expected_policy_revision,
+      p_merchant_ref: loadCommerceRuntime().merchantRef,
+      p_payload: {
+        ...payload,
+        items: hasOffers
+          ? payload.items
+          : payload.items.map((item) => ({
+              variant_id: item.variant_id,
+              quantity: item.quantity,
+            })),
+        channel: "website",
       },
-    );
+    });
     checkRpcError(result.error);
     if (!result.data?.intent?.id)
       throw new CommerceError("commerce_unavailable", 503);

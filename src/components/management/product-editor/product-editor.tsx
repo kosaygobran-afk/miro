@@ -218,9 +218,11 @@ function buildPatch(
 export function ProductEditor({
   locale,
   productId,
+  initialSection = "general",
 }: {
   locale: Locale;
   productId: string;
+  initialSection?: EditorSection;
 }) {
   const he = locale === "he";
   const router = useRouter();
@@ -250,7 +252,8 @@ export function ProductEditor({
   const [confirmReloadOptionalOffers, setConfirmReloadOptionalOffers] =
     useState(false);
   const [reloadingOptionalOffers, setReloadingOptionalOffers] = useState(false);
-  const [activeSection, setActiveSection] = useState<EditorSection>("general");
+  const [activeSection, setActiveSection] =
+    useState<EditorSection>(initialSection);
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<FieldKey, string>>
   >({});

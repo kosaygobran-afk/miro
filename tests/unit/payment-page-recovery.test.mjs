@@ -54,6 +54,7 @@ const status = () => ({
     card_installments: [1, 2, 3],
     provider: "MIRO test",
     test_mode: "mock",
+    revision: 1,
     reason: "available",
   },
 });
@@ -159,6 +160,7 @@ test("finished, expired, exception, unconfigured and exhausted requests cannot c
     card_installments: [],
     provider: "MIRO test",
     test_mode: "mock",
+    revision: 1,
     reason: "unavailable",
   };
   assert.equal(exported.isPaymentPageStatus(unavailable, id), true);

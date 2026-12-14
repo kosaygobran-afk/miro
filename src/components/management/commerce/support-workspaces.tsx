@@ -25,6 +25,7 @@ import {
   useCommerceSection,
 } from "./commerce-common";
 import styles from "./commerce.module.css";
+import { WebsitePaymentWorkspace } from "./website-payment-workspace";
 import { AnimatedMetricValue } from "@/components/motion/animated-number";
 
 type Locale = "he" | "en";
@@ -190,12 +191,37 @@ const readinessLabels: Record<string, { he: string; en: string }> = {
     he: "הגדרת ספק",
     en: "Provider configuration",
   },
+  blocked_payment_provider_not_configured: {
+    he: "טרם הוגדר ספק תשלומים",
+    en: "Payment provider setup required",
+  },
+  blocked_payment_configuration_invalid: {
+    he: "נדרש תיקון בהגדרות ספק התשלומים",
+    en: "Payment provider configuration needs review",
+  },
+  blocked_mock_provider_not_allowed: {
+    he: "ספק הבדיקה דורש סביבה מבודדת",
+    en: "Mock provider requires an isolated environment",
+  },
+  blocked_production_collection_not_approved: {
+    he: "נדרש אישור לגבייה בייצור",
+    en: "Production collection requires approval",
+  },
+  blocked_document_process_not_ready: {
+    he: "נדרש אישור לתהליך הנפקת המסמכים",
+    en: "Document issuance process requires approval",
+  },
   fiscal_issuance_approved: {
     he: "אישור הנפקה פיסקאלית",
     en: "Fiscal issuance approval",
   },
   hostedCard: { he: "כרטיס אשראי מתארח", en: "Hosted card" },
-  bit: { he: "ביט", en: "Bit" },
+  bit: { he: "bit", en: "bit" },
+  credit_card: { he: "כרטיס אשראי", en: "Credit card" },
+  applePay: { he: "Apple Pay", en: "Apple Pay" },
+  googlePay: { he: "Google Pay", en: "Google Pay" },
+  apple_pay: { he: "Apple Pay", en: "Apple Pay" },
+  google_pay: { he: "Google Pay", en: "Google Pay" },
   installments: { he: "תשלומים", en: "Installments" },
   authorizeCapture: { he: "אישור וחיוב", en: "Authorize & capture" },
   partialRefund: { he: "החזר חלקי", en: "Partial refund" },
@@ -216,7 +242,10 @@ const readinessLabels: Record<string, { he: string; en: string }> = {
 };
 
 function readinessLabel(key: string, locale: Locale) {
-  return readinessLabels[key]?.[locale] ?? key.replaceAll("_", " ");
+  return (
+    readinessLabels[key]?.[locale] ??
+    (locale === "he" ? "פרט לא זמין" : "Detail unavailable")
+  );
 }
 
 function ReadinessPanel({
@@ -331,7 +360,14 @@ function ReadinessPanel({
           <div key={key}>
             <dt className={styles.subtle}>{readinessLabel(key, locale)}</dt>
             <dd>
-              {typeof readiness[key] === "boolean" ? (
+              {key === "provider" && readiness.provider === "payplus" ? (
+                <bdi>PayPlus</bdi>
+              ) : key === "provider" && readiness.provider === "mock" ? (
+                <bdi>{he ? "ספק הבדיקה של מירו" : "MIRO test"}</bdi>
+              ) : key === "environment" &&
+                readiness.environment === "sandbox" ? (
+                <span>{he ? "סביבת בדיקה" : "Sandbox"}</span>
+              ) : typeof readiness[key] === "boolean" ? (
                 <StatusText
                   value={readiness[key] ? "enabled" : "disabled"}
                   locale={locale}
@@ -369,7 +405,9 @@ function ReadinessPanel({
           <dl className={styles.grid2}>
             {capabilityRows.map(({ key, value }) => (
               <div key={key}>
-                <dt className={styles.subtle}>{readinessLabel(key, locale)}</dt>
+                <dt className={styles.subtle}>
+                  <bdi>{readinessLabel(key, locale)}</bdi>
+                </dt>
                 <dd>
                   <StatusText value={value} locale={locale} />
                 </dd>
@@ -381,7 +419,8 @@ function ReadinessPanel({
                   .map(([key, value]) => (
                     <div key={`wallet-${key}`}>
                       <dt className={styles.subtle}>
-                        {he ? "ארנק" : "Wallet"} · {readinessLabel(key, locale)}
+                        {he ? "ארנק" : "Wallet"} ·{" "}
+                        <bdi>{readinessLabel(key, locale)}</bdi>
                       </dt>
                       <dd>
                         <StatusText value={value} locale={locale} />
@@ -424,7 +463,12 @@ function ReadinessPanel({
               </dt>
               <dd>
                 {Array.isArray(limits.methods)
-                  ? limits.methods.join(", ")
+                  ? limits.methods.map((method, index) => (
+                      <span key={String(method)}>
+                        {index ? ", " : ""}
+                        <bdi>{readinessLabel(String(method), locale)}</bdi>
+                      </span>
+                    ))
                   : "—"}
               </dd>
             </div>
@@ -647,6 +691,12 @@ export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
         setNotice={setQueueNotice}
         locale={locale}
       />
+      <WebsitePaymentWorkspace
+        locale={locale}
+        queueAvailable={Boolean(
+          payload?.runtime && (payload.runtime as CommerceRow).queue,
+        )}
+      />
       <div id="business-identity" className={styles.stack} tabIndex={-1}>
         <SectionState
           loading={loading || settings.loading}
@@ -819,7 +869,15 @@ export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
             ) : null}
           </SectionCard>
           <SectionCard
-            title={he ? "מוכנות ומצב מערכת" : "Readiness and service status"}
+            title={
+              <span
+                id="payment-diagnostics"
+                tabIndex={-1}
+                className="scroll-mt-28"
+              >
+                {he ? "מוכנות ומצב מערכת" : "Readiness and service status"}
+              </span>
+            }
             description={
               he
                 ? "מוכנות תשלומים והנפקה תלויה באישורי ספק ועסק. אין להזין כאן סודות."

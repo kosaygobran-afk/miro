@@ -17,7 +17,9 @@ def verify_optional_offers_concurrency(sql, run):
     parent_variant = "d1400000-0000-4000-8000-000000000001"
     target_variant = "d1400000-0000-4000-8000-000000000002"
     offer = "d1500000-0000-4000-8000-000000000001"
+    merchant = run(sql + ["-X", "-qAt"], input="select merchant_ref from public.website_payment_publication;").strip()
     run(sql, input=f"""
+      update public.website_payment_publication set paused = false, requested_methods = array['credit_card'];
       insert into auth.users(id,raw_user_meta_data) values('{admin}','{{}}'),('{customer}','{{}}');
       update public.user_roles set role='admin' where user_id='{admin}';
       insert into public.categories(id,slug,name_he,name_en) values('{category}','optional-offer-concurrency','בדיקת מקביליות','Optional offer concurrency');
@@ -60,7 +62,7 @@ def verify_optional_offers_concurrency(sql, run):
                                         {"line_id": "offered", "variant_id": target_variant, "quantity": 2,
                                          "offer_id": offer, "parent_line_id": "parent", "offer_revision": revision},
                                         {"line_id": "standalone", "variant_id": target_variant, "quantity": 1}]})
-        return query(f"select public.commerce_create_optional_offers_intent('{payload}'::jsonb)")
+        return query(f"select public.commerce_create_website_intent('{payload}'::jsonb,'{customer}',true,0,'{merchant}')", service=True)
 
     try:
         replies = parallel([lambda: quote("optional-concurrent-identical-001")] * 8)
@@ -86,7 +88,7 @@ def verify_optional_offers_concurrency(sql, run):
 
         def start_attempt(index):
             payload = json.dumps({"intent_id": intent, "method": "credit_card", "idempotency_key": f"optional-concurrent-attempt-{index:03}",
-                                  "provider": "payplus", "environment": "sandbox", "merchant_ref": "optional-concurrency",
+                                  "provider": "mock", "environment": "sandbox", "merchant_ref": merchant, "expected_policy_revision": 0,
                                   "amount_agorot": 34000, "expected_intent_revision": 1})
             try:
                 return query(f"select public.commerce_start_provider_attempt('{payload}'::jsonb,'{customer}',null)", service=True)["attempt"]["id"]
@@ -99,8 +101,8 @@ def verify_optional_offers_concurrency(sql, run):
         assert len(attempts) == 1, attempts
         attempt, = attempts
         print("PASS optional concurrency two competing website starts reserve exactly one payment attempt")
-        capture = json.dumps({"verified": True, "verification_source": "server_query", "provider": "payplus", "environment": "sandbox",
-                              "merchant_ref": "optional-concurrency", "amount_agorot": 34000, "currency": "ILS", "state": "captured",
+        capture = json.dumps({"verified": True, "verification_source": "server_query", "provider": "mock", "environment": "sandbox",
+                              "merchant_ref": merchant, "amount_agorot": 34000, "currency": "ILS", "state": "captured",
                               "transaction_uid": "optional-concurrent-transaction", "transaction_kind": "charge", "safe_metadata": {}})
         parallel([lambda: query(f"select public.commerce_provider_result('{attempt}','optional-concurrent-capture','{capture}'::jsonb)", service=True)] * 8)
         actual = json.loads(run(sql + ["-X", "-qAt"], input=f"""
@@ -167,6 +169,7 @@ def verify_optional_offers_concurrency(sql, run):
             assert save.result()["revision"] == 3
         print("PASS optional concurrency admin parent-save versus checkout has no product/set deadlock")
     finally:
+        run(sql, input="update public.website_payment_publication set paused = true, requested_methods = '{}';")
         run(sql, input=f"""
           drop function if exists public.optional_offer_concurrency_locked_save(uuid,integer,jsonb);
           delete from public.commerce_outbox where aggregate_id in(select id from public.orders where user_id='{customer}') or aggregate_id in(select id from public.commerce_intents where customer_id='{customer}');

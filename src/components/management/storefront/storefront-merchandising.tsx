@@ -38,6 +38,7 @@ import {
 } from "@/features/catalog/product-promo-badge";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { RevealImage } from "@/components/ui/reveal-image";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import type { PromoBadge as StorePromoBadge } from "@/features/catalog/product-data";
 import { storefrontMerchandisingCopy as copy } from "./copy";
 import { CollectionSummary } from "../ui/collection-summary";
@@ -1147,7 +1148,7 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
               </td>
               <td>
                 <div className={styles.productCell}>
-                  {item.products?.image_url && (
+                  {isAllowedProductImageSource(item.products?.image_url) && (
                     <RevealImage
                       src={item.products.image_url}
                       alt=""
@@ -1327,7 +1328,7 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                 void _idx,
                 (
                   <div key={item.id} className={styles.previewCard}>
-                    {item.products?.image_url && (
+                    {isAllowedProductImageSource(item.products?.image_url) && (
                       <RevealImage
                         src={item.products.image_url}
                         alt=""
@@ -1754,7 +1755,9 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         {editingRailItem ? (
           <div className={styles.dialogStack}>
             <div className={styles.dialogProductHeader}>
-              {editingRailItem.products?.image_url ? (
+              {isAllowedProductImageSource(
+                editingRailItem.products?.image_url,
+              ) ? (
                 <RevealImage
                   src={editingRailItem.products.image_url}
                   alt=""
