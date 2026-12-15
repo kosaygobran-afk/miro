@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "@/components/motion/motion-link";
 import {
   type WebsitePaymentSelection,
@@ -8,7 +9,14 @@ import {
   type WebsiteTestMethod,
 } from "@/lib/commerce/website-payment-settings";
 import { withLocale, type Locale } from "@/lib/i18n";
-import { Notice, useConfirmDialog } from "../ui";
+import {
+  ChartNoAxesCombined,
+  CreditCard,
+  FileText,
+  ListChecks,
+} from "lucide-react";
+import ui from "./integrations.module.css";
+import { Notice, StatusBadge, useConfirmDialog } from "../ui";
 import {
   RefreshAction,
   SectionCard,
@@ -24,6 +32,12 @@ const labels = {
   google_pay: { en: "Google Pay", he: "Google Pay" },
 } as const;
 const methods = ["credit_card", "bit", "apple_pay", "google_pay"] as const;
+const marks = {
+  credit_card: "credit-card",
+  bit: "bit",
+  apple_pay: "apple-pay",
+  google_pay: "google-pay",
+} as const;
 const blockers = {
   settings_unavailable: {
     en: "Database operations · Check that the payment settings migration is applied, then refresh.",
@@ -98,7 +112,7 @@ export function WebsitePaymentWorkspace({
     "saved" | "conflict" | "uncertain" | "rejected" | null
   >(null);
   const locked = useRef(false);
-  const titleRef = useRef<HTMLSpanElement>(null);
+
   const { confirm, dialogNode } = useConfirmDialog();
 
   useEffect(() => {
@@ -117,18 +131,7 @@ export function WebsitePaymentWorkspace({
         }
       },
     );
-    const focusHeading = () => {
-      if (window.location.hash !== "#payments") return;
-      titleRef.current?.scrollIntoView({ block: "start" });
-      titleRef.current?.focus({ preventScroll: true });
-    };
-    const frame = requestAnimationFrame(focusHeading);
-    window.addEventListener("hashchange", focusHeading);
-    return () => {
-      controller.abort();
-      cancelAnimationFrame(frame);
-      window.removeEventListener("hashchange", focusHeading);
-    };
+    return () => controller.abort();
   }, []);
 
   const current = loadFailed ? null : (settings?.publication ?? null);
@@ -293,18 +296,15 @@ export function WebsitePaymentWorkspace({
   return (
     <SectionCard
       title={
-        <span
-          ref={titleRef}
-          id="payments"
-          tabIndex={-1}
-          className={styles.anchor}
-        >
+        <span id="payments" tabIndex={-1} className={ui.heading}>
+          <CreditCard aria-hidden size={22} />
           {t("Online payments", "תשלומים מקוונים")}
         </span>
       }
       actions={
         <RefreshAction
           locale={locale}
+          describedBy="payments"
           loading={busy}
           onRefresh={() => void refresh()}
         />
@@ -333,13 +333,25 @@ export function WebsitePaymentWorkspace({
           </Notice>
         ) : null}
         <div className={styles.summary}>
-          <strong>
-            {!settings || loadFailed
-              ? t("Storefront status unknown", "מצב החנות אינו ידוע")
-              : published.length
-                ? t("Test checkout", "תשלום לבדיקה")
-                : t("Requests only", "בקשות הזמנה בלבד")}
-          </strong>
+          <StatusBadge
+            tone={
+              loading
+                ? "neutral"
+                : !settings || loadFailed
+                  ? "warning"
+                  : published.length
+                    ? "info"
+                    : "neutral"
+            }
+          >
+            {loading
+              ? t("Checking…", "בבדיקה…")
+              : !settings || loadFailed
+                ? t("Storefront status unknown", "מצב החנות אינו ידוע")
+                : published.length
+                  ? t("Test checkout", "תשלום לבדיקה")
+                  : t("Requests only", "בקשות הזמנה בלבד")}
+          </StatusBadge>
           {settings && !loadFailed ? (
             <>
               <span>
@@ -388,6 +400,18 @@ export function WebsitePaymentWorkspace({
                   implemented && settings.available_methods.includes(method);
                 return (
                   <div key={method} className={styles.method}>
+                    <Image
+                      alt=""
+                      className={
+                        method === "google_pay"
+                          ? styles.googleMark
+                          : styles.mark
+                      }
+                      src={`/images/payment-methods/${marks[method]}.svg`}
+                      width={method === "google_pay" ? 98 : 68}
+                      height={method === "google_pay" ? 66 : 36}
+                      unoptimized
+                    />
                     <div>
                       <strong>
                         <bdi>{labels[method][locale]}</bdi>
@@ -395,8 +419,8 @@ export function WebsitePaymentWorkspace({
                       <p>
                         {!implemented
                           ? t(
-                              "Provider verification and integration required",
-                              "נדרשים שילוב ואימות מול הספק",
+                              "Unavailable · Integration and verification required",
+                              "לא זמין · נדרשים חיבור ואימות מול הספק",
                             )
                           : effective
                             ? t("Website test checkout", "תשלום לבדיקה באתר")
@@ -458,6 +482,9 @@ export function WebsitePaymentWorkspace({
               ) : null}
             </fieldset>
             <div className={styles.actions}>
+              <h3 className={ui.groupTitle}>
+                {t("Test checkout settings", "הגדרות תשלום לבדיקה")}
+              </h3>
               <p>
                 {blocked
                   ? (blockers[blocked]?.[locale] ??
@@ -565,23 +592,28 @@ export function WebsitePaymentWorkspace({
                   ) : null}
                 </>
               ) : null}
-              <a href="#payment-diagnostics">
-                {queueAvailable
-                  ? t("Queue diagnostics", "נתוני תור העיבוד")
-                  : t(
-                      "Queue status unknown · View diagnostics",
-                      "מצב התור אינו ידוע · צפייה בנתונים",
-                    )}
-              </a>
-              <Link href={withLocale(locale, "admin/commerce-reports")}>
-                {t("Commerce reports", "דוחות מסחר")}
-              </Link>
-              <Link href={withLocale(locale, "admin/documents")}>
-                {t("Documents and previews", "מסמכים ותצוגות מקדימות")}
-              </Link>
             </div>
           </div>
         ) : null}
+        <div className={styles.links}>
+          <a href="#payment-diagnostics">
+            <ListChecks size={17} aria-hidden />
+            {queueAvailable
+              ? t("Queue diagnostics", "נתוני תור העיבוד")
+              : t(
+                  "Queue status unknown · View diagnostics",
+                  "מצב התור אינו ידוע · צפייה בנתונים",
+                )}
+          </a>
+          <Link href={withLocale(locale, "admin/commerce-reports")}>
+            <ChartNoAxesCombined size={17} aria-hidden />
+            {t("Commerce reports", "דוחות מסחר")}
+          </Link>
+          <Link href={withLocale(locale, "admin/documents")}>
+            <FileText size={17} aria-hidden />
+            {t("Documents and previews", "מסמכים ותצוגות מקדימות")}
+          </Link>
+        </div>
       </div>
       {dialogNode}
     </SectionCard>

@@ -10,6 +10,7 @@ export default defineConfig({
     "**/password-recovery.spec.ts",
     "**/management-origin.spec.ts",
     "**/management-alerts.spec.ts",
+    "**/management-integrations.spec.ts",
     "**/product-seo.spec.ts",
   ],
   timeout: 30_000,

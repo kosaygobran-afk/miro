@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FormField, Notice, useConfirmDialog } from "../ui";
+import {
+  Activity,
+  ArrowDown,
+  CreditCard,
+  ListChecks,
+  Server,
+} from "lucide-react";
+import { BusinessIdentity } from "./business-identity";
+import ui from "./integrations.module.css";
+import { FormField, PageHeader, useConfirmDialog } from "../ui";
 import {
   DocumentPreviewTester,
   StoredDraftPreviewLinks,
@@ -11,6 +20,7 @@ import {
 import { toAgorot } from "@/lib/commerce/money";
 import {
   ActionButton,
+  CommerceNav,
   CommercePage,
   type CommerceNotice,
   CommerceRow,
@@ -248,6 +258,16 @@ function readinessLabel(key: string, locale: Locale) {
   );
 }
 
+function localTimestamp(value: unknown, locale: Locale) {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
+    return "—";
+  return new Intl.DateTimeFormat(locale === "he" ? "he-IL" : "en-IL", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Jerusalem",
+  }).format(new Date(value));
+}
+
 function ReadinessPanel({
   readiness,
   locale,
@@ -330,19 +350,22 @@ function ReadinessPanel({
     readiness.queue && typeof readiness.queue === "object"
       ? (readiness.queue as CommerceRow)
       : null;
-  const capabilityRows = capabilities
-    ? Object.entries(capabilities)
-        .filter(([, value]) => typeof value === "string")
-        .map(([key, value]) => ({ key, value }))
-    : [];
-  const wallet =
-    capabilities?.wallets && typeof capabilities.wallets === "object"
-      ? (capabilities.wallets as CommerceRow)
-      : null;
-  const noObligo =
-    capabilities?.noObligo && typeof capabilities.noObligo === "object"
-      ? (capabilities.noObligo as CommerceRow)
-      : null;
+  const capabilityRows = Object.entries(capabilities ?? {}).filter(
+    ([, value]) => typeof value === "string",
+  );
+  if (capabilities?.wallets && typeof capabilities.wallets === "object") {
+    capabilityRows.push(
+      ...Object.entries(capabilities.wallets).filter(
+        ([, value]) => typeof value === "string",
+      ),
+    );
+  }
+  if (capabilities?.noObligo && typeof capabilities.noObligo === "object") {
+    capabilityRows.push([
+      "noObligo",
+      (capabilities.noObligo as CommerceRow).state,
+    ]);
+  }
   const fields = [
     "provider",
     "environment",
@@ -355,7 +378,7 @@ function ReadinessPanel({
   ] as const;
   return (
     <div className={styles.stack}>
-      <dl className={styles.grid2}>
+      <dl className={ui.metrics}>
         {fields.map((key) => (
           <div key={key}>
             <dt className={styles.subtle}>{readinessLabel(key, locale)}</dt>
@@ -367,6 +390,10 @@ function ReadinessPanel({
               ) : key === "environment" &&
                 readiness.environment === "sandbox" ? (
                 <span>{he ? "סביבת בדיקה" : "Sandbox"}</span>
+              ) : key === "environment" &&
+                readiness.environment === null &&
+                readiness.configured === false ? (
+                <span>{he ? "אין סביבה פעילה" : "No active environment"}</span>
               ) : typeof readiness[key] === "boolean" ? (
                 <StatusText
                   value={readiness[key] ? "enabled" : "disabled"}
@@ -379,33 +406,29 @@ function ReadinessPanel({
           </div>
         ))}
       </dl>
-      {checks.length ? (
+      {checks.length > 0 && (
         <div>
-          <h3 className="mb-2 text-sm font-bold">
+          <h3 className={ui.groupTitle}>
+            <ListChecks size={18} aria-hidden />
             {he ? "בדיקות תצורה" : "Configuration checks"}
           </h3>
-          <ul className="space-y-2">
+          <ul className={ui.lines}>
             {checks.map((item) => (
-              <li
-                key={String(item.key)}
-                className="flex items-center justify-between gap-3 text-sm"
-              >
+              <li key={String(item.key)} className={ui.line}>
                 <span>{readinessLabel(String(item.key), locale)}</span>
                 <StatusText value={item.state} locale={locale} />
               </li>
             ))}
           </ul>
         </div>
-      ) : null}
-      {capabilityRows.length || wallet || noObligo ? (
-        <div>
-          <h3 className="mb-2 text-sm font-bold">
-            {he ? "יכולות הספק" : "Provider capabilities"}
-          </h3>
-          <dl className={styles.grid2}>
-            {capabilityRows.map(({ key, value }) => (
-              <div key={key}>
-                <dt className={styles.subtle}>
+      )}
+      {capabilityRows.length > 0 && (
+        <details className={ui.details}>
+          <summary>{he ? "יכולות הספק" : "Provider capabilities"}</summary>
+          <dl className={ui.lines}>
+            {capabilityRows.map(([key, value]) => (
+              <div key={key} className={ui.line}>
+                <dt>
                   <bdi>{readinessLabel(key, locale)}</bdi>
                 </dt>
                 <dd>
@@ -413,40 +436,13 @@ function ReadinessPanel({
                 </dd>
               </div>
             ))}
-            {wallet
-              ? Object.entries(wallet)
-                  .filter(([, value]) => typeof value === "string")
-                  .map(([key, value]) => (
-                    <div key={`wallet-${key}`}>
-                      <dt className={styles.subtle}>
-                        {he ? "ארנק" : "Wallet"} ·{" "}
-                        <bdi>{readinessLabel(key, locale)}</bdi>
-                      </dt>
-                      <dd>
-                        <StatusText value={value} locale={locale} />
-                      </dd>
-                    </div>
-                  ))
-              : null}
-            {noObligo ? (
-              <div>
-                <dt className={styles.subtle}>
-                  {readinessLabel("noObligo", locale)}
-                </dt>
-                <dd>
-                  <StatusText value={noObligo.state} locale={locale} />
-                </dd>
-              </div>
-            ) : null}
           </dl>
-        </div>
-      ) : null}
+        </details>
+      )}
       {limits ? (
-        <div>
-          <h3 className="mb-2 text-sm font-bold">
-            {he ? "מגבלות ספק" : "Provider limits"}
-          </h3>
-          <dl className={styles.grid2}>
+        <details className={ui.details}>
+          <summary>{he ? "מגבלות ספק" : "Provider limits"}</summary>
+          <dl className={ui.metrics}>
             <div>
               <dt className={styles.subtle}>
                 {readinessLabel("currencies", locale)}
@@ -496,14 +492,15 @@ function ReadinessPanel({
               </dd>
             </div>
           </dl>
-        </div>
+        </details>
       ) : null}
       {queue ? (
         <div>
-          <h3 className="mb-2 text-sm font-bold">
+          <h3 className={ui.groupTitle}>
+            <Server size={18} aria-hidden />
             {he ? "בריאות תור המשימות" : "Job queue health"}
           </h3>
-          <dl className={styles.grid2}>
+          <dl className={ui.queue}>
             {[
               ["pending", he ? "ממתינות" : "Pending"],
               ["leased", he ? "בטיפול" : "Leased"],
@@ -512,16 +509,31 @@ function ReadinessPanel({
                 "oldest_pending_age_seconds",
                 he ? "גיל הוותיקה (שניות)" : "Oldest pending (seconds)",
               ],
-              ["next_available_at", he ? "הרצה זמינה הבאה" : "Next available"],
+              [
+                "next_available_at",
+                he ? "הרצה הבאה (שעון ישראל)" : "Next available (Israel time)",
+              ],
             ].map(([key, label]) => (
               <div key={key}>
                 <dt className={styles.subtle}>{label}</dt>
-                <dd>{String(queue[key] ?? "—")}</dd>
+                <dd>
+                  <bdi>
+                    {key === "next_available_at"
+                      ? localTimestamp(queue[key], locale)
+                      : String(queue[key] ?? "—")}
+                  </bdi>
+                </dd>
               </div>
             ))}
           </dl>
         </div>
-      ) : null}
+      ) : (
+        <p className={styles.subtle}>
+          {he
+            ? "מצב תור המשימות אינו זמין."
+            : "Job queue status is unavailable."}
+        </p>
+      )}
       {failures.length ? (
         <div>
           <h3 className="mb-2 text-sm font-bold">
@@ -585,11 +597,6 @@ function ReadinessPanel({
           </p>
         </div>
       ) : null}
-      <p className={styles.helpText}>
-        {he
-          ? "אישורי ייצור, סליקה והנפקה נקבעים בצד השרת ובאישור הבעלים. ספק הבדיקה המקומי אינו אוסף כסף ואינו זמין בייצור. אין להזין סודות במסך זה."
-          : "Production, settlement and issuance approvals are server- and owner-controlled. The local mock provider never collects money and is unavailable in production. Never enter secrets on this screen."}
-      </p>
     </div>
   );
 }
@@ -597,347 +604,149 @@ function ReadinessPanel({
 export function IntegrationsWorkspace({ locale }: { locale: Locale }) {
   const he = locale === "he";
   const access = useCommerceAccess();
-  const { rows, payload, loading, error, notice, load } =
+  const { rows, payload, loading, error, load } =
     useCommerceSection("integrations");
   const settings = useCommerceSection("settings");
   const [queueNotice, setQueueNotice] = useState<CommerceNotice | null>(null);
-  const [draft, setDraft] = useState<{
-    revision: number;
-    patch: CommerceRow;
-  } | null>(null);
-  const [requiresRefresh, setRequiresRefresh] = useState(false);
-  const current = settings.rows[0] ?? {};
-  const savedRevision = Number(
-    current.revision ?? settings.payload?.revision ?? 0,
-  );
-  const savedIdentity = (
-    current.identity && typeof current.identity === "object"
-      ? current.identity
-      : current
-  ) as CommerceRow;
-  const patch = draft?.patch;
-  const field = (key: string) =>
-    patch && Object.hasOwn(patch, key) ? patch[key] : savedIdentity[key];
-  const set = (key: string, value: unknown) =>
-    setDraft((previous) => ({
-      revision: previous?.revision ?? savedRevision,
-      patch: { ...previous?.patch, [key]: value },
-    }));
-  const address = field("address");
-  const addressFields =
-    address && typeof address === "object" ? (address as CommerceRow) : {};
-  const staleDraft = draft !== null && draft.revision !== savedRevision;
-  const canEdit = access.allowed("manageSettings");
-  const fields = {
-    legal_name: { he: "שם משפטי", en: "Legal name" },
-    trade_name: { he: "שם מסחרי", en: "Trade name" },
-    registration_number: { he: "מספר רישום", en: "Registration number" },
-    vat_number: { he: "מספר עוסק", en: "VAT number" },
-    phone: { he: "טלפון", en: "Phone" },
-    email: { he: "אימייל", en: "Email" },
-  };
-  const addressLabels = {
-    street: { he: "רחוב", en: "Street" },
-    city: { he: "עיר", en: "City" },
-    postal_code: { he: "מיקוד", en: "Postal code" },
-  };
-  const refresh = async () => {
-    const [, confirmed] = await Promise.all([load(), settings.load()]);
-    if (confirmed) setRequiresRefresh(false);
-  };
-  const submit = async () => {
-    if (!canEdit || !draft || staleDraft || settings.saving || requiresRefresh)
-      return;
-    const result = await settings.runAction("settings_save", {
-      expected_revision: draft.revision,
-      patch: draft.patch,
-    });
-    if (result) {
-      setDraft(null);
-      await load();
-    } else if (settings.lastWriteUncertainRef.current) {
-      setRequiresRefresh(true);
-    }
-  };
   const readiness =
     payload?.runtime ??
     payload?.readiness ??
     settings.payload?.readiness ??
-    current.readiness;
+    settings.rows[0]?.readiness;
+  const providers = rows.filter((row) => !row.identity);
+  const focusPending = useRef(true);
+
+  // The identity form expands above the two deep links after its first read.
+  // Do not pull focus back when a later save or refresh completes.
+  useEffect(() => {
+    if (settings.loading || !focusPending.current) return;
+    const frame = requestAnimationFrame(() => {
+      focusPending.current = false;
+      const id = window.location.hash.slice(1);
+      if (
+        !["business-identity", "payments", "payment-diagnostics"].includes(id)
+      )
+        return;
+      const heading = document.getElementById(id);
+      heading?.scrollIntoView({ block: "start" });
+      heading?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [settings.loading]);
+
   return (
-    <CommercePage
-      locale={locale}
-      title={he ? "זהות עסקית ושילובים" : "Business identity & integrations"}
-      subtitle={
-        he
-          ? "פרטי העסק נשמרים עם גרסה. סטטוסי ספקים מוצגים בלי לחשוף סודות או פרטי התחברות."
-          : "Business identity is versioned. Provider status is shown without exposing credentials."
-      }
-      actions={
-        <RefreshAction
-          locale={locale}
-          loading={loading || settings.loading || settings.saving}
-          onRefresh={() => void refresh()}
-        />
-      }
+    <section
+      className={ui.workspace}
+      dir={he ? "rtl" : "ltr"}
+      data-integrations
     >
-      <SectionFeedback
-        notice={settings.notice ?? notice}
-        setNotice={settings.setNotice}
-        locale={locale}
+      <PageHeader
+        variant="plain"
+        title={he ? "זהות עסקית ושילובים" : "Business identity & integrations"}
+        subtitle={
+          he
+            ? "פרטי העסק למסמכים, אמצעי התשלום באתר ומצב החיבורים."
+            : "Manage document details and check how the store accepts payments."
+        }
+        actions={
+          <nav
+            className={ui.shortcuts}
+            aria-label={he ? "מעבר מהיר בעמוד" : "On this page"}
+          >
+            <a href="#payments">
+              <CreditCard size={17} aria-hidden />
+              {he ? "תשלומים מקוונים" : "Online payments"}
+              <ArrowDown size={14} aria-hidden />
+            </a>
+            <a href="#payment-diagnostics">
+              <Activity size={17} aria-hidden />
+              {he ? "מצב המערכת" : "Service status"}
+              <ArrowDown size={14} aria-hidden />
+            </a>
+          </nav>
+        }
       />
-      <SectionFeedback
-        notice={queueNotice}
-        setNotice={setQueueNotice}
-        locale={locale}
-      />
+      <BusinessIdentity settings={settings} locale={locale} />
       <WebsitePaymentWorkspace
         locale={locale}
-        queueAvailable={Boolean(
-          payload?.runtime && (payload.runtime as CommerceRow).queue,
-        )}
+        queueAvailable={Boolean(payload?.runtime?.queue)}
       />
-      <div id="business-identity" className={styles.stack} tabIndex={-1}>
+      <SectionCard
+        title={
+          <span id="payment-diagnostics" tabIndex={-1} className={ui.heading}>
+            <Activity size={22} aria-hidden />
+            {he ? "מוכנות ומצב מערכת" : "Readiness and service status"}
+          </span>
+        }
+        actions={
+          <RefreshAction
+            loading={loading}
+            locale={locale}
+            describedBy="payment-diagnostics"
+            onRefresh={() => void load()}
+          />
+        }
+      >
+        <SectionFeedback
+          notice={queueNotice}
+          setNotice={setQueueNotice}
+          locale={locale}
+        />
         <SectionState
-          loading={loading || settings.loading}
-          error={error ?? settings.error}
-          onRetry={() => void refresh()}
+          loading={loading}
+          error={error}
+          onRetry={() => void load()}
           locale={locale}
         >
-          <SectionCard
-            title={he ? "זהות העסק במסמכים" : "Business identity for documents"}
-            description={
-              he
-                ? "מנהל יכול לצפות. עריכה דורשת הרשאת מנכ״ל; דגלי מוכנות רשמיים נקבעים בצד השרת בלבד."
-                : "Admins can view. Editing requires CEO authorization; official readiness flags are server-controlled."
-            }
-          >
-            {canEdit ? (
-              <div className={styles.grid3}>
-                {Object.entries(fields).map(([key, label]) => (
-                  <FormField
-                    key={key}
-                    label={label[locale]}
-                    disabled={settings.saving}
-                  >
-                    {(p) => (
-                      <input
-                        {...p}
-                        className={styles.fieldInput}
-                        dir={key.includes("number") ? "ltr" : undefined}
-                        value={String(field(key) ?? "")}
-                        onChange={(e) => set(key, e.target.value || null)}
-                      />
-                    )}
-                  </FormField>
-                ))}
-                <FormField
-                  label={he ? "סוג ישות" : "Entity kind"}
-                  disabled={settings.saving}
-                >
-                  {(p) => (
-                    <select
-                      {...p}
-                      className={styles.fieldSelect}
-                      value={String(field("entity_kind") || "")}
-                      onChange={(e) =>
-                        set("entity_kind", e.target.value || null)
-                      }
-                    >
-                      <option value="">
-                        {he ? "לא הוגדר" : "Unspecified"}
-                      </option>
-                      <option value="exempt">עוסק פטור / exempt</option>
-                      <option value="registered">
-                        עוסק מורשה / registered
-                      </option>
-                      <option value="company">חברה / company</option>
-                    </select>
-                  )}
-                </FormField>
-                {Object.entries(addressLabels).map(([key, label]) => (
-                  <FormField
-                    key={key}
-                    label={label[locale]}
-                    disabled={settings.saving}
-                  >
-                    {(p) => (
-                      <input
-                        {...p}
-                        className={styles.fieldInput}
-                        value={String(addressFields[key] ?? "")}
-                        onChange={(e) =>
-                          set("address", {
-                            street: String(addressFields.street ?? ""),
-                            city: String(addressFields.city ?? ""),
-                            postal_code: String(
-                              addressFields.postal_code ?? "",
-                            ),
-                            [key]: e.target.value,
-                            country: "IL",
-                          })
-                        }
-                      />
-                    )}
-                  </FormField>
-                ))}
-                <FormField
-                  label={he ? "שפת מסמכים" : "Document language"}
-                  disabled={settings.saving}
-                >
-                  {(p) => (
-                    <select
-                      {...p}
-                      className={styles.fieldSelect}
-                      value={String(field("document_language") || "he")}
-                      onChange={(e) => set("document_language", e.target.value)}
-                    >
-                      <option value="he">עברית</option>
-                      <option value="en">English</option>
-                    </select>
-                  )}
-                </FormField>
-                <FormField
-                  label={he ? "המחירים כוללים מע״מ" : "Prices include VAT"}
-                  disabled={settings.saving}
-                >
-                  {(p) => (
-                    <select
-                      {...p}
-                      className={styles.fieldSelect}
-                      value={String(field("prices_include_vat") ?? false)}
-                      onChange={(e) =>
-                        set("prices_include_vat", e.target.value === "true")
-                      }
-                    >
-                      <option value="false">{he ? "לא" : "No"}</option>
-                      <option value="true">{he ? "כן" : "Yes"}</option>
-                    </select>
-                  )}
-                </FormField>
-              </div>
-            ) : (
-              <dl className={styles.grid2}>
-                {[
-                  ...Object.keys(fields),
-                  "entity_kind",
-                  "address",
-                  "document_language",
-                  "prices_include_vat",
-                ].map((k) => (
-                  <div key={k}>
-                    <dt className={styles.subtle}>{k.replaceAll("_", " ")}</dt>
-                    <dd>
-                      {typeof savedIdentity[k] === "object"
-                        ? JSON.stringify(savedIdentity[k])
-                        : String(savedIdentity[k] ?? "—")}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {canEdit ? (
-              <>
-                {staleDraft && (
-                  <Notice tone="warning">
-                    {he
-                      ? "פרטי העסק השמורים השתנו. בטלו את הטיוטה כדי לעיין בגרסה העדכנית."
-                      : "Saved business details changed. Discard this draft to review the latest details."}
-                  </Notice>
-                )}
-                <div className="flex flex-wrap gap-3">
-                  <ActionButton
-                    label={he ? "שמירת זהות עסקית" : "Save business identity"}
-                    kind="primary"
-                    disabled={
-                      !draft || staleDraft || settings.saving || requiresRefresh
-                    }
-                    onClick={() => void submit()}
-                  />
-                  {draft && (
-                    <ActionButton
-                      label={he ? "ביטול טיוטה" : "Discard draft"}
-                      disabled={settings.saving}
-                      onClick={() => {
-                        setDraft(null);
-                        if (!requiresRefresh) settings.setNotice(null);
-                      }}
-                    />
-                  )}
-                </div>
-              </>
-            ) : null}
-          </SectionCard>
-          <SectionCard
-            title={
-              <span
-                id="payment-diagnostics"
-                tabIndex={-1}
-                className="scroll-mt-28"
-              >
-                {he ? "מוכנות ומצב מערכת" : "Readiness and service status"}
-              </span>
-            }
-            description={
-              he
-                ? "מוכנות תשלומים והנפקה תלויה באישורי ספק ועסק. אין להזין כאן סודות."
-                : "Payment and issuance readiness depends on provider and business approval. Do not enter secrets here."
-            }
-          >
-            {readiness && typeof readiness === "object" ? (
-              <ReadinessPanel
-                readiness={readiness as CommerceRow}
-                locale={locale}
-                canRequeue={access.allowed("manageIntegrations")}
-                onNotice={setQueueNotice}
-                onRequeued={() => void load()}
-              />
-            ) : (
-              <p className={styles.subtle}>
-                {he
-                  ? "סטטוס מוכנות לא סופק על ידי השרת."
-                  : "The server did not provide readiness details."}
-              </p>
-            )}
-            {rows.filter((r) => !r.identity).length ? (
-              <RecordTable
-                columns={[
-                  {
-                    key: "name",
-                    label: he ? "יכולת" : "Capability",
-                    render: (r) => text(r, "name"),
-                  },
-                  {
-                    key: "status",
-                    label: he ? "מצב" : "Status",
-                    render: (r) => (
-                      <StatusText value={r.status ?? r.state} locale={locale} />
-                    ),
-                  },
-                  {
-                    key: "updated_at",
-                    label: he ? "עודכן" : "Updated",
-                    render: (r) => text(r, "updated_at"),
-                  },
-                ]}
-                rows={rows.filter((r) => !r.identity)}
-                locale={locale}
-                empty={
-                  he
-                    ? "אין יכולות ספק נוספות"
-                    : "No provider capabilities returned"
-                }
-              />
-            ) : null}
-            <p className={styles.helpText}>
+          {readiness && typeof readiness === "object" ? (
+            <ReadinessPanel
+              readiness={readiness as CommerceRow}
+              locale={locale}
+              canRequeue={access.allowed("manageIntegrations")}
+              onNotice={setQueueNotice}
+              onRequeued={() => void load()}
+            />
+          ) : (
+            <p className={styles.subtle}>
               {he
-                ? "אישורי מסוף ופרטי סביבה מוגדרים מחוץ לממשק. פנו למנהל הטכני כדי לסובב סודות; אין להעתיק אותם לתמיכה או למסך זה."
-                : "Terminal credentials and environment secrets are configured outside this interface. Ask the technical owner to rotate them; never paste secrets into this screen or support messages."}
+                ? "סטטוס מוכנות לא סופק על ידי השרת."
+                : "The server did not provide readiness details."}
             </p>
-          </SectionCard>
+          )}
+          {providers.length > 0 && (
+            <div className={ui.providers}>
+              <h3 className={ui.groupTitle}>
+                {he ? "ספקים רשומים" : "Provider records"}
+              </h3>
+              {providers.map((row, index) => (
+                <div className={ui.line} key={String(row.id ?? index)}>
+                  <bdi>
+                    {row.name
+                      ? text(row, "name")
+                      : row.provider === "payplus"
+                        ? "PayPlus"
+                        : text(row, "provider")}
+                  </bdi>
+                  {row.mode === "sandbox" && (
+                    <span>{he ? "סביבת בדיקה" : "Sandbox"}</span>
+                  )}
+                  {row.updated_at ? (
+                    <bdi>{localTimestamp(row.updated_at, locale)}</bdi>
+                  ) : null}
+                  <StatusText value={row.status ?? row.state} locale={locale} />
+                </div>
+              ))}
+            </div>
+          )}
+          <p className={styles.helpText}>
+            {he
+              ? "גבייה בפועל והנפקת מסמכים מחייבות אישורים נפרדים של העסק והספק והגדרה בשרת. ספק הבדיקה אינו גובה כסף. לביצוע שינויים בפרטי החיבור יש לפנות לצוות הטכני. אין להזין כאן סיסמאות או מפתחות סודיים."
+              : "Live payments and document issuance require separate business, provider and server approvals. The test provider never collects money. Ask the technical team to update credentials. Never enter secrets here."}
+          </p>
         </SectionState>
-      </div>
-    </CommercePage>
+      </SectionCard>
+      <CommerceNav locale={locale} />
+    </section>
   );
 }
 

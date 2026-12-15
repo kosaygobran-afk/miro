@@ -546,16 +546,19 @@ export function RefreshAction({
   locale,
   loading,
   onRefresh,
+  describedBy,
 }: {
   locale: "he" | "en";
   loading: boolean;
   onRefresh: () => void;
+  describedBy?: string;
 }) {
   return (
     <button
       type="button"
       className="mgmt-button mgmt-button--secondary"
       onClick={onRefresh}
+      aria-describedby={describedBy}
       disabled={loading}
     >
       <RefreshCw size={15} aria-hidden="true" />

@@ -1,72 +1,110 @@
-.anchor {
-  scroll-margin-block-start: 7rem;
-}
-
-.anchor:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 4px;
-}
-
 .workspace {
   container-type: inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   gap: 1rem;
 }
 
 .summary,
+.method,
+.links,
+.toggle,
+.limit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.85rem;
+}
+
+.summary {
+  border-block: 1px solid var(--border-subtle);
+  padding-block: 0.75rem;
+}
+
+.summary > span:last-child:not(:first-child) {
+  margin-inline-start: auto;
+}
+
+.summary,
+.method p,
+.actions p {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
 .columns,
 .methods,
 .actions {
   display: grid;
-  gap: 0.65rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
   min-inline-size: 0;
   align-content: start;
-}
-
-.summary span,
-.method p {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
 }
 
 .methods {
   border: 0;
   margin: 0;
   padding: 0;
+  gap: 0;
 }
 
 .methods legend {
-  margin-block-end: 0.55rem;
-  font-weight: 600;
+  padding: 0;
+  font-weight: 700;
+  font-size: 0.96rem;
 }
 
 .method {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem 0.65rem;
-  padding: 0.6rem 0.75rem;
+  padding: 0.65rem 0;
   min-block-size: 3rem;
+  font-size: 0.92rem;
+}
+
+.method + .method {
+  border-block-start: 1px solid var(--border-subtle);
+}
+
+.method > div {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+}
+
+.mark,
+.googleMark {
+  flex: none;
+  object-fit: contain;
+  width: 68px;
+  height: 36px;
+}
+
+/* Google's supplied SVG includes transparent space around the mark. */
+.googleMark {
+  width: 98px;
+  height: 66px;
+  margin: -15px;
+}
+
+.actions {
+  padding: 1rem;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: 1rem;
   background: var(--surface-muted);
 }
 
 .toggle,
-.limit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.55rem;
-}
-
-.toggle,
 .limit select,
-.actions a,
+.links a,
 .actions button {
   min-block-size: 44px;
+}
+
+.toggle input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--primary);
 }
 
 .limit select {
@@ -77,20 +115,47 @@
   padding-inline: 0.75rem;
 }
 
-.actions a {
+.links {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: 0.5rem;
+  gap: 0.25rem 1.5rem;
+}
+
+.links a {
   display: inline-flex;
   align-items: center;
+  gap: 0.5rem;
   color: var(--accent-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.links a:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
-.actions button {
+.links a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.actions button,
+.actions button + button {
   white-space: normal;
+  margin-inline-start: 0;
 }
 
-@container (min-width: 960px) {
+@container (min-width: 44rem) {
   .columns {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
     gap: 1.5rem;
+    align-items: start;
+  }
+}
+
+@container (max-width: 38rem) {
+  .summary > span:last-child:not(:first-child) {
+    margin-inline-start: 0;
   }
 }

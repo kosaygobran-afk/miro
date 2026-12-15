@@ -1,0 +1,345 @@
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  min-inline-size: 0;
+  padding-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+
+.workspace > :global(.mgmt-page-header) {
+  margin-block-end: 0;
+}
+
+.workspace > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  min-inline-size: 0;
+}
+
+.workspace > section > div:first-child {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.heading,
+.groupTitle,
+.tools,
+.shortcuts,
+.shortcuts a,
+.previewLink,
+.footer,
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.heading {
+  font-size: 1.17rem;
+  font-weight: 750;
+  line-height: 1.35;
+  /* The document already reserves 6.5rem above hash targets. */
+  scroll-margin-block-start: 2rem;
+}
+
+.workspace > section:first-of-type .heading {
+  scroll-margin-block-start: 10rem;
+}
+
+.heading svg,
+.groupTitle svg,
+.shortcuts svg,
+.previewLink svg {
+  flex-shrink: 0;
+  color: var(--accent-text);
+}
+
+.groupTitle {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.heading:focus-visible,
+.shortcuts a:focus-visible,
+.previewLink:focus-visible,
+.details summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
+.shortcuts,
+.tools,
+.footer,
+.line {
+  flex-wrap: wrap;
+}
+
+.shortcuts a,
+.previewLink {
+  min-block-size: 44px;
+  font-weight: 650;
+  font-size: 0.85rem;
+  color: var(--accent-text);
+}
+
+.shortcuts a {
+  justify-content: center;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.shortcuts a:hover {
+  border-color: var(--accent-text);
+  background: var(--surface-muted);
+}
+
+.previewLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.identity,
+.fields,
+.pair,
+.triple,
+.address,
+.defaults,
+.summary,
+.readOnly {
+  display: grid;
+  min-inline-size: 0;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+.identity,
+.footer,
+.fields .groupTitle {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: 1.1rem;
+}
+
+.identity {
+  gap: 1.5rem;
+}
+
+.fields .groupTitle {
+  margin-block-start: 0.25rem;
+}
+
+.readOnly {
+  gap: 0.25rem;
+}
+
+.readOnly span,
+.footer p,
+.summary,
+.providers {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
+
+.readOnly strong {
+  font-weight: 600;
+}
+
+.defaults {
+  padding: 1rem 1.15rem 0.55rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  gap: 0.75rem;
+}
+
+.workspace .defaults select {
+  background-color: var(--surface);
+}
+
+.summary {
+  gap: 0.125rem;
+  padding-inline-start: 0.85rem;
+  margin-block: 0.25rem;
+  border-inline-start: 3px solid var(--primary);
+  line-height: 1.55;
+}
+
+.summary strong {
+  color: var(--foreground);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.summary small {
+  color: var(--accent-text);
+  font-size: 0.8rem;
+}
+
+.footer,
+.line {
+  justify-content: space-between;
+}
+
+.tools button {
+  min-block-size: 44px;
+  white-space: normal;
+}
+
+.tools button + button {
+  margin-inline-start: 0;
+}
+
+.metrics,
+.queue,
+.lines {
+  display: grid;
+  gap: 0.75rem 1.25rem;
+  min-inline-size: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.metrics,
+.queue {
+  padding: 1rem;
+  background: var(--surface-muted);
+  border-radius: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.metrics dd,
+.queue dd {
+  margin-block-start: 0.25rem;
+  font-weight: 650;
+  font-size: 0.94rem;
+}
+
+.queue {
+  margin-block-start: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.lines {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+  gap: 0 1.5rem;
+  margin-block-start: 0.35rem;
+}
+
+.line {
+  border-block-end: 1px solid var(--border-subtle);
+  padding-block: 0.55rem;
+  font-size: 0.875rem;
+}
+
+.workspace :global(.mgmt-status-badge) {
+  white-space: normal;
+  max-inline-size: 100%;
+}
+
+.details {
+  background: var(--surface-muted);
+  border-radius: 0.75rem;
+  padding-inline: 1rem;
+}
+
+.details summary {
+  padding-block: 0.75rem;
+  min-block-size: 44px;
+  font-size: 0.94rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.details summary::marker {
+  color: var(--accent-text);
+}
+
+.details[open] {
+  padding-block-end: 1rem;
+}
+
+.details .metrics {
+  padding: 0;
+}
+
+.providers .line > bdi:first-child {
+  font-weight: 650;
+  color: var(--foreground);
+  margin-inline-end: auto;
+}
+
+@container (min-width: 34rem) {
+  .pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .triple {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .address {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.85fr);
+  }
+}
+
+@container (min-width: 54rem) {
+  .identity {
+    grid-template-columns: minmax(0, 2fr) minmax(16.75rem, 1fr);
+  }
+  .metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .queue {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) repeat(
+        2,
+        minmax(0, 1.65fr)
+      );
+  }
+}
+
+@container (max-width: 53.99rem) {
+  .defaults {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .defaults > :is(h3, .summary, a) {
+    grid-column: 1/-1;
+  }
+}
+
+@container (max-width: 33.99rem) {
+  .workspace > :global(.mgmt-page-header) :global(.mgmt-page-header__actions),
+  .shortcuts,
+  .footer .tools {
+    inline-size: 100%;
+  }
+  .shortcuts a,
+  .tools button {
+    flex: 1 1 auto;
+    padding-inline: 0.55rem;
+  }
+  .defaults {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.875rem;
+  }
+  /* Match the ID specificity of the shared portal and console field rules. */
+  :global(:root[data-appearance-version] #main-content)
+    .workspace
+    .identity
+    :is(input, select) {
+    font-size: 1rem;
+  }
+  .footer .tools button {
+    flex-basis: 100%;
+  }
+  .metrics,
+  .queue {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+    gap: 0.85rem;
+  }
+}
