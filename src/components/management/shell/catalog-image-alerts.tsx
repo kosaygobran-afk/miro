@@ -28,6 +28,11 @@ type Report = {
   issues: Finding[];
 };
 
+type RefreshFailure = {
+  reason: "unavailable" | "rate_limited";
+  duringScan: boolean;
+};
+
 const reasons: Record<Finding["outcome"], Record<Locale, string>> = {
   missing: {
     en: "The image could not be found. Replace it in Media.",
@@ -56,118 +61,178 @@ const reasons: Record<Finding["outcome"], Record<Locale, string>> = {
 };
 
 const pageSize = 20;
+const batchSize = 12;
 
-export function CatalogImageAlerts({ locale }: { locale: Locale }) {
+export function CatalogImageAlerts({
+  locale,
+  pathname,
+}: {
+  locale: Locale;
+  pathname: string | null;
+}) {
   const he = locale === "he";
   const [open, setOpen] = useState(false);
   const [report, setReport] = useState<Report | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [scanning, setScanning] = useState(false);
+  const [failure, setFailure] = useState<RefreshFailure | null>(null);
+  const [pending, setPending] = useState<"read" | "scan" | null>(null);
   const [page, setPage] = useState(0);
   const [legacyImage, setLegacyImage] = useState<Finding | null>(null);
   const [repairError, setRepairError] = useState(false);
   const [removing, setRemoving] = useState(false);
   const removalInFlight = useRef(false);
   const offset = useRef(0);
-  const active = useRef<AbortController | null>(null);
+  const active = useRef<{
+    controller: AbortController;
+    result: Promise<Report | null>;
+  } | null>(null);
   const blockedUntil = useRef(0);
   const title = he ? "התראות תמונות" : "Image alerts";
   const count = report?.issue_count ?? 0;
-  const label = count ? `${title} (${count})` : title;
+  const countLabel = count ? `${title} (${count})` : title;
+  const label = failure
+    ? `${countLabel} · ${he ? "העדכון נכשל" : "Refresh failed"}`
+    : countLabel;
+  const busy = pending !== null || removing;
 
   const load = useCallback(
-    async ({
+    ({
       scan = false,
       recheck = false,
       nextOffset = offset.current,
-    } = {}) => {
-      if (
-        active.current ||
-        removalInFlight.current ||
-        Date.now() < blockedUntil.current
-      )
-        return null;
+    } = {}): Promise<Report | null> => {
+      if (active.current) return active.current.result;
+      if (removalInFlight.current || Date.now() < blockedUntil.current)
+        return Promise.resolve(null);
       const controller = new AbortController();
-      active.current = controller;
-      if (scan) setScanning(true);
-      try {
+      const timeout = window.setTimeout(() => controller.abort(), 35_000);
+      setPending(scan ? "scan" : "read");
+
+      async function readReport(pageOffset: number, runScan: boolean) {
         const response = await fetch(
-          `/api/management/catalog-image-health?offset=${nextOffset}${recheck ? "&recheck=1" : ""}`,
+          `/api/management/catalog-image-health?offset=${pageOffset}${runScan && recheck ? "&recheck=1" : ""}`,
           {
-            method: scan ? "POST" : "GET",
+            method: runScan ? "POST" : "GET",
             cache: "no-store",
             signal: controller.signal,
           },
         );
         if (response.status === 429) blockedUntil.current = Date.now() + 60_000;
         if (!response.ok) throw new Error("image_health_unavailable");
-        let data: Report = await response.json();
-        if (controller.signal.aborted) return null;
-        let displayedOffset = nextOffset;
-        if (nextOffset > 0 && nextOffset >= data.issue_count) {
-          const firstPage = await fetch(
-            "/api/management/catalog-image-health",
-            {
-              cache: "no-store",
-              signal: controller.signal,
-            },
-          );
-          if (!firstPage.ok) throw new Error("image_health_unavailable");
-          data = await firstPage.json();
-          displayedOffset = 0;
-        }
-        if (controller.signal.aborted) return null;
-        offset.current = displayedOffset;
-        setPage(displayedOffset / pageSize);
-        setReport(data);
-        setFailed(false);
-        return data;
-      } catch {
-        if (!controller.signal.aborted) setFailed(true);
-        return null;
-      } finally {
-        if (active.current === controller) active.current = null;
-        if (!controller.signal.aborted && scan) setScanning(false);
+        return (await response.json()) as Report;
       }
+
+      async function run() {
+        try {
+          let data = await readReport(nextOffset, scan);
+          let displayedOffset = nextOffset;
+          if (nextOffset > 0 && nextOffset >= data.issue_count) {
+            data = await readReport(0, false);
+            displayedOffset = 0;
+          }
+          if (active.current?.controller !== controller) return null;
+          offset.current = displayedOffset;
+          setPage(displayedOffset / pageSize);
+          setReport(data);
+          setFailure((previous) =>
+            previous?.duringScan && !scan ? previous : null,
+          );
+          return data;
+        } catch {
+          if (active.current?.controller === controller) {
+            const reason =
+              Date.now() < blockedUntil.current
+                ? "rate_limited"
+                : "unavailable";
+            setFailure((previous) => ({
+              reason,
+              duringScan: scan || previous?.duringScan === true,
+            }));
+          }
+          return null;
+        } finally {
+          window.clearTimeout(timeout);
+          if (active.current?.controller === controller) {
+            active.current = null;
+            setPending(null);
+          }
+        }
+      }
+
+      const result = run();
+      active.current = { controller, result };
+      return result;
     },
     [],
   );
 
   useEffect(() => {
     let live = true;
-    let timer: number;
+    let timer: number | undefined;
+    let running = false;
+    let refreshRequested = false;
+
     async function run() {
-      if (!live) return;
-      const data =
-        document.visibilityState === "visible"
-          ? await load({ scan: true })
-          : null;
-      if (live)
+      if (!live || running || document.hidden) return;
+      running = true;
+      const recheck = refreshRequested;
+      if (recheck) {
+        refreshRequested = false;
+        await active.current?.result;
+        if (live && !document.hidden) await load();
+      }
+      let data = null;
+      if (live && !document.hidden) {
+        // A page request or repair can overlap the timer. A scan still gets
+        // its own turn after an existing report read finishes.
+        await active.current?.result;
+        if (live && !document.hidden)
+          data = await load({ scan: true, recheck });
+      }
+      running = false;
+      if (live && !document.hidden) {
+        const interval =
+          data?.checked === batchSize
+            ? 2_000
+            : data?.unchecked_sources
+              ? 10_000
+              : data
+                ? 120_000
+                : 15_000;
         timer = window.setTimeout(
           run,
-          data?.unchecked_sources || data?.checked === 12 ? 10_000 : 120_000,
+          refreshRequested
+            ? 0
+            : Math.max(interval, blockedUntil.current - Date.now()),
         );
+      }
     }
-    if (document.visibilityState === "visible") {
-      timer = window.setTimeout(async () => {
-        await load();
-        if (live) timer = window.setTimeout(run, 2_000);
-      }, 0);
-    }
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
+
+    const refresh = () => {
       window.clearTimeout(timer);
-      timer = window.setTimeout(run, 1_000);
+      if (document.hidden) return;
+      refreshRequested = true;
+      void run();
     };
-    document.addEventListener("visibilitychange", onVisible);
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) refresh();
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       live = false;
       window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", onVisible);
-      active.current?.abort();
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [load, pathname]);
+
+  useEffect(() => {
+    return () => {
+      active.current?.controller.abort();
       active.current = null;
     };
-  }, [load]);
+  }, []);
 
   const close = useCallback(() => setOpen(false), []);
 
@@ -176,9 +241,9 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
     removalInFlight.current = true;
     setRemoving(true);
     setRepairError(false);
-    active.current?.abort();
+    active.current?.controller.abort();
     active.current = null;
-    setScanning(false);
+    setPending(null);
     try {
       const query = new URLSearchParams({
         product_id: legacyImage.product_id,
@@ -208,13 +273,14 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
         aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => {
+        onClick={(event) => {
+          event.currentTarget.focus({ preventScroll: true });
           setOpen(true);
           void load();
         }}
       >
         <Bell size={19} aria-hidden="true" />
-        {count > 0 || failed ? (
+        {count > 0 || failure ? (
           <span aria-hidden="true" className={styles.badge}>
             {count ? (count > 99 ? "99+" : count) : "!"}
           </span>
@@ -234,16 +300,25 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
                 : "The legacy link removal could not be confirmed. Review its current status before retrying."}
             </p>
           ) : null}
-          {failed ? (
+          {failure ? (
             <p role="alert">
-              {he
-                ? "לא ניתן לעדכן את בדיקות התמונות כרגע."
-                : "Image checks could not be refreshed."}
+              {failure.reason === "rate_limited"
+                ? he
+                  ? "הבדיקות מושהות לדקה. העדכון יתחדש אוטומטית."
+                  : "Checks are paused for a minute and will retry automatically."
+                : he
+                  ? "לא ניתן לעדכן את בדיקות התמונות כרגע."
+                  : "Image checks could not be refreshed."}
+              {report
+                ? he
+                  ? " מוצגות התוצאות האחרונות שנשמרו."
+                  : " Showing the last saved results."
+                : null}
             </p>
           ) : null}
           <div className={styles.summary}>
             <p role="status">
-              {scanning
+              {pending === "scan"
                 ? he
                   ? "בודק תמונות…"
                   : "Checking images…"
@@ -251,7 +326,7 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
                   ? he
                     ? `נבדקו ${report.total_sources - report.unchecked_sources} מתוך ${report.total_sources} מקורות תמונה`
                     : `Checked ${report.total_sources - report.unchecked_sources} of ${report.total_sources} image sources`
-                  : !failed
+                  : !failure
                     ? he
                       ? "טוען את מצב התמונות…"
                       : "Loading image status…"
@@ -260,7 +335,7 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
             <button
               className="miro-button miro-button-secondary"
               type="button"
-              disabled={scanning}
+              disabled={busy}
               onClick={() =>
                 void load({ scan: true, recheck: true, nextOffset: 0 })
               }
@@ -280,11 +355,19 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
               </bdi>
             </p>
           ) : null}
-          {report && count === 0 && report.unchecked_sources === 0 ? (
+          {report &&
+          count === 0 &&
+          report.unchecked_sources === 0 &&
+          !failure &&
+          pending !== "scan" ? (
             <p>
-              {he
-                ? "לא נמצאו בעיות בתמונות שנבדקו."
-                : "The checked images have no reported issues."}
+              {report.total_sources === 0
+                ? he
+                  ? "אין מקורות תמונה בקטלוג לבדיקה."
+                  : "There are no catalog image sources to check."
+                : he
+                  ? "לא נמצאו בעיות בתמונות שנבדקו."
+                  : "The checked images have no reported issues."}
             </p>
           ) : null}
           {report?.issues.length ? (
@@ -343,7 +426,7 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
               <button
                 type="button"
                 className="miro-button miro-button-secondary"
-                disabled={page === 0}
+                disabled={busy || page === 0}
                 onClick={() => void load({ nextOffset: (page - 1) * pageSize })}
               >
                 {he ? "הקודם" : "Previous"}
@@ -354,7 +437,7 @@ export function CatalogImageAlerts({ locale }: { locale: Locale }) {
               <button
                 type="button"
                 className="miro-button miro-button-secondary"
-                disabled={(page + 1) * pageSize >= count}
+                disabled={busy || (page + 1) * pageSize >= count}
                 onClick={() => void load({ nextOffset: (page + 1) * pageSize })}
               >
                 {he ? "הבא" : "Next"}

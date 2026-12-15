@@ -1,6 +1,8 @@
 export type RequestStatus =
   "new" | "in_progress" | "waiting_customer" | "closed" | "spam";
 
+export const REQUEST_UPDATED = "miro:request-updated";
+
 export type ServiceRequestRow = {
   id: string;
   customer: {

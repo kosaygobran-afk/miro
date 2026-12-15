@@ -22,10 +22,12 @@ export default async function RequestsPage({
   const context = await requireRole(safeLocale, ["admin", "ceo"]);
 
   const status =
-    typeof query.status === "string" &&
-    (REQUEST_STATUSES as readonly string[]).includes(query.status)
-      ? (query.status as RequestStatus)
-      : "all";
+    query.status === "open"
+      ? "open"
+      : typeof query.status === "string" &&
+          (REQUEST_STATUSES as readonly string[]).includes(query.status)
+        ? (query.status as RequestStatus)
+        : "all";
   const stale = query.stale === "true";
   return (
     <RequestsQueue

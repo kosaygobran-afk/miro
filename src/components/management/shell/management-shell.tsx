@@ -195,6 +195,7 @@ export function ManagementShell({
               <ManagementTopbar
                 locale={locale}
                 role={role}
+                userId={userId}
                 userName={userName}
                 userEmail={userEmail}
                 onOpenNav={() => setDrawerOpen(true)}

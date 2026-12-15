@@ -6,6 +6,7 @@ export default defineConfig({
     "password-recovery.spec.ts",
     "auth.spec.ts",
     "management-origin.spec.ts",
+    "management-alerts.spec.ts",
     "product-seo.spec.ts",
     "legal-pages.spec.ts",
   ],

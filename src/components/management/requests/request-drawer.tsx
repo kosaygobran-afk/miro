@@ -18,6 +18,7 @@ import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { requestDrawerCopy as copy, requestStatusLabels } from "./copy";
 import {
   REQUEST_STATUSES,
+  REQUEST_UPDATED,
   type RequestStatus,
   type ServiceRequestRow,
   type StaffMember,
@@ -58,6 +59,7 @@ type RequestDrawerProps = {
   open: boolean;
   request: ServiceRequestRow | null;
   staff: StaffMember[];
+  staffError?: string;
   selfId: string;
   selfName: string;
   locale: "he" | "en";
@@ -75,6 +77,7 @@ export function RequestDrawer({
   open,
   request,
   staff,
+  staffError,
   selfId,
   selfName,
   locale,
@@ -140,7 +143,7 @@ export function RequestDrawer({
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      if (!res.ok || data?.ok !== true) {
         setNotice({
           tone: "danger",
           text:
@@ -158,6 +161,7 @@ export function RequestDrawer({
           : null,
       });
       setNotice({ tone: "success", text: t(copyMap.saveSuccess) });
+      window.dispatchEvent(new Event(REQUEST_UPDATED));
     } catch {
       setNotice({ tone: "danger", text: t(copyMap.saveError) });
     } finally {
@@ -311,6 +315,7 @@ export function RequestDrawer({
             <h3 className={styles.drawerSectionTitle}>
               {t(copyMap.assignmentTitle)}
             </h3>
+            {staffError && <Notice tone="warning">{staffError}</Notice>}
             <div className={styles.selectWrap}>
               <label className={styles.selectLabel} htmlFor="request-assignee">
                 {t(copyMap.assignmentLabel)}
@@ -619,6 +624,7 @@ export function RequestDrawer({
                 <SlidersHorizontal size={18} aria-hidden="true" />
                 {t(copyMap.handlingTitle)}
               </h3>
+              {staffError && <Notice tone="warning">{staffError}</Notice>}
               <div className={detailStyles.handling}>
                 <div className={styles.selectWrap}>
                   <label

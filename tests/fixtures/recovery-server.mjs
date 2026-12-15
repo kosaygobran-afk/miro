@@ -3,6 +3,23 @@ import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
 
 const messages = [];
+const serviceRequests = [
+  "new",
+  "in_progress",
+  "waiting_customer",
+  "closed",
+  "spam",
+].map((status, index) => ({
+  id: randomUUID(),
+  status,
+  created_at: new Date(Date.UTC(2026, 11, 15 - index)).toISOString(),
+  name: `Sender ${index}`,
+  message: `Question ${index} about delivery`,
+  source: "contact",
+  email: `sender-${index}@example.test`,
+  assigned_to: null,
+}));
+let imageCheck;
 const sessions = new Map();
 const passwords = new Map();
 const category = {
@@ -165,6 +182,77 @@ createServer(async (req, res) => {
   }
   if (service && url.pathname === "/rest/v1/rpc/check_rate_limit")
     return send(true);
+  if (service && url.pathname === "/rest/v1/service_requests") {
+    const status = url.searchParams.get("status");
+    const rows = serviceRequests.filter((row) => {
+      if (!status) return true;
+      if (status.startsWith("in.("))
+        return status.slice(4, -1).split(",").includes(row.status);
+      return status === "eq." + row.status;
+    });
+    const offset = Number(url.searchParams.get("offset"));
+    const limit = Number(url.searchParams.get("limit") ?? rows.length);
+    res.setHeader("Content-Range", `*/${rows.length}`);
+    return send(rows.slice(offset, offset + limit));
+  }
+  if (url.pathname === "/rest/v1/rpc/update_service_request") {
+    if (
+      account?.account_status !== "active" ||
+      !["ceo", "admin"].includes(account.role)
+    )
+      return send({ code: "42501" }, 403);
+    const row = serviceRequests.find((request) => request.id === body.target);
+    if (!row) return send({ code: "P0002" }, 404);
+    row.status = body.new_status;
+    row.assigned_to = body.worker;
+    return send(null);
+  }
+  if (service && url.pathname === "/rest/v1/rpc/catalog_image_health_claim") {
+    return send(
+      imageCheck
+        ? []
+        : [
+            {
+              source_key: "a".repeat(64),
+              source_url: "/images/missing-fixture.jpg",
+              lease_id: "fixture-lease",
+            },
+          ],
+    );
+  }
+  if (
+    service &&
+    req.method === "PATCH" &&
+    url.pathname === "/rest/v1/catalog_image_health_checks" &&
+    url.searchParams.get("lease_id") === "eq.fixture-lease" &&
+    url.searchParams.get("source_key") === "eq." + "a".repeat(64)
+  ) {
+    imageCheck = body;
+    return send(null);
+  }
+  if (service && url.pathname === "/rest/v1/rpc/catalog_image_health_report") {
+    const issues =
+      imageCheck && imageCheck.outcome !== "ok"
+        ? [
+            {
+              product_id: product.id,
+              name_en: product.name_en,
+              name_he: product.name_he,
+              source_key: "a".repeat(64),
+              gallery_position: 1,
+              outcome: imageCheck.outcome,
+              http_status: imageCheck.http_status,
+            },
+          ]
+        : [];
+    return send({
+      issues,
+      issue_count: issues.length,
+      total_sources: 1,
+      unchecked_sources: imageCheck ? 0 : 1,
+      last_checked_at: imageCheck?.checked_at ?? null,
+    });
+  }
   if (url.pathname === "/rest/v1/rpc/management_user_directory") {
     if (
       account?.account_status !== "active" ||

@@ -725,6 +725,34 @@
     --mgmt-toolbar-split: 0.8125rem;
   }
 }
+
+/* Reserve the full controls track when both CEO counters are present. */
+@media (min-width: 1200px) {
+  :root[data-appearance-version="2"]
+    .mgmt-topbar__end:has(> .mgmt-topbar__lang-btn) {
+    min-inline-size: max-content;
+
+    .mgmt-topbar__controls {
+      min-inline-size: max-content;
+    }
+  }
+}
+@media (min-width: 1200px) and (max-width: 1319px) {
+  :root[data-appearance-version="2"]
+    .mgmt-topbar:has(.mgmt-topbar__end > .mgmt-topbar__lang-btn) {
+    .mgmt-topbar__subtitle {
+      display: none;
+    }
+    .mgmt-topbar__breadcrumb-list {
+      flex-wrap: nowrap;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .mgmt-topbar__breadcrumb-item:not(:first-child) {
+      display: none;
+    }
+  }
+}
 @media (min-width: 1440px) {
   :root[data-appearance-version="2"] {
     .mgmt-topbar__control-group--work,

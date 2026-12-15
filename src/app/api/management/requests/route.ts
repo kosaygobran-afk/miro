@@ -19,9 +19,11 @@ const REQUEST_STATUSES = [
   "spam",
 ] as const;
 
+const OPEN_STATUSES = ["new", "in_progress", "waiting_customer"] as const;
+
 const listQuerySchema = z.object({
   status: z
-    .enum(["all", ...REQUEST_STATUSES])
+    .enum(["all", "open", ...REQUEST_STATUSES])
     .optional()
     .default("all"),
   stale: z.enum(["true", "false"]).optional(),
@@ -99,6 +101,21 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("view") === "open-count") {
+    const { count, error } = await auth.admin
+      .from("service_requests")
+      .select("id", { head: true, count: "exact" })
+      .in("status", OPEN_STATUSES);
+    if (error || count === null)
+      return errorResponse("Request count unavailable", 503);
+    return NextResponse.json(
+      { totalCount: count },
+      {
+        headers: { "Cache-Control": "private, no-store" },
+      },
+    );
+  }
+
   const parsed = listQuerySchema.safeParse({
     ...Object.fromEntries(searchParams),
     status: searchParams.get("status") ?? undefined,
@@ -139,9 +156,11 @@ export async function GET(request: Request) {
     `,
       { count: "exact" },
     )
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false });
 
-  if (status !== "all") query = query.eq("status", status);
+  if (status === "open") query = query.in("status", OPEN_STATUSES);
+  else if (status !== "all") query = query.eq("status", status);
   if (stale === "true")
     query = query
       .eq("status", "new")
@@ -185,6 +204,8 @@ export async function GET(request: Request) {
 
   const { data, error, count } = await query.range(offset, offset + limit - 1);
   if (error) return mapPostgresError(error);
+  if (status === "open" && count === null)
+    return errorResponse("Request count unavailable", 503);
 
   const rows = (data ?? []) as unknown as ServiceRequestRow[];
 

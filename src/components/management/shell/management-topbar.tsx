@@ -25,6 +25,7 @@ import {
 import { IconAction, IconLink } from "../ui/icon-action";
 import { AccountMenu } from "./account-menu";
 import { CatalogImageAlerts } from "./catalog-image-alerts";
+import { RequestMessages } from "./request-messages";
 import { WorkspaceDisplay, WorkspaceTools } from "./workspace-tools";
 
 import { NavigationThemeSelector } from "@/components/layout/navigation-theme-selector";
@@ -40,6 +41,7 @@ function readTextMotion() {
 export type ManagementTopbarProps = {
   locale: Locale;
   role: AppRole;
+  userId: string;
   userName: string;
   userEmail: string;
   /** Opens the mobile navigation drawer. Only rendered under lg screens. */
@@ -55,6 +57,7 @@ export type ManagementTopbarProps = {
 export function ManagementTopbar({
   locale,
   role,
+  userId,
   userName,
   userEmail,
   onOpenNav,
@@ -387,7 +390,14 @@ export function ManagementTopbar({
         {role === "ceo" ? (
           <>
             {languageButton}
-            <CatalogImageAlerts locale={locale} />
+            <CatalogImageAlerts locale={locale} pathname={pathname} />
+            <RequestMessages
+              key={userId}
+              locale={locale}
+              pathname={pathname}
+              selfId={userId}
+              selfName={userName}
+            />
           </>
         ) : null}
         <AccountMenu
