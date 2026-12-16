@@ -925,8 +925,6 @@
   :is(.sf-hover-preview-image, .sf-hover-preview-image-stage img) {
   border-radius: 0.85rem;
 }
-/* The enhanced stage already owns a subtle 0.9rem border frame in
-   product-preview-refinement.css; it stays as the popup's own shell. */
 
 :root[data-appearance-version="2"]
   .sf-hover-preview-thumbnail

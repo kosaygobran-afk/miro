@@ -4124,12 +4124,13 @@
   .sf-hover-preview-toolbar .sf-hover-preview-close,
   .sf-hover-preview-toolbar .sf-image-magnifier-toggle,
   .sf-hover-preview-gallery .sf-hover-preview-arrow {
-    border-color: transparent;
-    background: transparent;
-    color: var(--muted-foreground);
+    border: 1px solid var(--border-subtle);
+    background: var(--surface);
+    color: var(--foreground);
     box-shadow: none;
 
     &:is(:hover, :focus-visible, [aria-pressed="true"]) {
+      border-color: var(--accent-text);
       background: var(--surface-hover);
       color: var(--accent-text);
     }
@@ -4422,13 +4423,82 @@
     text-align: start;
     overflow-wrap: anywhere;
   }
+  /* One uninterrupted photo surface. Navigation uses its own row so
+     neither the image nor the magnifying lens sits behind an arrow. */
   .sf-hover-preview-details > .sf-hover-preview-gallery {
-    height: clamp(10rem, 32dvh, 14rem);
+    --magnifier-media-inset: 0px;
+    container-type: inline-size;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    grid-template-rows: auto;
+    gap: 0.25rem;
+    height: auto;
     max-height: none;
     margin-block-end: 1rem;
-    padding: 0.5rem;
-    border: var(--preview-rule);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .sf-hover-preview-details .sf-hover-preview-gallery .sf-hover-preview-media {
+    grid-area: 1 / 1 / 2 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 0;
+    height: auto;
+    background: transparent;
+  }
+  .sf-hover-preview-details
+    .sf-hover-preview-gallery
+    .sf-hover-preview-image-stage {
+    grid-column: 1 / -1;
+    block-size: min(100cqi, clamp(10rem, 42dvh, 24rem));
+    border: 0;
     border-radius: 0.85rem;
+    background: transparent;
+  }
+  .sf-hover-preview-gallery[data-multiple-images]
+    .sf-hover-preview-image-stage {
+    max-block-size: min(36dvh, 19.5rem);
+  }
+  .sf-hover-preview-image-stage .sf-product-image-fit {
+    container-type: size;
+  }
+  .sf-hover-preview-image-stage .sf-product-image-fit > img {
+    /* Preserve the bitmap corners, including on tall photos and the zoom copy. */
+    width: min(100%, 100cqh * var(--preview-photo-ratio, 1)) !important;
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-image-tools {
+    margin-block-start: 0.25rem;
+    gap: 0;
+    &:empty {
+      display: none;
+    }
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-count {
+    color: var(--foreground);
+    font-size: 0.8125rem;
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-arrow {
+    grid-row: 2;
+    align-self: start;
+    margin-block-start: 5px;
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-thumbnails {
+    grid-row: 2;
+    grid-column: 2;
+    flex-direction: row;
+    justify-content: safe center;
+    overflow: auto hidden;
+    max-height: none;
+    scrollbar-gutter: auto;
+    padding: 0.25rem 0.25rem 0.75rem;
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-thumbnail {
+    flex: 0 0 46px;
+    width: 46px;
+    height: 46px;
+  }
+  .sf-hover-preview-gallery .sf-hover-preview-thumbnail[data-active] {
+    border: 2px solid var(--accent-text);
     background: var(--surface-muted);
   }
   .sf-preview-information {
@@ -4439,9 +4509,9 @@
   .sf-preview-information .sf-hover-preview-price {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: start;
-    gap: 0.45rem 0.7rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
     min-height: 0;
     margin: 0;
     padding: 0;
@@ -4452,11 +4522,22 @@
       font-size: 1.65rem;
       letter-spacing: -0.025em;
     }
-    .sf-hover-preview-tax {
-      flex: 1 0 100%;
+    .sf-price-display__amount:not(:has(.sf-money)) {
+      flex-basis: 100%;
     }
+    .sf-price-display__amount:not(:has(.sf-money)) > strong {
+      font-size: 0.9375rem;
+      line-height: 1.5;
+    }
+    .sf-hover-preview-tax,
     .sf-hover-preview-promotion {
+      order: 1;
+      flex: 1 0 100%;
       align-items: center;
+    }
+    .sf-preview-price-note {
+      color: var(--muted-foreground);
+      font-size: 0.8125rem;
     }
     /* The inline-flex currency wrapper interrupts decorations inherited from del. */
     .sf-hover-preview-compare-at .sf-money > span {
@@ -4499,6 +4580,31 @@
   }
   .sf-variant-fieldset legend {
     margin: 0 0 0.45rem;
+  }
+  .sf-preview-information .sf-variant-chips {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sf-preview-information .sf-variant-chip {
+    padding: 0.625rem;
+    gap: 0.25rem 0.45rem;
+  }
+  .sf-preview-information .sf-variant-chip-label:only-child {
+    grid-column: 1 / -1;
+
+    .sf-variant-chip {
+      grid-template-columns: auto minmax(0, 1fr) fit-content(45%);
+      grid-template-rows: auto auto;
+      min-block-size: 3.5rem;
+      align-content: center;
+    }
+    :is(.sf-variant-name, .sf-variant-stock) {
+      grid-column-end: 3;
+    }
+    .sf-variant-price-diff {
+      grid-area: 1 / 3 / 3;
+      align-self: center;
+    }
   }
   .sf-preview-information .sf-hover-preview-description {
     margin: 0;
@@ -4550,6 +4656,7 @@
   }
   .sf-hover-preview-footer {
     justify-content: end;
+    align-items: stretch;
     gap: 0.6rem;
     min-height: 0;
     padding: 0.75rem var(--preview-inset);
@@ -4588,43 +4695,29 @@
 
     .sf-hover-preview-details {
       display: grid;
-      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-content: start;
       align-items: start;
-      column-gap: 1.25rem;
+      gap: 0 1.25rem;
     }
     .sf-hover-preview-title {
       grid-column: 1 / -1;
-      padding-block: 1rem;
+      padding-block: 0.75rem;
     }
     .sf-hover-preview-details > .sf-hover-preview-gallery {
-      position: sticky;
-      top: 0.5rem;
-      height: clamp(10rem, 36dvh, 20rem);
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: minmax(0, 1fr);
+      margin: 0;
     }
-    .sf-hover-preview-gallery[data-multiple-images] {
-      grid-template-rows: minmax(0, 1fr) 64px;
-    }
-    .sf-hover-preview-media {
-      grid-row: 1;
-    }
-    .sf-hover-preview-thumbnails {
-      grid-row: 2;
-      flex-direction: row;
-      overflow: auto hidden;
-      scrollbar-gutter: auto;
-      padding: 2px 0.25rem 0.7rem;
-    }
-    .sf-hover-preview-thumbnail {
-      flex: 0 0 46px;
-      width: 46px;
-      height: 46px;
+    @media (min-height: 640px) {
+      .sf-hover-preview-gallery {
+        position: sticky;
+        top: 0.5rem;
+      }
     }
     .sf-hover-preview-footer > * {
-      /* Two buttons fill the information column and share its reading edges. */
-      flex: 0 1 calc((100% - 1.25rem) * 0.27 - 0.3rem);
+      flex: 0 1 calc((100% - 1.25rem) / 4 - 0.3rem);
+    }
+    .sf-hover-preview-footer > :only-child {
+      flex-basis: calc((100% - 1.25rem) / 2);
     }
   }
 }

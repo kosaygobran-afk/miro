@@ -73,6 +73,20 @@ for (const locale of ["en", "he"] as const) {
         const imageBox = (await mainImage.boundingBox())!;
         expect(imageBox.width).toBeGreaterThan(40);
         expect(imageBox.height).toBeGreaterThan(40);
+        const stage = preview.locator(".sf-hover-preview-image-stage");
+        const stageBox = (await stage.boundingBox())!;
+        const galleryBox = (await preview
+          .locator(".sf-hover-preview-gallery")
+          .boundingBox())!;
+        expect(stageBox.width).toBeCloseTo(galleryBox.width, 0);
+        await expect(stage).toHaveCSS("border-top-width", "0px");
+        // A portrait or landscape photo fills one axis without cropping the other.
+        expect(
+          Math.max(
+            imageBox.width / stageBox.width,
+            imageBox.height / stageBox.height,
+          ),
+        ).toBeCloseTo(1, 2);
         if (process.env.PRODUCT_WIDGETS_PATH) expect(count).toBeGreaterThan(1);
         if (count > 1) {
           await expect(thumbnails.first()).toHaveAttribute(
@@ -85,7 +99,7 @@ for (const locale of ["en", "he"] as const) {
               .querySelector(".sf-product-image-fit, .sf-product-visual")!
               .getBoundingClientRect();
             const arrows = Array.from(
-              media.querySelectorAll(".sf-hover-preview-arrow"),
+              element.querySelectorAll(".sf-hover-preview-arrow"),
               (node) => node.getBoundingClientRect(),
             );
             const counter = media
@@ -100,16 +114,20 @@ for (const locale of ["en", "he"] as const) {
             const picker = element.querySelector<HTMLElement>(
               ".sf-hover-preview-thumbnails",
             )!;
+            const first = picker.firstElementChild!.getBoundingClientRect();
+            const strip = picker.getBoundingClientRect();
             return {
+              arrowCount: arrows.length,
               centered: arrows.every(
                 (box) =>
                   Math.abs(
-                    box.top + box.height / 2 - image.top - image.height / 2,
+                    box.top + box.height / 2 - first.top - first.height / 2,
                   ) < 1,
               ),
               separate: arrows.every(
                 (box) =>
-                  box.right <= image.left + 1 || box.left >= image.right - 1,
+                  box.top >= image.bottom &&
+                  (box.right <= strip.left + 1 || box.left >= strip.right - 1),
               ),
               counterBelow: counter.top >= image.bottom - 1,
               closeSeparate: close.bottom + 4 <= gallery.top,
@@ -120,6 +138,7 @@ for (const locale of ["en", "he"] as const) {
             };
           });
           expect(geometry).toEqual({
+            arrowCount: 2,
             centered: true,
             separate: true,
             counterBelow: true,
@@ -168,6 +187,9 @@ for (const locale of ["en", "he"] as const) {
             "true",
           );
         } else {
+          await expect(
+            preview.locator(".sf-hover-preview-count, .sf-hover-preview-arrow"),
+          ).toHaveCount(0);
           test.info().annotations.push({
             type: "catalog",
             description:

@@ -605,6 +605,29 @@ export function ProductHoverPreview({
     </div>
   ) : null;
   const Information = enhanced ? "div" : Fragment;
+  const galleryArrows =
+    allImages.length > 1 ? (
+      <>
+        <button
+          type="button"
+          className="sf-hover-preview-arrow sf-hover-preview-arrow-previous"
+          onClickCapture={playGalleryArrowFeedback}
+          onClick={showPreviousImage}
+          aria-label={locale === "he" ? "התמונה הקודמת" : "Previous image"}
+        >
+          <PreviousArrow size={20} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="sf-hover-preview-arrow sf-hover-preview-arrow-next"
+          onClickCapture={playGalleryArrowFeedback}
+          onClick={showNextImage}
+          aria-label={locale === "he" ? "התמונה הבאה" : "Next image"}
+        >
+          <NextArrow size={20} aria-hidden="true" />
+        </button>
+      </>
+    ) : null;
   const gallery = (
     <div
       className="sf-hover-preview-gallery"
@@ -655,7 +678,25 @@ export function ProductHoverPreview({
           ))}
         </div>
       ) : null}
-      <div id={imageId} className="sf-hover-preview-media">
+      <div
+        id={imageId}
+        className="sf-hover-preview-media"
+        onLoadCapture={(event) => {
+          // Responsive images can have a density-corrected intrinsic size
+          // smaller than the stage. Fit each decoded layer by its own ratio.
+          const image = event.target;
+          if (
+            enhanced &&
+            image instanceof HTMLImageElement &&
+            image.naturalHeight
+          ) {
+            image.style.setProperty(
+              "--preview-photo-ratio",
+              String(image.naturalWidth / image.naturalHeight),
+            );
+          }
+        }}
+      >
         {enhanced ? (
           <ProductImageMagnifier
             key={product.id}
@@ -665,7 +706,7 @@ export function ProductHoverPreview({
             alt={imageAlt}
             locale={locale}
             active={phase === "open"}
-            counter={imageCounter}
+            counter={allImages.length > 1 ? imageCounter : null}
             togglePortalTarget={magnifierSlot}
           />
         ) : (
@@ -679,30 +720,10 @@ export function ProductHoverPreview({
             className="sf-hover-preview-image"
           />
         )}
-        {allImages.length > 1 ? (
-          <>
-            <button
-              type="button"
-              className="sf-hover-preview-arrow sf-hover-preview-arrow-previous"
-              onClickCapture={playGalleryArrowFeedback}
-              onClick={showPreviousImage}
-              aria-label={locale === "he" ? "התמונה הקודמת" : "Previous image"}
-            >
-              <PreviousArrow size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="sf-hover-preview-arrow sf-hover-preview-arrow-next"
-              onClickCapture={playGalleryArrowFeedback}
-              onClick={showNextImage}
-              aria-label={locale === "he" ? "התמונה הבאה" : "Next image"}
-            >
-              <NextArrow size={20} aria-hidden="true" />
-            </button>
-          </>
-        ) : null}
+        {!enhanced && galleryArrows}
         {!enhanced ? imageCounter : null}
       </div>
+      {enhanced && galleryArrows}
     </div>
   );
 
@@ -884,7 +905,11 @@ export function ProductHoverPreview({
                     unconfirmed={product.availabilityUnconfirmed}
                   />
                 )}
-                {effectivePrice === null ? <span>{copy.demoPrice}</span> : null}
+                {effectivePrice === null && (
+                  <span className="sf-preview-price-note">
+                    {copy.demoPrice}
+                  </span>
+                )}
               </div>
 
               {enhanced && badges}

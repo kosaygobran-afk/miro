@@ -132,8 +132,14 @@ for (const locale of ["en", "he"] as const) {
         await grid.evaluate((node) => getComputedStyle(node).display),
       ).toBe("grid");
       const staticWidth = (await cards.first().boundingBox())!.width;
-      // The native cards retain their responsive width, rather than the abandoned 248px frame.
-      expect(staticWidth).toBeGreaterThan(250);
+      // At 390px two cards fit, each with four 44px actions and two borders.
+      if (width === 390) {
+        expect(staticWidth).toBeGreaterThanOrEqual(4 * 44 + 2);
+        const gridWidth = (await grid.boundingBox())!.width;
+        expect(staticWidth * 2 + 8).toBeCloseTo(gridWidth, 0);
+      } else {
+        expect(staticWidth).toBeGreaterThan(250);
+      }
       const rail = page
         .locator(
           '.sf-moving-rail-segment:not([aria-hidden="true"]) .sf-moving-rail-card-shell',

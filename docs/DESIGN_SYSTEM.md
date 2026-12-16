@@ -62,7 +62,7 @@ The storefront rail shares the Categories section’s compact inset. Match the c
 
 ## Compact product options — 2026-11-27
 
-Version 2 uses the same compact, wrapping variant tiles on the product page and in quick preview. Two choices fit the 320px preview, and a single choice keeps its compact width. Place the price on its own line at the reading end. Preserve the swatch, readable name and stock at the reading start, native radio controls, a visible selected state and focus outline, and at least 48px of target height. Allow long labels and prices to wrap within the tile.
+Version 2 uses compact, wrapping variant tiles on the product page and in quick preview. Two choices fit the 320px preview with the price on its own line at the reading end. A single option spans the preview information column with its price opposite the name and stock. On the product page it keeps its compact width. Preserve the swatch, readable name and stock at the reading start, native radio controls, a visible selected state and focus outline, and at least 48px of target height. Allow long labels and prices to wrap within the tile.
 
 ## Store category grid — 2026-11-27
 
@@ -96,11 +96,13 @@ Version 2 product cards stack the category, title and gray brand/model text at t
 
 Use the existing Heebo typeface. Scale the bold title and smaller brand/model text with card width, using a slightly heavier weight for the brand. Brand and model retain independent text direction and their full native titles. They share one line where space permits and may wrap to a second line. The full values remain available in quick preview and on the product page.
 
-## Full product quick-preview layout — 2026-11-24
+## Full product quick-preview layout — 2026-12-16
 
 Version 2 uses the category path in the toolbar and a single scrollable region for the complete product. The title leads. At 900px and wider an explicitly opened preview expands to 46rem and places the gallery alongside the information column. On narrower screens the gallery scrolls with the product text. Opening the eye control by keyboard uses the same layout as clicking it. Previews that share space with the original card actions keep the compact width. The footer stays reachable with the cart and product page as labeled actions.
 
-Present the current and previous price together with the discount. Follow with VAT, stock, promotional badges and product options. Group SKU, barcode, brand, model, warranty and catalog specifications under the localized specifications heading. Labels and values share column anchors, including the brand. Preserve LTR identifiers and currency amounts, wrapping for long text and native vertical scrolling. Opening the toolbar magnifier from the bottom of the sheet reveals its image.
+Use the same frameless gallery for every product card, including rails and saved products. The photo fills the available width or height at its natural aspect ratio, even when the browser reports a smaller intrinsic size on a high-density display. Keep the rounded bitmap corners and unobstructed zoom lens. Only show the count, thumbnails and navigation arrows for multiple images. Place the arrows at the ends of the scrollable thumbnail row below the photo. Keep the zoom and close buttons together in the toolbar.
+
+Align the price and stock at opposite ends when they fit. Keep the previous price and discount with the current price, followed by VAT, promotional badges and product options. Group SKU, barcode, brand, model, warranty and catalog specifications under the localized specifications heading. Labels and values share column anchors, including the brand. Preserve LTR identifiers and currency amounts, wrapping for long text and native vertical scrolling. Opening the toolbar magnifier from the bottom of the sheet reveals its image.
 
 Keep the option name and stock text together beside the swatch at the locale’s reading edge. Apply automatic direction to the name itself so a Latin SKU stays readable in a Hebrew preview and a Hebrew fallback name aligns correctly in English. Confirmed zero stock reads “Out of stock” or “אזל מהמלאי” in both the preview status and the option tile. Reference products with unconfirmed quantities show the localized availability-on-request label.
 

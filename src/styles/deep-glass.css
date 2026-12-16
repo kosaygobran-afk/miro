@@ -50,12 +50,7 @@
 
   /* Remove legacy blue-gray studio highlights from the media backplates only.
      Product bitmaps, lens overlays, fitting and clipping remain untouched. */
-  :is(
-    .sf-product-media,
-    .sf-moving-rail-media,
-    .sf-hover-preview-media,
-    .sf-main-image
-  ) {
+  :is(.sf-product-media, .sf-moving-rail-media, .sf-main-image) {
     background: radial-gradient(
       ellipse at 50% 65%,
       var(--surface-hover),

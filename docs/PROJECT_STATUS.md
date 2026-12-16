@@ -1,5 +1,12 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Frameless product quick previews — 2026-12-16
+
+- Removed nested frames and the single-photo counter from the shared Version 2 popup. Each photo fills the available width or height without cropping. The example image grew from 222 to 337 CSS pixels square at 1440px in WebKit at 2× density. Multiple images share a thumbnail row with directional arrows below the photo. Aligned the toolbar, price, stock, option tiles and footer actions in Hebrew and English. Version 1 retains its layout.
+- Passed `npm run lint`, `npm run typecheck`, `npm run test:unit` (554), `npm run scan:secrets`, scoped Prettier, `git diff --check` and an isolated `NEXT_PUBLIC_SITE_URL=https://miro.example npm run build` (Next.js 16.4.6, 180 pages). Next warned about the second lockfile in the temporary build copy.
+- Ran focused Playwright tests in product-card-widgets, product-image-magnifier, product-preview-identifiers and product-preview-styles. The first run passed 39 of 41. The two 390px checks assumed a wide single card. Updated them to verify the existing two-column grid, gap and four 44px targets per card. Both passed with nine additional zoom, keyboard, touch and phone checks. Four gallery checks passed again after extending the single-photo assertions.
+- Browser checks covered featured products, grid, list, search, wishlist, category and related products in Hebrew WebKit and English Chromium. Eight scoped axe scans passed across single and multiple images, two languages and two widths. [Local captures](../test-results/preview-design/) are excluded from source control. QA owns physical-device and bilingual screen-reader acceptance. Release operations owns rollout. No new legal copy or personal data collection.
+
 ## Storefront category bars and public headings — 2026-12-16
 
 - Aligned the Version 2 result count and subcategory heading with their labels. Search, sort and view controls now fill the row in reading order. The shared scrollbar and step buttons stay visible whenever the labels overflow. Rows that fit reclaim the space. The unfiltered Collection bar measured 84px at 1440px and 116px at 390px, down from 110px and 158px. Removed decorative heading rules and increased the text inset in public search and customer fields.
