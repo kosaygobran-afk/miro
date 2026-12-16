@@ -1,5 +1,12 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Storefront category bars and public headings — 2026-12-16
+
+- Aligned the Version 2 result count and subcategory heading with their labels. Search, sort and view controls now fill the row in reading order. The shared scrollbar and step buttons stay visible whenever the labels overflow. Rows that fit reclaim the space. The unfiltered Collection bar measured 84px at 1440px and 116px at 390px, down from 110px and 158px. Removed decorative heading rules and increased the text inset in public search and customer fields.
+- Passed `npm run lint`, `npm run typecheck`, `npm run test:unit` (554), `npm run scan:secrets`, scoped Prettier, `git diff --check` and an isolated `NEXT_PUBLIC_SITE_URL=https://miro.example npm run build` with Next.js 16.4.6 and Node 24.13.0. The build generated 180 pages. The nested checkout produced a workspace root warning.
+- Ran `playwright test tests/category-headline-rails.spec.ts tests/storefront-navbar-search.spec.ts --workers=1` against localhost in Chromium. All 11 passed. Both bilingual rail cases also passed in desktop WebKit. The swipe case uses Chromium touch input. One Hebrew child navigation assertion timed out during concurrent verification and passed three consecutive reruns and the final suite. Browser checks across 48 width, language and engine combinations from 320 to 1920px found no page overflow. Eight scoped axe scans passed. Checked the corrected English search placeholder at 320px and 1200px in both browsers.
+- QA owns physical-device and bilingual screen-reader acceptance. The owner requested browser-only review. Release operations owns production rollout. This presentation change introduces no new data collection or legal copy.
+
 ## CEO business identity and integrations — 2026-12-15
 
 - Put the bilingual identity editor first on `/[locale]/admin/integrations` so a CEO can reach the business details without scrolling past payments. Registration, address, contact and document defaults now have distinct groups. The summary reflects edits, while the separate Documents link uses saved details. Show the revision, validation, draft state and save feedback together. Preserve the revision check, partial writes and mandatory reread after an uncertain result. Admins see translated values and address fields in place of raw JSON.

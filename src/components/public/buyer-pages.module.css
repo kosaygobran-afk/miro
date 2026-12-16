@@ -26,21 +26,11 @@
 }
 
 .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
+  margin: 0;
   font-size: 0.8rem;
   line-height: 1.5;
   font-weight: 700;
   color: var(--accent-text);
-}
-
-.eyebrow::before {
-  content: "";
-  inline-size: 1.8rem;
-  block-size: 2px;
-  background: currentColor;
-  flex: none;
 }
 
 .heroCopy :is(h1, h2) {

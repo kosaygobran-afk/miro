@@ -20,7 +20,7 @@ async function checkScrolling(page: Page, viewport: Locator, rtl: boolean) {
   await page.mouse.move(0, 0);
   await expect(shell).toHaveCSS("border-top-width", "0px");
   await expect(controls).toHaveCSS("border-top-width", "0px");
-  await expect(controls).toHaveCSS("opacity", "0");
+  await expect(controls).toHaveCSS("opacity", "1");
   const offset = () =>
     viewport.evaluate((element) => Math.abs(element.scrollLeft));
 
@@ -31,26 +31,15 @@ async function checkScrolling(page: Page, viewport: Locator, rtl: boolean) {
   await expect.poll(offset).toBe(0);
   await slider.blur();
 
-  await viewport.hover();
-  await expect(controls).toHaveCSS("opacity", "1");
-  await page.mouse.move(0, 0);
-  await expect(controls).toHaveCSS("opacity", "0");
-  await viewport.hover();
-
+  await expect(controls).toHaveCSS("pointer-events", "auto");
   const steps = controls.getByRole("button");
-  if (
-    !(await viewport.evaluate((node) =>
-      node.classList.contains("sf-subcategory-rail"),
-    ))
-  ) {
-    await expect(steps).toHaveCount(2);
-    await expect(steps.first()).toBeDisabled();
-    await steps.last().click();
-    await expect.poll(offset).toBeGreaterThan(30);
-    await steps.first().click();
-    await expect.poll(offset).toBeLessThanOrEqual(1);
-    await expect(steps.first()).toBeDisabled();
-  }
+  await expect(steps).toHaveCount(2);
+  await expect(steps.first()).toBeDisabled();
+  await steps.last().click();
+  await expect.poll(offset).toBeGreaterThan(30);
+  await steps.first().click();
+  await expect.poll(offset).toBeLessThanOrEqual(1);
+  await expect(steps.first()).toBeDisabled();
 
   await slider.click();
   await expect.poll(offset).toBeGreaterThan(30);
@@ -84,7 +73,7 @@ for (const locale of ["en", "he"] as const) {
   test(`${locale}: collection and category headlines support dragging, scrolling and normal activation`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.route("**/api/track", (route) => route.fulfill({ status: 204 }));
     await page.goto(`/${locale}`);
     await expect(page.locator("html")).toHaveAttribute(
@@ -95,6 +84,39 @@ for (const locale of ["en", "he"] as const) {
     const startPage = page.url();
 
     const filters = page.locator(".sf-category-filters");
+    const band = page.locator(".sf-catalog-category-band");
+    const summary = band.getByRole("status");
+    const first = filters.getByRole("button").first();
+    const centerY = async (element: Locator) => {
+      const box = (await element.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+    expect(
+      Math.abs((await centerY(summary)) - (await centerY(first))),
+    ).toBeLessThan(2);
+    const toolbar = page.locator(".sf-catalog-toolbar");
+    expect((await toolbar.boundingBox())!.width).toBeCloseTo(
+      (await band.boundingBox())!.width,
+      0,
+    );
+    const search = (await toolbar.getByRole("searchbox").boundingBox())!;
+    const sort = (await toolbar.getByRole("combobox").boundingBox())!;
+    const grid = (await toolbar.getByRole("button").first().boundingBox())!;
+    const direction = locale === "he" ? -1 : 1;
+    expect(direction * (sort.x - search.x)).toBeGreaterThan(0);
+    expect(direction * (grid.x - sort.x)).toBeGreaterThan(0);
+
+    // A short catalog should reclaim the entire scrollbar row.
+    const shortCatalog = await page.addStyleTag({
+      content:
+        ".sf-category-filters button:nth-child(n+3) { display: none !important; }",
+    });
+    await expect(band.getByRole("slider")).toHaveCount(0);
+    expect((await band.boundingBox())!.height).toBeLessThanOrEqual(64);
+    await shortCatalog.evaluate((style) => {
+      style.parentNode?.removeChild(style);
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
     await checkScrolling(page, filters, locale === "he");
     await expect(filters.getByRole("button").first()).toHaveAttribute(
       "aria-pressed",
@@ -159,7 +181,7 @@ test("a phone can swipe the collection headlines and the scrollbar follows", asy
     await viewport.scrollIntoViewIfNeeded();
     const controls = viewport.locator("..").locator(".sf-headline-controls");
     const slider = controls.getByRole("slider");
-    await expect(controls).toHaveCSS("opacity", "0");
+    await expect(controls).toHaveCSS("opacity", "1");
     const box = (await viewport.boundingBox())!;
     const x = Math.round(box.x + box.width * 0.75);
     const y = Math.round(box.y + box.height / 2);
@@ -186,7 +208,6 @@ test("a phone can swipe the collection headlines and the scrollbar follows", asy
       "aria-pressed",
       "true",
     );
-    await expect(controls).toHaveCSS("opacity", "0");
   } finally {
     await context.close();
   }

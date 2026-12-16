@@ -38,6 +38,7 @@
   background: var(--surface);
   color: var(--foreground);
   padding-block: 0.75rem;
+  padding-inline-start: 1rem;
   transition: border-color var(--motion-button-duration) var(--motion-easing);
 }
 :root[data-appearance-version="2"]:not(
@@ -573,7 +574,6 @@
       .sf-hero-actions,
       .experience-hero .experience-actions,
       .sf-hero .sf-eyebrow,
-      .sf-store-eyebrow,
       .experience-hero .experience-overline
     ) {
     justify-content: center;

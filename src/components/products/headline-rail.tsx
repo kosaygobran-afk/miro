@@ -1,11 +1,11 @@
 "use client";
 
 import {
-  useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type ComponentPropsWithoutRef,
+  type KeyboardEvent,
   type RefObject,
   type CSSProperties,
 } from "react";
@@ -15,12 +15,12 @@ import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 
 type HeadlineRailProps = ComponentPropsWithoutRef<"div"> & {
   enhanced: boolean;
-  stepLabels?: readonly [string, string];
+  stepLabels: readonly [string, string];
   scrollLabel: string;
   viewportRef?: RefObject<HTMLDivElement | null>;
 };
 
-/** Share an on-demand scrollbar across the storefront's headline rows. */
+/** Keep the scrollbar visible for as long as the labels overflow. */
 export function HeadlineRail({
   enhanced,
   scrollLabel,
@@ -32,7 +32,6 @@ export function HeadlineRail({
 }: HeadlineRailProps) {
   const localRef = useRef<HTMLDivElement>(null);
   const viewport = viewportRef ?? localRef;
-  const shellRef = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const reduced = useReducedMotion();
@@ -43,36 +42,6 @@ export function HeadlineRail({
     available: overflowing,
     autoplay: false,
   });
-
-  useEffect(() => {
-    const shell = shellRef.current;
-    const node = viewport.current;
-    if (!overflowing || !shell || !node) return;
-
-    let hideTimer: number | undefined;
-    const reveal = () => {
-      shell.setAttribute("data-touch-revealed", "");
-      window.clearTimeout(hideTimer);
-      hideTimer = window.setTimeout(() => {
-        shell.removeAttribute("data-touch-revealed");
-      }, 2500);
-    };
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || event.pointerType === "pen")
-        reveal();
-    };
-    const onScroll = () => {
-      if (shell.hasAttribute("data-touch-revealed")) reveal();
-    };
-    shell.addEventListener("pointerdown", onPointerDown);
-    node.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      shell.removeEventListener("pointerdown", onPointerDown);
-      node.removeEventListener("scroll", onScroll);
-      window.clearTimeout(hideTimer);
-      shell.removeAttribute("data-touch-revealed");
-    };
-  }, [overflowing, viewport]);
 
   useLayoutEffect(() => {
     const node = viewport.current;
@@ -132,6 +101,13 @@ export function HeadlineRail({
     });
   }
 
+  function handleStepKey(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+    pageBy((event.key === "ArrowLeft") === rtl ? 1 : -1);
+  }
+
   const content = (
     <div
       {...props}
@@ -146,24 +122,19 @@ export function HeadlineRail({
   if (!enhanced) return content;
 
   return (
-    <div
-      className="sf-headline-shell"
-      data-overflow={overflowing || undefined}
-      ref={shellRef}
-    >
+    <div className="sf-headline-shell" data-overflow={overflowing || undefined}>
       {content}
       {overflowing && (
         <div className="sf-headline-controls">
-          {stepLabels && (
-            <button
-              ref={previous}
-              type="button"
-              aria-label={stepLabels[0]}
-              onClick={() => pageBy(-1)}
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-          )}
+          <button
+            ref={previous}
+            type="button"
+            aria-label={stepLabels[0]}
+            onKeyDown={handleStepKey}
+            onClick={() => pageBy(-1)}
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
           <input
             ref={slider}
             className="sf-headline-slider"
@@ -188,16 +159,15 @@ export function HeadlineRail({
               });
             }}
           />
-          {stepLabels && (
-            <button
-              ref={next}
-              type="button"
-              aria-label={stepLabels[1]}
-              onClick={() => pageBy(1)}
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          )}
+          <button
+            ref={next}
+            type="button"
+            aria-label={stepLabels[1]}
+            onKeyDown={handleStepKey}
+            onClick={() => pageBy(1)}
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
     </div>

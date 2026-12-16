@@ -51,6 +51,7 @@ export function SubcategoryBar({
   const [overflow, setOverflow] = useState({ start: false, end: false });
 
   const measure = useCallback(() => {
+    if (enhanced) return;
     const rail = railRef.current;
     if (!rail) return;
     const max = rail.scrollWidth - rail.clientWidth;
@@ -66,9 +67,10 @@ export function SubcategoryBar({
     setOverflow((prev) =>
       prev.start === start && prev.end === end ? prev : { start, end },
     );
-  }, [isRtl]);
+  }, [enhanced, isRtl]);
 
   useLayoutEffect(() => {
+    if (enhanced) return;
     measure();
     const rail = railRef.current;
     const links = linksRef.current;
@@ -137,9 +139,10 @@ export function SubcategoryBar({
           className="sf-subcategory-rail"
           viewportRef={railRef}
           enhanced={enhanced}
+          stepLabels={[scrollStartLabel, scrollEndLabel]}
           scrollLabel={isRtl ? "גלילת קטגוריות משנה" : "Scroll subcategories"}
-          data-fade-left={fadeLeft || undefined}
-          data-fade-right={fadeRight || undefined}
+          data-fade-left={(!enhanced && fadeLeft) || undefined}
+          data-fade-right={(!enhanced && fadeRight) || undefined}
         >
           <div className="sf-subcategory-links" ref={linksRef}>
             <Link
@@ -164,7 +167,7 @@ export function SubcategoryBar({
             ))}
           </div>
         </HeadlineRail>
-        {overflow.start && (
+        {!enhanced && overflow.start && (
           <button
             type="button"
             className="sf-subcategory-step"
@@ -188,7 +191,7 @@ export function SubcategoryBar({
             )}
           </button>
         )}
-        {overflow.end && (
+        {!enhanced && overflow.end && (
           <button
             type="button"
             className="sf-subcategory-step"
