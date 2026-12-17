@@ -42,6 +42,7 @@ import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source"
 import type { PromoBadge as StorePromoBadge } from "@/features/catalog/product-data";
 import { storefrontMerchandisingCopy as copy } from "./copy";
 import { CollectionSummary } from "../ui/collection-summary";
+import { RailList } from "./rail-list";
 import styles from "./storefront-merchandising.module.css";
 
 type RailItem = {
@@ -91,7 +92,7 @@ type ProductLookupResult = {
   } | null;
 };
 
-type BadgeType = {
+export type BadgeType = {
   id: string;
   key: string;
   label_he: string;
@@ -129,7 +130,7 @@ type Promotion = {
   updated_at: string;
 };
 
-type RailItemWithDetails = RailItem & {
+export type RailItemWithDetails = RailItem & {
   productBadges: ProductBadge[];
   promotion: Promotion | null;
 };
@@ -139,18 +140,18 @@ type BadgeForm = Partial<BadgeType> & {
 };
 
 const BADGE_SHAPES = [
-  { value: "tag", en: "Tag", he: "תג" },
-  { value: "burst", en: "Spotlight", he: "חותמת" },
-  { value: "ticket", en: "Ticket", he: "כרטיס" },
-  { value: "ribbon", en: "Ribbon", he: "סרט" },
-  { value: "hex", en: "Hexagon", he: "משושה" },
+  { value: "tag", tone: "sale", en: "Tag", he: "תג" },
+  { value: "burst", tone: "best", en: "Spotlight", he: "חותמת" },
+  { value: "ticket", tone: "new", en: "Ticket", he: "כרטיס" },
+  { value: "ribbon", tone: "hot", en: "Ribbon", he: "סרט" },
+  { value: "hex", tone: "limited", en: "Hexagon", he: "משושה" },
 ] as const;
 
 const BADGE_TONES = [
   { value: "sale", en: "Red", he: "אדום" },
   { value: "best", en: "Gold", he: "זהב" },
   { value: "new", en: "Green", he: "ירוק" },
-  { value: "hot", en: "Orange", he: "כתום" },
+  { value: "hot", en: "Blue", he: "כחול" },
   { value: "limited", en: "Violet", he: "סגול" },
 ] as const;
 
@@ -874,7 +875,7 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         iconHint: "השאירו ריק לשימוש באייקון ברירת המחדל של המדבקה.",
         livePreview: "תצוגה מקדימה חיה",
         previewHint: "כך הטקסט והאייקון משתלבים בכל שפה.",
-        shapeHint: "בחרו צורה — התוכן נשאר קריא בכל גודל.",
+        shapeHint: "בחרו צורה. את הצבע והסמל בוחרים בנפרד בהמשך.",
         sortOrder: "סדר",
         promoDescription: "המבצע יחושב על המחיר שנפתר עבור הלקוח והמוצר.",
         promoType: "סוג מבצע",
@@ -919,7 +920,7 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         iconHint: "Leave empty to use the badge's default icon.",
         livePreview: "Live preview",
         previewHint: "See how the label and icon fit in each language.",
-        shapeHint: "Choose a shape — the label stays readable at every size.",
+        shapeHint: "Choose a shape. Set the color and icon separately below.",
         sortOrder: "Order",
         promoDescription:
           "The promotion is calculated from the resolved customer and product price.",
@@ -1073,242 +1074,268 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
           he ? "הגדרות פס מוצרי החנות" : "Store product rail configuration"
         }
       >
-        <h2 id="rail-heading" className={styles.sectionTitle}>
-          {copy[locale].railSectionTitle}
-        </h2>
-        <p className={styles.sectionSubtitle}>
-          {copy[locale].railSectionSubtitle}
-        </p>
+        {enhanced && sortedRailItems.length > 0 ? (
+          <RailList
+            locale={locale}
+            items={sortedRailItems}
+            reordering={reordering}
+            move={moveRailItem}
+            toggle={toggleRailItemActive}
+            edit={openRailEditor}
+            promote={openPromotionEditor}
+            remove={setPendingDeleteRailItem}
+            removeBadge={removeBadgeFromRailItem}
+            getBadge={getBadgeType}
+            renderBadge={renderPreviewBadge}
+            formatPrice={formatPrice}
+          />
+        ) : (
+          <>
+            <h2 id="rail-heading" className={styles.sectionTitle}>
+              {copy[locale].railSectionTitle}
+            </h2>
+            <p className={styles.sectionSubtitle}>
+              {copy[locale].railSectionSubtitle}
+            </p>
 
-        <DataTable
-          caption={copy[locale].railTableCaption}
-          captionHidden
-          isEmpty={sortedRailItems.length === 0}
-          emptyState={
-            <EmptyState
-              icon={<Package size={20} />}
-              title={copy[locale].railEmptyTitle}
-              description={copy[locale].railEmptyDescription}
-              action={
-                <button
-                  type="button"
-                  className="mgmt-button mgmt-button--primary"
-                  onClick={() => setAddProductDialogOpen(true)}
-                >
-                  <Plus size={16} aria-hidden="true" />
-                  {copy[locale].addProduct}
-                </button>
-              }
-              compact
-            />
-          }
-          minWidth="72rem"
-          head={
-            <tr>
-              <th scope="col">{copy[locale].railColPosition}</th>
-              <th scope="col">{copy[locale].railColProduct}</th>
-              <th scope="col">{copy[locale].railColPrice}</th>
-              <th scope="col">{copy[locale].railColStatus}</th>
-              <th scope="col">{copy[locale].railColPromotion}</th>
-              <th scope="col">{copy[locale].railColBadges}</th>
-              <th scope="col">{copy[locale].railColSchedule}</th>
-              <th scope="col">{copy[locale].railColActions}</th>
-            </tr>
-          }
-        >
-          {sortedRailItems.map((item, index) => (
-            <tr key={item.id} className={styles.railRow}>
-              <td className={styles.positionCell}>
-                <span className={styles.positionControls}>
-                  <span className={styles.positionValue}>{index + 1}</span>
-                  <button
-                    type="button"
-                    className={styles.stepperButton}
-                    onClick={() => index > 0 && moveRailItem(item, -1)}
-                    aria-label={copy[locale].moveUp}
-                    disabled={index === 0 || reordering}
-                  >
-                    <ChevronUp size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.stepperButton}
-                    onClick={() =>
-                      index < sortedRailItems.length - 1 &&
-                      moveRailItem(item, 1)
-                    }
-                    aria-label={copy[locale].moveDown}
-                    disabled={
-                      index === sortedRailItems.length - 1 || reordering
-                    }
-                  >
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                </span>
-              </td>
-              <td>
-                <div className={styles.productCell}>
-                  {isAllowedProductImageSource(item.products?.image_url) && (
-                    <RevealImage
-                      src={item.products.image_url}
-                      alt=""
-                      width={52}
-                      height={52}
-                      unoptimized
-                      className={styles.productThumb}
-                      loading="lazy"
-                    />
-                  )}
-                  <div className={styles.productInfo}>
-                    <span className={styles.productName} dir="auto">
-                      {productName(item.products)}
-                    </span>
-                    <span className={styles.productMeta} dir="auto">
-                      {item.products?.slug}
-                    </span>
-                  </div>
-                </div>
-              </td>
-              <td>
-                <span className={styles.priceCell}>
-                  {item.products ? formatPrice(item.products.price) : "—"}
-                </span>
-              </td>
-              <td>
-                <StatusBadge
-                  status={
-                    item.products?.status === "active" ? "active" : "archived"
+            <DataTable
+              caption={copy[locale].railTableCaption}
+              captionHidden
+              isEmpty={sortedRailItems.length === 0}
+              emptyState={
+                <EmptyState
+                  icon={<Package size={20} />}
+                  title={copy[locale].railEmptyTitle}
+                  description={copy[locale].railEmptyDescription}
+                  action={
+                    <button
+                      type="button"
+                      className="mgmt-button mgmt-button--primary"
+                      onClick={() => setAddProductDialogOpen(true)}
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      {copy[locale].addProduct}
+                    </button>
                   }
-                  size="sm"
-                >
-                  {item.is_active
-                    ? copy[locale].statusActive
-                    : copy[locale].statusInactive}
-                </StatusBadge>
-              </td>
-              <td>
-                {item.promotion ? (
-                  <div className={styles.promoCell}>
-                    <span className={styles.promoBadge}>
-                      {item.promotion.promotion_type === "percent"
-                        ? `-${item.promotion.value}%`
-                        : `-${formatPrice(item.promotion.value)}`}
+                  compact
+                />
+              }
+              minWidth="72rem"
+              head={
+                <tr>
+                  <th scope="col">{copy[locale].railColPosition}</th>
+                  <th scope="col">{copy[locale].railColProduct}</th>
+                  <th scope="col">{copy[locale].railColPrice}</th>
+                  <th scope="col">{copy[locale].railColStatus}</th>
+                  <th scope="col">{copy[locale].railColPromotion}</th>
+                  <th scope="col">{copy[locale].railColBadges}</th>
+                  <th scope="col">{copy[locale].railColSchedule}</th>
+                  <th scope="col">{copy[locale].railColActions}</th>
+                </tr>
+              }
+            >
+              {sortedRailItems.map((item, index) => (
+                <tr key={item.id} className={styles.railRow}>
+                  <td className={styles.positionCell}>
+                    <span className={styles.positionControls}>
+                      <span className={styles.positionValue}>{index + 1}</span>
+                      <button
+                        type="button"
+                        className={styles.stepperButton}
+                        onClick={() => index > 0 && moveRailItem(item, -1)}
+                        aria-label={copy[locale].moveUp}
+                        disabled={index === 0 || reordering}
+                      >
+                        <ChevronUp size={14} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.stepperButton}
+                        onClick={() =>
+                          index < sortedRailItems.length - 1 &&
+                          moveRailItem(item, 1)
+                        }
+                        aria-label={copy[locale].moveDown}
+                        disabled={
+                          index === sortedRailItems.length - 1 || reordering
+                        }
+                      >
+                        <ChevronDown size={14} aria-hidden="true" />
+                      </button>
                     </span>
-                    {item.promotion.scheduled_from && (
-                      <span className={styles.promoSchedule}>
-                        {new Date(
-                          item.promotion.scheduled_from,
-                        ).toLocaleDateString(locale)}
-                        {item.promotion.scheduled_until && (
-                          <>
-                            &nbsp;–&nbsp;
+                  </td>
+                  <td>
+                    <div className={styles.productCell}>
+                      {isAllowedProductImageSource(
+                        item.products?.image_url,
+                      ) && (
+                        <RevealImage
+                          src={item.products.image_url}
+                          alt=""
+                          width={52}
+                          height={52}
+                          unoptimized
+                          className={styles.productThumb}
+                          loading="lazy"
+                        />
+                      )}
+                      <div className={styles.productInfo}>
+                        <span className={styles.productName} dir="auto">
+                          {productName(item.products)}
+                        </span>
+                        <span className={styles.productMeta} dir="auto">
+                          {item.products?.slug}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={styles.priceCell}>
+                      {item.products ? formatPrice(item.products.price) : "—"}
+                    </span>
+                  </td>
+                  <td>
+                    <StatusBadge
+                      status={
+                        item.products?.status === "active"
+                          ? "active"
+                          : "archived"
+                      }
+                      size="sm"
+                    >
+                      {item.is_active
+                        ? copy[locale].statusActive
+                        : copy[locale].statusInactive}
+                    </StatusBadge>
+                  </td>
+                  <td>
+                    {item.promotion ? (
+                      <div className={styles.promoCell}>
+                        <span className={styles.promoBadge}>
+                          {item.promotion.promotion_type === "percent"
+                            ? `-${item.promotion.value}%`
+                            : `-${formatPrice(item.promotion.value)}`}
+                        </span>
+                        {item.promotion.scheduled_from && (
+                          <span className={styles.promoSchedule}>
                             {new Date(
-                              item.promotion.scheduled_until,
+                              item.promotion.scheduled_from,
                             ).toLocaleDateString(locale)}
-                          </>
+                            {item.promotion.scheduled_until && (
+                              <>
+                                &nbsp;–&nbsp;
+                                {new Date(
+                                  item.promotion.scheduled_until,
+                                ).toLocaleDateString(locale)}
+                              </>
+                            )}
+                          </span>
                         )}
+                      </div>
+                    ) : (
+                      <span className={styles.noPromo}>
+                        {copy[locale].noPromotion}
                       </span>
                     )}
-                  </div>
-                ) : (
-                  <span className={styles.noPromo}>
-                    {copy[locale].noPromotion}
-                  </span>
-                )}
-              </td>
-              <td>
-                <div className={styles.badgeChips}>
-                  {item.productBadges.map((pb) => {
-                    const bt =
-                      pb.promo_badge_types || getBadgeType(pb.badge_type_id);
-                    return bt ? (
-                      <span key={pb.id} className={styles.badgeChip}>
-                        {renderPreviewBadge(bt)}
+                  </td>
+                  <td>
+                    <div className={styles.badgeChips}>
+                      {item.productBadges.map((pb) => {
+                        const bt =
+                          pb.promo_badge_types ||
+                          getBadgeType(pb.badge_type_id);
+                        return bt ? (
+                          <span key={pb.id} className={styles.badgeChip}>
+                            {renderPreviewBadge(bt)}
+                            <button
+                              type="button"
+                              className={styles.removeBadgeButton}
+                              onClick={() => removeBadgeFromRailItem(pb.id)}
+                              aria-label={copy[locale].removeBadge}
+                            >
+                              <X size={10} aria-hidden="true" />
+                            </button>
+                          </span>
+                        ) : null;
+                      })}
+                      <button
+                        type="button"
+                        className={styles.addBadgeButton}
+                        onClick={() => openRailEditor(item)}
+                        aria-label={copy[locale].addBadge}
+                      >
+                        <Plus size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                  <td>
+                    <div className={styles.scheduleCell}>
+                      {item.scheduled_from && (
+                        <span className={styles.scheduleItem}>
+                          {copy[locale].from}:{" "}
+                          {new Date(item.scheduled_from).toLocaleDateString(
+                            locale,
+                          )}
+                        </span>
+                      )}
+                      {item.scheduled_until && (
+                        <span className={styles.scheduleItem}>
+                          {copy[locale].until}:{" "}
+                          {new Date(item.scheduled_until).toLocaleDateString(
+                            locale,
+                          )}
+                        </span>
+                      )}
+                      {!item.scheduled_from && !item.scheduled_until && (
+                        <span className={styles.noSchedule}>
+                          {copy[locale].noSchedule}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    <div className={styles.actionsCell}>
+                      <button
+                        type="button"
+                        className="mgmt-button mgmt-button--secondary mgmt-button--sm"
+                        onClick={() => openRailEditor(item)}
+                      >
+                        {copy[locale].edit}
+                      </button>
+                      {item.is_active ? (
                         <button
                           type="button"
-                          className={styles.removeBadgeButton}
-                          onClick={() => removeBadgeFromRailItem(pb.id)}
-                          aria-label={copy[locale].removeBadge}
+                          className="mgmt-button mgmt-button--secondary mgmt-button--sm"
+                          onClick={() => toggleRailItemActive(item, false)}
                         >
-                          <X size={10} aria-hidden="true" />
+                          {copy[locale].deactivate}
                         </button>
-                      </span>
-                    ) : null;
-                  })}
-                  <button
-                    type="button"
-                    className={styles.addBadgeButton}
-                    onClick={() => openRailEditor(item)}
-                    aria-label={copy[locale].addBadge}
-                  >
-                    <Plus size={12} aria-hidden="true" />
-                  </button>
-                </div>
-              </td>
-              <td>
-                <div className={styles.scheduleCell}>
-                  {item.scheduled_from && (
-                    <span className={styles.scheduleItem}>
-                      {copy[locale].from}:{" "}
-                      {new Date(item.scheduled_from).toLocaleDateString(locale)}
-                    </span>
-                  )}
-                  {item.scheduled_until && (
-                    <span className={styles.scheduleItem}>
-                      {copy[locale].until}:{" "}
-                      {new Date(item.scheduled_until).toLocaleDateString(
-                        locale,
+                      ) : (
+                        <button
+                          type="button"
+                          className="mgmt-button mgmt-button--secondary mgmt-button--sm"
+                          onClick={() => toggleRailItemActive(item, true)}
+                        >
+                          {copy[locale].activate}
+                        </button>
                       )}
-                    </span>
-                  )}
-                  {!item.scheduled_from && !item.scheduled_until && (
-                    <span className={styles.noSchedule}>
-                      {copy[locale].noSchedule}
-                    </span>
-                  )}
-                </div>
-              </td>
-              <td>
-                <div className={styles.actionsCell}>
-                  <button
-                    type="button"
-                    className="mgmt-button mgmt-button--secondary mgmt-button--sm"
-                    onClick={() => openRailEditor(item)}
-                  >
-                    {copy[locale].edit}
-                  </button>
-                  {item.is_active ? (
-                    <button
-                      type="button"
-                      className="mgmt-button mgmt-button--secondary mgmt-button--sm"
-                      onClick={() => toggleRailItemActive(item, false)}
-                    >
-                      {copy[locale].deactivate}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      className="mgmt-button mgmt-button--secondary mgmt-button--sm"
-                      onClick={() => toggleRailItemActive(item, true)}
-                    >
-                      {copy[locale].activate}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="mgmt-button mgmt-button--danger mgmt-button--sm"
-                    onClick={() => setPendingDeleteRailItem(item)}
-                    aria-label={copy[locale].delete}
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+                      <button
+                        type="button"
+                        className="mgmt-button mgmt-button--danger mgmt-button--sm"
+                        onClick={() => setPendingDeleteRailItem(item)}
+                        aria-label={copy[locale].delete}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </>
+        )}
 
-        {/* Live Preview */}
+        {/* Configured order, including disabled and scheduled entries */}
         <div
           className={styles.previewSection}
           id="merchandising-preview"
@@ -1317,57 +1344,89 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
           <h3 id="preview-heading" className={styles.previewTitle}>
             {copy[locale].previewTitle}
           </h3>
+          {enhanced && sortedRailItems.length > 0 && (
+            <p className={styles.sectionSubtitle}>
+              {he
+                ? "סדר המוצרים ומחירי הבסיס, כולל מוצרים כבויים ומתוזמנים."
+                : "Saved order and base prices, including disabled and scheduled products."}
+            </p>
+          )}
           <div
             className={styles.previewRail}
             role="region"
             tabIndex={0}
             aria-label={copy[locale].previewAriaLabel}
           >
-            {sortedRailItems.slice(0, 5).map(
-              (item, _idx) => (
-                void _idx,
-                (
-                  <div key={item.id} className={styles.previewCard}>
-                    {isAllowedProductImageSource(item.products?.image_url) && (
-                      <RevealImage
-                        src={item.products.image_url}
-                        alt=""
-                        width={240}
-                        height={160}
-                        unoptimized
-                        className={styles.previewImage}
-                        loading="lazy"
-                      />
-                    )}
-                    <div className={styles.previewContent}>
-                      <span className={styles.previewName} dir="auto">
-                        {productName(item.products)}
-                      </span>
-                      <span className={styles.previewPrice}>
-                        {item.products ? formatPrice(item.products.price) : "—"}
-                      </span>
-                      {item.promotion && (
-                        <span className={styles.previewPromo}>
-                          {item.promotion.promotion_type === "percent"
-                            ? `-${item.promotion.value}%`
-                            : `-${formatPrice(item.promotion.value)}`}
-                        </span>
-                      )}
-                      <div className={styles.previewBadges}>
-                        {item.productBadges.map((pb) => {
-                          const bt =
-                            pb.promo_badge_types ||
-                            getBadgeType(pb.badge_type_id);
-                          return bt ? (
-                            <Fragment key={pb.id}>
-                              {renderPreviewBadge(bt)}
-                            </Fragment>
-                          ) : null;
-                        })}
-                      </div>
+            {(enhanced ? sortedRailItems : sortedRailItems.slice(0, 5)).map(
+              (item, index) => (
+                <div key={item.id} className={styles.previewCard}>
+                  {enhanced && (
+                    <div className={styles.previewHeader}>
+                      <strong>
+                        <bdi dir="ltr">#{index + 1}</bdi>
+                      </strong>
+                      <StatusBadge
+                        size="sm"
+                        status={item.is_active ? "active" : "archived"}
+                      >
+                        {item.is_active
+                          ? copy[locale].statusActive
+                          : copy[locale].statusInactive}
+                      </StatusBadge>
+                    </div>
+                  )}
+                  {isAllowedProductImageSource(item.products?.image_url) ? (
+                    <RevealImage
+                      src={item.products.image_url}
+                      alt=""
+                      width={240}
+                      height={160}
+                      unoptimized
+                      className={styles.previewImage}
+                      loading="lazy"
+                    />
+                  ) : enhanced ? (
+                    <div className={styles.previewFallback}>
+                      <Package size={32} aria-hidden="true" />
+                    </div>
+                  ) : null}
+                  <div className={styles.previewContent}>
+                    <span className={styles.previewName} dir="auto">
+                      {productName(item.products)}
+                    </span>
+                    <div
+                      className={
+                        enhanced ? styles.previewAmounts : styles.promoCell
+                      }
+                    >
+                      <bdi dir="ltr" className={styles.previewPrice}>
+                        {item.products?.price != null
+                          ? formatPrice(item.products.price)
+                          : "—"}
+                      </bdi>
+                      {item.promotion &&
+                        (!enhanced || item.promotion.is_active) && (
+                          <span dir="ltr" className={styles.previewPromo}>
+                            {item.promotion.promotion_type === "percent"
+                              ? `-${item.promotion.value}%`
+                              : `-${formatPrice(item.promotion.value)}`}
+                          </span>
+                        )}
+                    </div>
+                    <div className={styles.previewBadges}>
+                      {item.productBadges.map((pb) => {
+                        const bt =
+                          pb.promo_badge_types ||
+                          getBadgeType(pb.badge_type_id);
+                        return bt ? (
+                          <Fragment key={pb.id}>
+                            {renderPreviewBadge(bt)}
+                          </Fragment>
+                        ) : null;
+                      })}
                     </div>
                   </div>
-                )
+                </div>
               ),
             )}
             {sortedRailItems.length === 0 && (
@@ -1445,12 +1504,10 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                           : copy[locale].statusInactive}
                       </StatusBadge>
                     </div>
-                    <p
-                      className={styles.badgeTranslation}
-                      dir={he ? "ltr" : "rtl"}
-                      lang={he ? "en" : "he"}
-                    >
-                      {he ? badge.label_en : badge.label_he}
+                    <p className={styles.badgeTranslation}>
+                      <bdi dir={he ? "ltr" : "rtl"} lang={he ? "en" : "he"}>
+                        {he ? badge.label_en : badge.label_he}
+                      </bdi>
                     </p>
                     <p className={styles.badgePositionCaption}>
                       {he ? "מיקום:" : "Position:"}{" "}
@@ -1485,7 +1542,11 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                     </dl>
                     <div className={styles.badgeLibraryFooter}>
                       <span className={styles.assignedCount}>
-                        {assignedCount} {copy[locale].badgeAssignedCount}
+                        {assignedCount === 1
+                          ? he
+                            ? "מוצר אחד"
+                            : "1 product"
+                          : `${assignedCount} ${copy[locale].badgeAssignedCount}`}
                       </span>
                       <div className={styles.badgeActions}>
                         <button
@@ -1695,14 +1756,13 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
             )}
           </FormField>
           {productSearch.trim().length >= 2 ? (
-            <div className={styles.searchResults} role="list">
+            <div className={styles.searchResults}>
               {availableProducts.map((product) => (
                 <button
                   key={product.id}
                   type="button"
                   className={styles.searchResult}
                   onClick={() => addProductToRail(product.id)}
-                  role="listitem"
                 >
                   <span>
                     <strong dir="auto">
@@ -1771,7 +1831,9 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                 <strong dir="auto">
                   {productName(editingRailItem.products)}
                 </strong>
-                <span>{editingRailItem.products?.slug ?? "—"}</span>
+                <span>
+                  <bdi dir="ltr">{editingRailItem.products?.slug ?? "—"}</bdi>
+                </span>
               </div>
             </div>
 
@@ -1786,7 +1848,9 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                   }))
                 }
               />
-              <span>{ui.active}</span>
+              <span>
+                {he ? "הצגה בפס המוצרים" : "Show on the product rail"}
+              </span>
             </label>
 
             <div className={styles.formGrid}>
@@ -1856,6 +1920,11 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                     ))}
                 </select>
               </div>
+              <p className={styles.sectionSubtitle}>
+                {he
+                  ? "שינויים במדבקות ובעדיפות נשמרים מיד."
+                  : "Badge assignments and priority changes save immediately."}
+              </p>
               <div className={styles.assignmentList}>
                 {editingRailItem.productBadges.map((assigned) => {
                   const badge =
@@ -1871,12 +1940,18 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                           min={0}
                           max={999}
                           defaultValue={assigned.priority}
-                          onBlur={(event) =>
-                            void updateBadgePriority(
-                              assigned.id,
-                              Number(event.target.value),
-                            )
-                          }
+                          onBlur={({ currentTarget: field }) => {
+                            if (!field.value || !field.validity.valid) {
+                              field.value = String(assigned.priority);
+                            } else if (
+                              field.valueAsNumber !== assigned.priority
+                            ) {
+                              void updateBadgePriority(
+                                assigned.id,
+                                field.valueAsNumber,
+                              );
+                            }
+                          }}
                         />
                       </label>
                       <button
@@ -2173,6 +2248,8 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
                             {
                               ...draftBadge,
                               shape: shape.value,
+                              tone: shape.tone,
+                              icon_name: null,
                               label_he: "מדבקה",
                               label_en: "Badge",
                             },
@@ -2259,7 +2336,16 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         open={promotionDialogOpen}
         onClose={() => setPromotionDialogOpen(false)}
         title={editingPromotion ? ui.editPromotion : ui.addPromotion}
-        description={ui.promoDescription}
+        description={
+          <>
+            {editingRailItem?.products && (
+              <strong className={styles.subject}>
+                <bdi>{productName(editingRailItem.products)}</bdi>
+              </strong>
+            )}
+            {ui.promoDescription}
+          </>
+        }
         size="md"
         closeLabel={copy[locale].closeDialog}
         footer={
@@ -2423,7 +2509,16 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
           });
         }}
         title={ui.deleteProductTitle}
-        description={ui.deleteProductDescription}
+        description={
+          <>
+            {pendingDeleteRailItem?.products && (
+              <strong className={styles.subject}>
+                <bdi>{productName(pendingDeleteRailItem.products)}</bdi>
+              </strong>
+            )}
+            {ui.deleteProductDescription}
+          </>
+        }
         confirmLabel={ui.confirmDelete}
         cancelLabel={ui.cancel}
         closeLabel={copy[locale].closeDialog}

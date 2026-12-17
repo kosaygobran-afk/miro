@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "@/components/motion/use-motion-router";
+import { useState, useTransition } from "react";
 import { ReportChoices } from "./ui/reporting-workspace";
 import { OverflowText } from "./ui/overflow-text";
 import Link from "@/components/motion/motion-link";
@@ -10,6 +11,7 @@ import {
   Boxes,
   FileEdit,
   Inbox,
+  RefreshCw,
   ScrollText,
   ShoppingCart,
   Timer,
@@ -28,7 +30,6 @@ import { PageHeader } from "@/components/management/ui/page-header";
 import {
   activitySentence,
   formatCurrency,
-  formatRelativeTime,
   overviewCopy,
   t,
 } from "./overview-panel.copy";
@@ -62,6 +63,7 @@ export type RecentSale = {
   customerName: string | null;
   total: number;
   createdAt: string;
+  when: string;
   recordedByName: string | null;
 };
 
@@ -74,6 +76,7 @@ export type ActivityEntry = {
   actorIsSystem: boolean;
   entityName: string | null;
   createdAt: string;
+  when: string;
 };
 
 export type PanelState<T> = {
@@ -84,8 +87,8 @@ export type PanelState<T> = {
 
 export type OverviewPanelProps = {
   locale: Locale;
-  /** Server-computed render time (ISO) for stable relative timestamps. */
-  nowIso: string;
+  /** Server formatted snapshot in Israel time. */
+  snapshot: string;
   kpis: PanelState<{ today: SalesBucket; month: SalesBucket }>;
   attention: PanelState<AttentionData>;
   operations: PanelState<{
@@ -108,12 +111,14 @@ function PanelError({ locale }: { locale: Locale }) {
 
 export function OverviewPanel({
   locale,
-  nowIso,
+  snapshot,
   kpis,
   attention,
   operations,
   activity,
 }: OverviewPanelProps) {
+  const router = useRouter();
+  const [refreshing, startRefresh] = useTransition();
   const he = locale === "he";
   const [detailView, setDetailView] = useState<"operations" | "activity">(
     "operations",
@@ -188,18 +193,36 @@ export function OverviewPanel({
       <PageHeader
         title={t(locale, overviewCopy.title)}
         subtitle={
-          he
-            ? "הדופק של MIRO: מכירות, פניות ופעולות שצריך לקדם היום."
-            : "The pulse of MIRO: sales, enquiries, and the work to move forward today."
+          <span role="status">
+            {he ? "עודכן לפי שעון ישראל" : "Updated in Israel time"} ·{" "}
+            <bdi>{snapshot}</bdi>
+          </span>
         }
         actions={
-          <Link
-            href={`${base}/sales?view=record`}
-            className="mgmt-button mgmt-button--primary"
-          >
-            <ShoppingCart size={17} aria-hidden="true" />
-            {he ? "רישום מכירה" : "Record a sale"}
-          </Link>
+          <>
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--secondary"
+              disabled={refreshing}
+              onClick={() => startRefresh(() => router.refresh())}
+            >
+              <RefreshCw size={17} aria-hidden="true" />
+              {refreshing
+                ? he
+                  ? "מרענן…"
+                  : "Refreshing…"
+                : he
+                  ? "רענון"
+                  : "Refresh"}
+            </button>
+            <Link
+              href={`${base}/sales?view=record`}
+              className="mgmt-button mgmt-button--primary"
+            >
+              <ShoppingCart size={17} aria-hidden="true" />
+              {he ? "רישום מכירה" : "Record a sale"}
+            </Link>
+          </>
         }
       />
 
@@ -209,7 +232,7 @@ export function OverviewPanel({
         {kpis.error || !kpis.data ? (
           <PanelError locale={locale} />
         ) : (
-          <div className={styles.cardGrid}>
+          <div className={`${styles.cardGrid} ${styles.kpis}`}>
             <MetricCard
               tone="accent"
               icon={<TrendingUp size={18} />}
@@ -399,9 +422,7 @@ export function OverviewPanel({
                         <OverflowText text={sale.recordedByName ?? "—"} />
                       </td>
                     ) : null}
-                    <td>
-                      {formatRelativeTime(sale.createdAt, nowIso, locale)}
-                    </td>
+                    <td>{sale.when}</td>
                   </tr>
                 ))}
               </DataTable>
@@ -450,7 +471,7 @@ export function OverviewPanel({
                         className={styles.activityTime}
                         dateTime={event.createdAt}
                       >
-                        {formatRelativeTime(event.createdAt, nowIso, locale)}
+                        {event.when}
                       </time>
                     </li>
                   );

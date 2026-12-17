@@ -504,6 +504,69 @@ try {
                 });
             }
             const label = badge.querySelector(".qa-promo-label");
+            const plate = badge.querySelector(".qa-promo-plate");
+            const icon = badge.querySelector(".qa-promo-icon");
+            const glyph = getComputedStyle(icon.querySelector("svg"));
+            if (
+              glyph.stroke !== "rgb(255, 255, 255)" ||
+              glyph.opacity !== "1" ||
+              !getComputedStyle(icon).backgroundColor.startsWith("rgb(")
+            )
+              problems.push({
+                kind: "icon-visibility",
+                tone,
+                stroke: glyph.stroke,
+              });
+            const shade = luminance(
+              style.getPropertyValue("--promo-shade").trim(),
+            );
+            const emblem = luminance(
+              style.getPropertyValue("--promo-emblem").trim(),
+            );
+            if (
+              ink === null ||
+              shade === null ||
+              emblem === null ||
+              (Math.max(ink, shade) + 0.05) / (Math.min(ink, shade) + 0.05) <
+                4.5 ||
+              1.05 / (emblem + 0.05) < 4.5
+            )
+              problems.push({
+                kind: "gradient-or-icon-contrast",
+                tone,
+                shade,
+                emblem,
+              });
+            if (label && icon && plate) {
+              const copy = box(label);
+              const symbol = box(icon);
+              const gap =
+                style.direction === "rtl"
+                  ? symbol.left - copy.right
+                  : copy.left - symbol.right;
+              const size = parseFloat(style.fontSize);
+              const dx =
+                (copy.left + copy.right - frame.left - frame.right) / 2;
+              const dy =
+                (copy.top + copy.bottom - frame.top - frame.bottom) / 2;
+              if (
+                size < 12 ||
+                gap < 0.45 * size ||
+                Math.abs(dx) > 1 ||
+                Math.abs(dy) > 1 ||
+                plate.getAttribute("aria-hidden") !== "true" ||
+                !inside(box(plate), frame) ||
+                !inside(symbol, frame)
+              )
+                problems.push({
+                  kind: "badge-alignment",
+                  tone,
+                  size,
+                  gap,
+                  dx,
+                  dy,
+                });
+            } else problems.push({ kind: "missing-badge-parts", tone });
             if (!label || !inside(box(label), frame))
               problems.push({
                 kind: "label-outside-badge",

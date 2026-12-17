@@ -348,8 +348,12 @@ try {
   await page.keyboard.press("Control+k");
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search pages" }).fill("inventory");
-  await expect(page.locator(".mgmt-workspace-finder__link")).toHaveCount(1);
-  await page.locator(".mgmt-workspace-finder__link").click();
+  const inventory = page.locator(".mgmt-workspace-finder__link").first();
+  await expect(inventory).toHaveAttribute("href", "/en/admin/inventory");
+  await expect(
+    page.locator('.mgmt-workspace-finder__link[href$="#settings-inventory"]'),
+  ).toBeVisible();
+  await inventory.click();
   await expect(page).toHaveURL(/\/en\/admin\/inventory$/);
   await page
     .getByRole("button", { name: "Open navigation", exact: true })

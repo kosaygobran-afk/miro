@@ -539,3 +539,194 @@
     display: none;
   }
 }
+
+.mgmt-page-header__symbol {
+  display: none;
+}
+:root[data-appearance-version="2"] .mgmt-shell {
+  .mgmt-workspace-header__eyebrow {
+    display: none;
+  }
+  .mgmt-page-header {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+    margin-block-end: 0;
+  }
+  .mgmt-page-header__row {
+    align-items: center;
+    gap: 1rem;
+  }
+  .mgmt-page-header__text {
+    flex: 1 1 19rem;
+  }
+  .mgmt-page-header__title {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: clamp(1.4rem, 2.1vw, 2rem);
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  .mgmt-page-header__title:dir(rtl) {
+    letter-spacing: normal;
+  }
+  .mgmt-page-header__symbol {
+    flex: none;
+    display: grid;
+    place-items: center;
+    inline-size: 2.6rem;
+    block-size: 2.6rem;
+    color: var(--accent-text);
+    border: 1px solid
+      color-mix(in srgb, var(--accent-text) 25%, var(--border-subtle));
+    border-radius: 0.8rem;
+    background: color-mix(in srgb, var(--accent-text) 8%, var(--surface));
+  }
+  .mgmt-page-header__subtitle {
+    margin-block: 0.2rem 0;
+    line-height: 1.55;
+  }
+  .mgmt-page-header__actions {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .mgmt-page-header__breadcrumb-item {
+    overflow-wrap: anywhere;
+  }
+  .mgmt-shell__main :is([id], button, a, input, textarea, select, summary) {
+    scroll-margin-block-start: var(--mgmt-sticky-stack-height);
+  }
+}
+
+.mgmt-directory-progress,
+.mgmt-workspace-finder__help {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  min-inline-size: 0;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+}
+.mgmt-directory-progress {
+  margin-block: 0.75rem;
+}
+.mgmt-workspace-finder {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.mgmt-workspace-finder__results {
+  grid-template-columns: minmax(0, 1fr);
+  scroll-padding-block: 0.45rem;
+  padding: 0.3rem;
+  overscroll-behavior: contain;
+  max-block-size: min(26rem, 50dvh);
+}
+.mgmt-workspace-finder__link {
+  overflow-wrap: anywhere;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+}
+.mgmt-workspace-finder__link[aria-current] .mgmt-workspace-finder__icon,
+.mgmt-workspace-finder__link:focus-visible .mgmt-workspace-finder__icon {
+  color: var(--miro-on-gold);
+  background: var(--miro-gold);
+}
+.mgmt-workspace-finder__link:focus-visible,
+.mgmt-workspace-finder:has(input:focus)
+  .mgmt-workspace-finder__link:first-child {
+  border-color: var(--accent-text);
+  background: color-mix(in srgb, var(--accent-text) 8%, var(--surface));
+}
+:root[data-appearance-version="2"] .mgmt-shell {
+  :is(.mgmt-form-section__body, .settings-section-content) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mgmt-form-section__body > *,
+  .settings-section-content > *,
+  .mgmt-table {
+    min-inline-size: 0;
+  }
+  .mgmt-page-summary .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+    padding: 0.9rem;
+    gap: 0.6rem;
+    align-items: center;
+    grid-template-areas: "icon content";
+    grid-template-rows: auto;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .mgmt-page-summary .mgmt-metric-card__content {
+    justify-items: start;
+    gap: 0.3rem;
+    text-align: start;
+  }
+  .mgmt-page-summary .mgmt-metric-card__value {
+    font-size: clamp(1.35rem, 2vw, 1.85rem);
+  }
+}
+@media (max-width: 45rem) {
+  :root[data-appearance-version="2"] .mgmt-shell {
+    .mgmt-page-summary {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem;
+    }
+    .mgmt-page-summary .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "content";
+      padding: 0.75rem;
+    }
+    .mgmt-page-summary .mgmt-metric-card__icon {
+      display: none;
+    }
+    .mgmt-page-summary .mgmt-metric-card__content {
+      justify-items: center;
+      text-align: center;
+    }
+  }
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  :root[data-appearance-version="2"]
+    :is(.mgmt-shell-root, #mgmt-overlay-portal-host)
+    :is(
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="hidden"],
+        [type="file"],
+        [type="color"]
+      ),
+      select,
+      textarea
+    ) {
+    font-size: max(1rem, 16px);
+  }
+}
+
+.mgmt-scroll-region .mgmt-scroll-region__rail {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.625rem;
+}
+.mgmt-scroll-region__rail button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--surface-muted);
+  color: var(--accent-text);
+  border: 1px solid var(--border-control);
+  border-radius: 0.75rem;
+}
+.mgmt-scroll-region__rail button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.mgmt-scroll-region__rail button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

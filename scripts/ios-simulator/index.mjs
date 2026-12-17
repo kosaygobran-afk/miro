@@ -151,6 +151,8 @@ async function serve() {
     );
     backend = await startFixture({
       railOverflow: process.env.MIRO_SIM_SCENARIO === "rail-overflow",
+      saleSticker: process.env.MIRO_SIM_SCENARIO === "sale-sticker",
+      stickerSet: process.env.MIRO_SIM_SCENARIO === "stickers",
     });
     const env = Object.fromEntries(
       ["PATH", "HOME", "TMPDIR", "LANG", "LC_ALL"]

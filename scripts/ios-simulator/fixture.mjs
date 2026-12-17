@@ -205,54 +205,105 @@ addEventListener('scroll', report, { passive: true });
 report();
 </script></html>`;
 
-export async function startFixture({ railOverflow = false } = {}) {
-  const railProducts = railOverflow
-    ? Array.from({ length: 6 }, (_, index) => ({
-        ...products[2],
-        id: id(40 + index),
-        slug: `fixture-rail-camera-${index + 1}`,
-        name_en: `Fixture rail camera ${index + 1}`,
-        name_he: `מצלמת פס לבדיקה ${index + 1}`,
-        model_number: `SIM-RAIL-${index + 1}`,
-      }))
-    : [];
-  const fixtureTables = railOverflow
-    ? {
-        ...tables,
-        categories: [
-          ...tables.categories,
-          ...Array.from({ length: 12 }, (_, index) => ({
-            id: id(70 + index),
-            slug: `fixture-section-${index + 1}`,
-            name_en: `Equipment collection for testing ${index + 1}`,
-            name_he: `אוסף ציוד לבדיקת גלילה ${index + 1}`,
-            parent_id: index < 6 ? null : id(1),
-            sort_order: tables.categories.length + index,
-            is_active: true,
-          })),
-        ],
-        products: [...products, ...railProducts],
-        product_variants: [
-          ...variants,
-          ...railProducts.map((product, index) => ({
-            ...variants[2],
-            id: id(50 + index),
-            product_id: product.id,
-            sku: product.model_number,
-          })),
-        ],
-        product_images: [
-          ...images,
-          ...railProducts.map((product, index) => ({
-            ...images[2],
-            id: id(60 + index),
-            product_id: product.id,
-            alt_en: product.name_en,
-            alt_he: product.name_he,
-          })),
-        ],
-      }
-    : tables;
+export async function startFixture({
+  railOverflow = false,
+  saleSticker = false,
+  stickerSet = false,
+} = {}) {
+  const railProducts =
+    railOverflow || stickerSet
+      ? Array.from({ length: 6 }, (_, index) => ({
+          ...products[2],
+          id: id(40 + index),
+          slug: `fixture-rail-camera-${index + 1}`,
+          name_en: `Fixture rail camera ${index + 1}`,
+          name_he: `מצלמת פס לבדיקה ${index + 1}`,
+          model_number: `SIM-RAIL-${index + 1}`,
+        }))
+      : [];
+  const fixtureTables =
+    railOverflow || stickerSet
+      ? {
+          ...tables,
+          categories: [
+            ...tables.categories,
+            ...Array.from({ length: 12 }, (_, index) => ({
+              id: id(70 + index),
+              slug: `fixture-section-${index + 1}`,
+              name_en: `Equipment collection for testing ${index + 1}`,
+              name_he: `אוסף ציוד לבדיקת גלילה ${index + 1}`,
+              parent_id: index < 6 ? null : id(1),
+              sort_order: tables.categories.length + index,
+              is_active: true,
+            })),
+          ],
+          products: [...products, ...railProducts],
+          product_variants: [
+            ...variants,
+            ...railProducts.map((product, index) => ({
+              ...variants[2],
+              id: id(50 + index),
+              product_id: product.id,
+              sku: product.model_number,
+            })),
+          ],
+          product_images: [
+            ...images,
+            ...railProducts.map((product, index) => ({
+              ...images[2],
+              id: id(60 + index),
+              product_id: product.id,
+              alt_en: product.name_en,
+              alt_he: product.name_he,
+            })),
+          ],
+        }
+      : { ...tables };
+  if (saleSticker || stickerSet) {
+    const sale = [
+      "significant_sale",
+      "Significant Sale",
+      "מבצע משמעותי",
+      "tag",
+      "sale",
+      "percent",
+    ];
+    const stickers = stickerSet
+      ? [
+          sale,
+          [
+            "best_seller",
+            "Best Seller",
+            "הנמכר ביותר",
+            "burst",
+            "best",
+            "award",
+          ],
+          ["new", "New", "חדש", "ticket", "new", "sparkles"],
+          ["hot", "Hot", "לוהט", "ribbon", "hot", "flame"],
+          ["limited", "Limited Stock", "מלאי מוגבל", "hex", "limited", "clock"],
+        ]
+      : [sale, sale];
+    const cameras = [products[0], products[2], ...railProducts];
+    fixtureTables.product_promo_badges = stickers.map(
+      ([key, label_en, label_he, shape, tone, icon_name], index) => ({
+        id: id(90 + index),
+        product_id: cameras[index].id,
+        priority: 1,
+        scheduled_from: null,
+        scheduled_until: null,
+        promo_badge_types: {
+          key,
+          label_en,
+          label_he,
+          shape,
+          tone,
+          icon_name,
+          is_active: true,
+        },
+      }),
+    );
+  }
   let smokeState;
   let visitedDone = false;
   const server = createServer(async (req, res) => {

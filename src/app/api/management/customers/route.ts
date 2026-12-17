@@ -159,7 +159,8 @@ export async function GET(request: Request) {
     .select("id, full_name, phone, account_status, created_at", {
       count: "exact",
     })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: true });
 
   if (activeOnly) query = query.eq("account_status", "active");
   if (q) {

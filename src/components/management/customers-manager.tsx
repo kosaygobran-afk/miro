@@ -6,7 +6,8 @@ import { useCollectionPage } from "./use-collection-page";
 
 import { SearchField, OverflowText, PageHeader, Drawer } from "./ui";
 
-import { CollectionSummary } from "./ui/collection-summary";
+import { useDirectory } from "./use-directory";
+import { CollectionSummary, DirectoryProgress } from "./ui/collection-summary";
 import { ReportChoices } from "./ui/reporting-workspace";
 
 import { ScrollRegion } from "./ui/scroll-region";
@@ -72,12 +73,35 @@ type OrderStatus =
   | "refunded";
 type RequestStatus = "open" | "in_progress" | "resolved" | "closed";
 
+async function readCustomers(offset: number, signal: AbortSignal) {
+  const response = await fetch(
+    offset
+      ? `/api/management/customers?offset=${offset}&limit=100`
+      : "/api/management/customers",
+    { cache: "no-store", signal },
+  );
+  if (!response.ok) throw new Error("Customers unavailable");
+  const { customers, totalCount } = await response.json();
+  if (!Array.isArray(customers)) throw new Error("Customers unavailable");
+  return {
+    rows: customers as Customer[],
+    extra: null,
+    total: totalCount ?? customers.length,
+  };
+}
+
 export function CustomersManager({ locale }: { locale: "he" | "en" }) {
   const he = locale === "he";
 
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const {
+    rows: customers,
+    total,
+    loading,
+    busy,
+    error,
+    refresh,
+    loadMore,
+  } = useDirectory(locale, readCustomers);
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "active" | "suspended" | "blocked"
@@ -91,60 +115,6 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
   const [detailLoading, setDetailLoading] = useState(false);
   useEffect(() => () => detailRequest.current?.abort(), []);
   const [detailError, setDetailError] = useState("");
-
-  const fetchCustomers = useCallback(
-    async (showLoading = false) => {
-      if (showLoading) setLoading(true);
-      setError("");
-      try {
-        const res = await fetch("/api/management/customers", {
-          cache: "no-store",
-        });
-        const data = await res.json();
-        if (res.ok) {
-          setCustomers(data.customers ?? []);
-        } else {
-          setError(
-            data.error ||
-              (he ? "לא ניתן לטעון לקוחות" : "Unable to load customers"),
-          );
-        }
-      } catch {
-        setError(he ? "שגיאת חיבור" : "Connection error");
-      } finally {
-        if (showLoading) setLoading(false);
-      }
-    },
-    [he],
-  );
-
-  useEffect(() => {
-    // Initial load - use AbortController to avoid setState-in-effect lint issue
-    const controller = new AbortController();
-    fetch("/api/management/customers", {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load customers");
-        return res.json();
-      })
-      .then((data) => {
-        if (!controller.signal.aborted) {
-          if (data.customers) {
-            setCustomers(data.customers);
-          }
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) {
-          setError(he ? "שגיאת חיבור" : "Connection error");
-          setLoading(false);
-        }
-      });
-    return () => controller.abort();
-  }, [he]);
 
   const fetchCustomerDetail = useCallback(
     async (customerId: string) => {
@@ -198,7 +168,7 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
     if (statusFilter !== "all" && customer.account_status !== statusFilter)
       return false;
     if (!searchQuery) return true;
-    const q = searchQuery.toLowerCase();
+    const q = searchQuery.trim().toLowerCase();
     return (
       (customer.full_name?.toLowerCase().includes(q) ?? false) ||
       customer.email.toLowerCase().includes(q) ||
@@ -373,7 +343,8 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
           <button
             type="button"
             className="miro-button miro-button-secondary gap-2"
-            onClick={() => fetchCustomers(true)}
+            disabled={busy}
+            onClick={refresh}
           >
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {he ? "נסה שוב" : "Retry"}
@@ -386,17 +357,18 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
   return (
     <div className="customers-manager mgmt-page-stack">
       <PageHeader
-        title={he ? "הלקוחות שלך, בתמונה" : "Your customers, in focus"}
+        title={he ? "לקוחות" : "Customers"}
         subtitle={
           he
-            ? "חשבונות, הזמנות ופניות — הקשר המלא עם כל לקוח."
-            : "Accounts, orders and enquiries. The full relationship with every customer."
+            ? "בדיקת מצב החשבון, הזמנות ופניות של כל לקוח."
+            : "Review account status, orders and enquiries."
         }
         actions={
           <button
             type="button"
             className="mgmt-button mgmt-button--secondary"
-            onClick={() => fetchCustomers(true)}
+            disabled={busy}
+            onClick={refresh}
           >
             <RotateCcw size={17} aria-hidden="true" />
             {he ? "רענון" : "Refresh"}
@@ -428,11 +400,14 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
             ).length,
           },
         ]}
-        scope={
-          he
-            ? "סיכום החשבונות שנטענו. הסינון חל על הרשומות האלה."
-            : "Summary of loaded accounts. Filters apply to these records."
-        }
+      />
+      {error && <p role="alert">{error}</p>}
+      <DirectoryProgress
+        locale={locale}
+        loaded={customers.length}
+        total={total}
+        busy={busy}
+        onLoadMore={loadMore}
       />
       <ReportChoices
         label={he ? "מצב חשבון" : "Account status"}

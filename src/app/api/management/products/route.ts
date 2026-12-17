@@ -243,7 +243,8 @@ export async function GET(request: Request) {
     `,
       { count: "exact" },
     )
-    .order(sort, { ascending: order === "asc" });
+    .order(sort, { ascending: order === "asc" })
+    .order("id", { ascending: true });
 
   // Apply filters
   if (status !== "all") {

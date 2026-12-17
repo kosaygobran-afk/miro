@@ -74,7 +74,7 @@ export function NewProductForm({ locale }: { locale: Locale }) {
     };
   }, [reloadToken]);
 
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
     const nextErrors: typeof errors = {};
@@ -112,7 +112,13 @@ export function NewProductForm({ locale }: { locale: Locale }) {
       nextErrors.slug = validationCopy.slugInvalid[locale];
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      const form = event.currentTarget;
+      requestAnimationFrame(() =>
+        form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+      return;
+    }
 
     setSaving(true);
     setSubmitError("");
@@ -189,7 +195,10 @@ export function NewProductForm({ locale }: { locale: Locale }) {
         title={editorCopy.newProductTitle[locale]}
         subtitle={editorCopy.newProductSubtitle[locale]}
         breadcrumb={[
-          { label: editorCopy.breadcrumbProducts[locale], href: "" },
+          {
+            label: editorCopy.breadcrumbProducts[locale],
+            href: `/${locale}/admin/products`,
+          },
           { label: editorCopy.newProductTitle[locale] },
         ]}
       />
@@ -202,8 +211,7 @@ export function NewProductForm({ locale }: { locale: Locale }) {
       >
         {submitError ? <Notice tone="danger">{submitError}</Notice> : null}
         <FormSection
-          title={editorCopy.newProductTitle[locale]}
-          description={editorCopy.newProductSubtitle[locale]}
+          title={he ? "שמות, כתובת וקטגוריה" : "Names, URL and category"}
         >
           <div className={styles.fieldGrid}>
             <FormField
@@ -220,7 +228,11 @@ export function NewProductForm({ locale }: { locale: Locale }) {
                   dir="rtl"
                   value={nameHe}
                   maxLength={255}
-                  onChange={(e) => setNameHe(e.target.value)}
+                  onChange={(e) => {
+                    setNameHe(e.target.value);
+                    if (errors.name_he)
+                      setErrors({ ...errors, name_he: undefined });
+                  }}
                   disabled={saving}
                 />
               )}
@@ -241,6 +253,12 @@ export function NewProductForm({ locale }: { locale: Locale }) {
                   maxLength={255}
                   onChange={(e) => {
                     setNameEn(e.target.value);
+                    if (errors.name_en || (!slugTouched && errors.slug))
+                      setErrors({
+                        ...errors,
+                        name_en: undefined,
+                        slug: slugTouched ? errors.slug : undefined,
+                      });
                     if (!slugTouched) setSlug(slugify(e.target.value));
                   }}
                   disabled={saving}
@@ -264,6 +282,7 @@ export function NewProductForm({ locale }: { locale: Locale }) {
                   maxLength={100}
                   placeholder="product-slug"
                   onChange={(e) => {
+                    if (errors.slug) setErrors({ ...errors, slug: undefined });
                     setSlugTouched(true);
                     setSlug(e.target.value);
                   }}

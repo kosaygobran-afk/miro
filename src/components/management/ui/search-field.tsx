@@ -2,6 +2,7 @@
 
 import { useRef, useState, type InputHTMLAttributes } from "react";
 import { Search, X } from "lucide-react";
+import { useWorkspace } from "../shell/workspace-context";
 import { OverflowText } from "./overflow-text";
 
 type SearchFieldProps = Omit<
@@ -18,13 +19,14 @@ export function SearchField({
   value,
   onValueChange,
   label,
-  clearLabel = "Clear search",
+  clearLabel,
   placeholder = "",
   className,
   onFocus,
   onBlur,
   ...props
 }: SearchFieldProps) {
+  const workspace = useWorkspace();
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   return (
@@ -61,7 +63,10 @@ export function SearchField({
         <button
           type="button"
           className="mgmt-search-field__clear"
-          aria-label={clearLabel}
+          aria-label={
+            clearLabel ??
+            (workspace?.locale === "he" ? "ניקוי חיפוש" : "Clear search")
+          }
           disabled={props.disabled || props.readOnly}
           onClick={() => {
             onValueChange("");

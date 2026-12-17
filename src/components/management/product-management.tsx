@@ -4,11 +4,12 @@ import { TableSkeleton } from "./ui/skeleton";
 import { Pager } from "./pager";
 import { useCollectionPage } from "./use-collection-page";
 
-import { CollectionSummary } from "./ui/collection-summary";
+import { useDirectory } from "./use-directory";
+import { CollectionSummary, DirectoryProgress } from "./ui/collection-summary";
 
 import { ScrollRegion } from "./ui/scroll-region";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState } from "react";
 import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { ProductImagePreview } from "./product-image-preview";
 import Link from "@/components/motion/motion-link";
@@ -95,6 +96,22 @@ function statusBadgeClass(status: string) {
   return `status-badge ${variants[status] ?? "status-badge--suspended"}`;
 }
 
+async function readProducts(offset: number, signal: AbortSignal) {
+  const response = await fetch(
+    `/api/management/products?view=summary&limit=100&sort=sort_order&order=asc&page=${offset / 100 + 1}`,
+    { cache: "no-store", signal },
+  );
+  if (!response.ok) throw new Error("Products unavailable");
+  const { products, categories, totalCount } = await response.json();
+  if (!Array.isArray(products) || !Array.isArray(categories))
+    throw new Error("Products unavailable");
+  return {
+    rows: products as Product[],
+    extra: categories as Category[],
+    total: totalCount ?? products.length,
+  };
+}
+
 export function ProductManagement({
   locale,
   initialStatus = "",
@@ -105,65 +122,28 @@ export function ProductManagement({
   const he = locale === "he";
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(initialStatus);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    rows: products,
+    extra: categories = [],
+    total,
+    loading,
+    busy,
+    error: loadError,
+    refresh: loadData,
+    loadMore,
+  } = useDirectory(locale, readProducts);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const loadController = useRef<AbortController | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const pendingDeleteProduct = products.find(
     (product) => product.id === pendingDeleteId,
   );
 
-  const loadData = useCallback(async () => {
-    loadController.current?.abort();
-    const controller = new AbortController();
-    loadController.current = controller;
-    try {
-      const response = await fetch(
-        "/api/management/products?view=summary&limit=100&sort=sort_order&order=asc",
-        {
-          cache: "no-store",
-          signal: controller.signal,
-        },
-      );
-
-      if (!response.ok) throw new Error("Failed to load data");
-
-      const { products: productsData, categories: categoriesData } =
-        await response.json();
-      if (!Array.isArray(productsData) || !Array.isArray(categoriesData))
-        throw new Error("Failed to load data");
-      if (controller.signal.aborted) return;
-
-      setError("");
-      setProducts(productsData);
-      setCategories(categoriesData);
-    } catch {
-      if (!controller.signal.aborted)
-        setError(he ? "לא ניתן לטעון נתונים" : "Failed to load data");
-    } finally {
-      if (!controller.signal.aborted) setLoading(false);
-    }
-  }, [he]);
-
-  useEffect(() => {
-    let active = true;
-    queueMicrotask(() => {
-      if (active) void loadData();
-    });
-    return () => {
-      active = false;
-      loadController.current?.abort();
-    };
-  }, [loadData]);
-
   async function handleStatusChange(
     productId: string,
     newStatus: "draft" | "active" | "hidden" | "archived",
   ) {
-    if (saving) return;
+    if (saving || busy) return;
     setSaving(true);
     setError("");
     try {
@@ -201,6 +181,8 @@ export function ProductManagement({
   }
 
   async function archiveProduct(id: string) {
+    if (saving || busy) return;
+    setSaving(true);
     setPendingDeleteId(null);
     setError("");
     try {
@@ -217,6 +199,8 @@ export function ProductManagement({
             ? "שגיאה בהעברה לארכיון"
             : "Archive failed",
       );
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -266,7 +250,8 @@ export function ProductManagement({
     return new Intl.NumberFormat(he ? "he-IL" : "en-IL", {
       style: "currency",
       currency: "ILS",
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(price);
   };
 
@@ -274,7 +259,7 @@ export function ProductManagement({
     (product) =>
       (!statusFilter || product.status === statusFilter) &&
       (!search.trim() ||
-        `${product.name_en} ${product.name_he} ${product.slug} ${getDefaultVariant(product)?.sku ?? ""}`
+        `${product.name_en} ${product.name_he} ${product.slug} ${product.product_variants.map((variant) => variant.sku).join(" ")}`
           .toLowerCase()
           .includes(search.trim().toLowerCase())),
   );
@@ -331,14 +316,13 @@ export function ProductManagement({
     );
   }
 
-  if (error && products.length === 0) {
+  if (loadError && products.length === 0) {
     return (
       <ErrorState
         title={he ? "לא ניתן לטעון מוצרים" : "Unable to load products"}
-        description={error}
+        description={loadError}
         retryLabel={he ? "נסה שוב" : "Retry"}
         onRetry={() => {
-          setLoading(true);
           void loadData();
         }}
       />
@@ -365,6 +349,13 @@ export function ProductManagement({
         }
       />
 
+      {loadError && (
+        <ErrorState
+          title={loadError}
+          onRetry={loadData}
+          retryLabel={he ? "רענון" : "Refresh"}
+        />
+      )}
       {error && (
         <div
           role="alert"
@@ -399,14 +390,29 @@ export function ProductManagement({
               .length,
           },
         ]}
-        scope={
-          he
-            ? "סיכום המוצרים שנטענו לפי הסינון הנוכחי."
-            : "Summary of products loaded for the current filters."
-        }
       />
-
+      <DirectoryProgress
+        locale={locale}
+        loaded={products.length}
+        total={total}
+        busy={busy || saving}
+        onLoadMore={loadMore}
+      />
       <Toolbar
+        actions={
+          search || statusFilter ? (
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--ghost"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("");
+              }}
+            >
+              {he ? "איפוס מסננים" : "Reset filters"}
+            </button>
+          ) : null
+        }
         searchValue={search}
         onSearchChange={setSearch}
         searchLabel={he ? "חיפוש מוצרים" : "Search products"}
@@ -633,7 +639,7 @@ export function ProductManagement({
                               onClick={() =>
                                 void handleStatusChange(product.id, "hidden")
                               }
-                              disabled={saving}
+                              disabled={saving || busy}
                               label={he ? "הסתר" : "Hide"}
                             >
                               <EyeOff aria-hidden="true" />
@@ -642,7 +648,7 @@ export function ProductManagement({
                               onClick={() =>
                                 void handleStatusChange(product.id, "archived")
                               }
-                              disabled={saving}
+                              disabled={saving || busy}
                               tone="danger"
                               label={he ? "ארכב" : "Archive"}
                             >
@@ -655,7 +661,7 @@ export function ProductManagement({
                               onClick={() =>
                                 void handleStatusChange(product.id, "active")
                               }
-                              disabled={saving}
+                              disabled={saving || busy}
                               label={he ? "פרסם" : "Publish"}
                             >
                               <Eye aria-hidden="true" />
@@ -664,7 +670,7 @@ export function ProductManagement({
                               onClick={() =>
                                 void handleStatusChange(product.id, "archived")
                               }
-                              disabled={saving}
+                              disabled={saving || busy}
                               tone="danger"
                               label={he ? "ארכב" : "Archive"}
                             >
@@ -676,7 +682,7 @@ export function ProductManagement({
                             onClick={() =>
                               void handleStatusChange(product.id, "active")
                             }
-                            disabled={saving}
+                            disabled={saving || busy}
                             label={he ? "פרסם" : "Publish"}
                           >
                             <Eye aria-hidden="true" />
@@ -686,7 +692,7 @@ export function ProductManagement({
                             onClick={() =>
                               void handleStatusChange(product.id, "draft")
                             }
-                            disabled={saving}
+                            disabled={saving || busy}
                             label={he ? "שחזר לטיוטה" : "Restore to draft"}
                           >
                             <RotateCcw aria-hidden="true" />

@@ -14,6 +14,7 @@ import {
   SectionFeedback,
   SectionState,
   StatusText,
+  commerceStatus,
   dateLabel,
   moneyLabel,
   operationKey,
@@ -605,7 +606,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                       "voided",
                       "rejected",
                     ].map((value) => (
-                      <option key={value}>{value}</option>
+                      <option key={value} value={value}>
+                        {commerceStatus(value)[locale]}
+                      </option>
                     ))}
                   </select>
                 )}

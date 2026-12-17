@@ -1605,7 +1605,6 @@
 
   .sf-card-tags .sf-promo-badge {
     min-block-size: 1.65rem;
-    font-size: 0.7rem;
     filter: none;
   }
 
@@ -2490,6 +2489,29 @@
     max-inline-size: none;
     overflow-wrap: normal;
     white-space: nowrap;
+  }
+}
+
+/* Give a collection and a single sticker a second line when necessary.
+   Longer individual labels retain native scrolling and the shared loop. */
+:root[data-appearance-version="2"]
+  :is(.sf-product-card, .sf-reference-rail).sf-reference-card
+  .sf-badge-rail:has(
+    .sf-card-featured + .sf-badge-rail-item:last-child > .sf-promo-badge
+  ) {
+  container-type: inline-size;
+  height: auto;
+
+  /* WebKit otherwise retains the unwrapped width as empty scroll space. */
+  .sf-badge-rail-track {
+    width: 100%;
+  }
+
+  .sf-badge-rail-group {
+    flex-wrap: wrap;
+    min-inline-size: min-content;
+    max-inline-size: 100cqi;
+    row-gap: 0.25rem;
   }
 }
 

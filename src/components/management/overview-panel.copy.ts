@@ -46,7 +46,7 @@ export const overviewCopy = {
   colOrderNumber: { he: "מס׳ הזמנה", en: "Order no." },
   colCustomer: { he: "לקוח", en: "Customer" },
   colTotal: { he: "סכום", en: "Total" },
-  colRecordedBy: { he: "נסרם על ידי", en: "Recorded by" },
+  colRecordedBy: { he: "נרשם על ידי", en: "Recorded by" },
   colWhen: { he: "מתי", en: "When" },
   activityEmpty: { he: "אין פעילות אחרונה.", en: "No recent activity." },
   actorSystem: { he: "המערכת", en: "System" },
@@ -82,6 +82,7 @@ export function formatPercent(value: number, locale: Locale): string {
 
 export function formatDateTime(iso: string, locale: Locale): string {
   return new Date(iso).toLocaleString(locale === "he" ? "he-IL" : "en-IL", {
+    timeZone: "Asia/Jerusalem",
     day: "2-digit",
     month: "2-digit",
     year: "numeric",

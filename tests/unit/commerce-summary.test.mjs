@@ -14,7 +14,7 @@ const source = await readFile(
 
 function renderSummary(summary, locale) {
   const exports = {};
-  const jsx = (type, props) => ({ type, props });
+  const jsx = (type, props, key) => ({ type, props, key });
   const components = new Proxy({}, { get: (_, name) => name });
   const imports = {
     "react/jsx-runtime": { jsx, jsxs: jsx },
@@ -63,21 +63,26 @@ function renderSummary(summary, locale) {
     section: "report",
     variant: "reports",
   });
-  function findPre(node) {
+  // Sections group fields by purpose. Compare by source key regardless of display order.
+  const cells = new Map();
+  function collect(node, field) {
     if (Array.isArray(node)) {
-      for (const child of node) {
-        const found = findPre(child);
-        if (found) return found;
+      for (const child of node) collect(child, field);
+    } else if (node?.props) {
+      if (typeof node.type === "function") {
+        collect(node.type(node.props), field);
+      } else if (node.type === "dd") {
+        assert.equal(node.props.children.type, "bdi");
+        assert.ok(!cells.has(field));
+        cells.set(field, node.props.children.props.children);
+      } else {
+        collect(node.props.children, node.key ?? field);
       }
-    } else if (node && typeof node === "object" && node.props) {
-      if (node.type === "pre") return node;
-      return findPre(node.props.children);
     }
-    return null;
   }
-  const pre = findPre(tree);
-  assert.ok(pre);
-  return pre.props.children.map((row) => row.props.children.at(-1));
+  collect(tree);
+  assert.equal(cells.size, Object.keys(summary).length);
+  return Object.keys(summary).map((key) => cells.get(key));
 }
 
 for (const locale of ["he", "en"]) {

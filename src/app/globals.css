@@ -32,6 +32,16 @@
   --miro-warning-bg: #392c1c;
   --miro-danger: #ffa7a7;
   --miro-danger-bg: #3b2325;
+  --miro-sale-fill: #da2139;
+  --miro-sale-shade: #af092d;
+  --miro-best-fill: #ffe875;
+  --miro-best-shade: #fbc735;
+  --miro-new-fill: #08813e;
+  --miro-new-shade: #005e31;
+  --miro-hot-fill: #70ddff;
+  --miro-hot-shade: #22afff;
+  --miro-limited-fill: #8a43d2;
+  --miro-limited-shade: #61259f;
   --miro-info: #aacddd;
   --miro-info-bg: #213038;
   --sales-channel-pos: #94d1c5;
@@ -65,6 +75,16 @@
   --miro-warning-bg: #f3e4c9;
   --miro-danger: #8b2936;
   --miro-danger-bg: #f3dfe0;
+  --miro-sale-fill: #bb1029;
+  --miro-sale-shade: #980827;
+  --miro-best-fill: #ffdf60;
+  --miro-best-shade: #f4c122;
+  --miro-new-fill: #067537;
+  --miro-new-shade: #00522a;
+  --miro-hot-fill: #60d3ff;
+  --miro-hot-shade: #1aa1f4;
+  --miro-limited-fill: #8135c5;
+  --miro-limited-shade: #582093;
   --miro-info: #265774;
   --miro-info-bg: #dce8ee;
   --sales-channel-pos: #205850;
@@ -98,6 +118,16 @@
   --miro-warning-bg: #fbefd6;
   --miro-danger: #983240;
   --miro-danger-bg: #f9e8e9;
+  --miro-sale-fill: #cf112c;
+  --miro-sale-shade: #aa092b;
+  --miro-best-fill: #ffe667;
+  --miro-best-shade: #f7c52d;
+  --miro-new-fill: #007c39;
+  --miro-new-shade: #005c2c;
+  --miro-hot-fill: #63d7ff;
+  --miro-hot-shade: #1aa9fc;
+  --miro-limited-fill: #873bc7;
+  --miro-limited-shade: #612399;
   --miro-info: #2b5a78;
   --miro-info-bg: #e7f0f6;
   --sales-channel-pos: #23635b;
@@ -105,6 +135,14 @@
 }
 
 :root {
+  --miro-best-ink: #392305;
+  --miro-hot-ink: #052443;
+  --miro-sticker-ink: #ffffff;
+  --miro-sale-emblem: #830921;
+  --miro-best-emblem: #694109;
+  --miro-new-emblem: #004526;
+  --miro-hot-emblem: #074273;
+  --miro-limited-emblem: #43157e;
   --miro-brand-logo-dark-backplate: radial-gradient(
     ellipse at center,
     #424242,

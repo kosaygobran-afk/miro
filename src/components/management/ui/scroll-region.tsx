@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useWorkspace } from "../shell/workspace-context";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /** Native content scrolling plus a visible, keyboard-operable top control. */
@@ -14,6 +16,11 @@ export function ScrollRegion({
 }) {
   const contentRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLInputElement>(null);
+  const he = useWorkspace()?.locale === "he";
+  const Previous = he ? ChevronRight : ChevronLeft;
+  const Next = he ? ChevronLeft : ChevronRight;
+  const previous = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
   const [scrollMax, setScrollMax] = useState(0);
 
   useEffect(() => {
@@ -30,19 +37,47 @@ export function ScrollRegion({
     return () => observer.disconnect();
   }, [children]);
 
-  // Preserve the position when columns resize or the upper control reappears.
-  useEffect(() => {
-    if (railRef.current && contentRef.current) {
-      railRef.current.value = String(Math.abs(contentRef.current.scrollLeft));
-    }
-  }, [scrollMax]);
+  function move(direction: number) {
+    const content = contentRef.current;
+    if (!content) return;
+    const sign = getComputedStyle(content).direction === "rtl" ? -1 : 1;
+    content.scrollLeft += direction * sign * content.clientWidth * 0.8;
+  }
 
+  function sync() {
+    const content = contentRef.current;
+    const slider = railRef.current;
+    if (!content || !slider) return;
+    const offset = Math.abs(content.scrollLeft);
+    slider.value = String(offset);
+    previous.current?.setAttribute("aria-disabled", String(offset < 1));
+    next.current?.setAttribute(
+      "aria-disabled",
+      String(offset >= Number(slider.max) - 1),
+    );
+  }
+  useEffect(sync, [scrollMax]);
+
+  const scrollLabel = he ? "גלילה אופקית" : "Horizontal scroll";
+  const regionName = label ?? (he ? "טבלה" : "Table");
   return (
     <div
       className={["mgmt-scroll-region", className].filter(Boolean).join(" ")}
     >
       {scrollMax > 0 ? (
         <div className="mgmt-scroll-region__rail">
+          <button
+            type="button"
+            ref={previous}
+            onClick={() => move(-1)}
+            aria-label={
+              he
+                ? `עמודות קודמות · ${regionName}`
+                : `Previous columns · ${regionName}`
+            }
+          >
+            <Previous size={18} aria-hidden="true" />
+          </button>
           <input
             ref={railRef}
             className="mgmt-scroll-region__slider"
@@ -50,7 +85,7 @@ export function ScrollRegion({
             min={0}
             max={scrollMax}
             defaultValue={0}
-            aria-label={label ?? "Horizontal scroll"}
+            aria-label={`${scrollLabel} · ${regionName}`}
             onChange={(event) => {
               const content = contentRef.current;
               if (content) {
@@ -61,21 +96,27 @@ export function ScrollRegion({
               }
             }}
           />
+          <button
+            type="button"
+            ref={next}
+            onClick={() => move(1)}
+            aria-label={
+              he
+                ? `עמודות הבאות · ${regionName}`
+                : `Next columns · ${regionName}`
+            }
+          >
+            <Next size={18} aria-hidden="true" />
+          </button>
         </div>
       ) : null}
       <div
         ref={contentRef}
         className="mgmt-scroll-region__content"
         role="region"
-        tabIndex={0}
-        aria-label={label}
-        onScroll={(event) => {
-          if (railRef.current) {
-            railRef.current.value = String(
-              Math.abs(event.currentTarget.scrollLeft),
-            );
-          }
-        }}
+        tabIndex={scrollMax > 0 ? 0 : undefined}
+        aria-label={regionName}
+        onScroll={sync}
       >
         {children}
       </div>

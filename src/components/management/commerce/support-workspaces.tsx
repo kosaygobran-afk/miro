@@ -139,6 +139,110 @@ const reportValue = (key: string, value: unknown, locale: Locale) => {
   }
   return String(value ?? "—");
 };
+function ReportSummary({
+  summary,
+  locale,
+}: {
+  summary?: CommerceRow;
+  locale: Locale;
+}) {
+  const he = locale === "he";
+  if (!summary || !Object.keys(summary).length)
+    return (
+      <p role="status">
+        {he ? "לא התקבל סיכום לדוח." : "No report summary available."}
+      </p>
+    );
+  const groups = [
+    {
+      title: he ? "תקופת הדוח" : "Reporting period",
+      keys: ["period_from", "from", "period_to", "to", "timezone"],
+    },
+    {
+      title: he ? "הזמנות והוצאות" : "Orders and expenses",
+      keys: [
+        "orders_count",
+        "orders_total_agorot",
+        "expenses_count",
+        "expenses_gross_agorot",
+      ],
+    },
+    {
+      title: he ? "גבייה והחזרים" : "Collections and refunds",
+      keys: [
+        "provider_captured_agorot",
+        "manual_recorded_agorot",
+        "refunds_succeeded_agorot",
+        "sandbox_captured_agorot",
+      ],
+    },
+    {
+      title: he ? "סליקה" : "Settlements",
+      keys: [
+        "settlement_gross_agorot",
+        "settlement_fee_agorot",
+        "settlement_net_agorot",
+      ],
+    },
+    {
+      title: he ? "לבדיקה" : "Needs review",
+      keys: ["exceptions_count", "outbox_pending_count"],
+    },
+  ];
+  const grouped = new Set(groups.flatMap((group) => group.keys));
+  groups.push({
+    title: he ? "היקף הדוח ובסיס התאריכים" : "Scope and date basis",
+    keys: Object.keys(summary).filter((key) => !grouped.has(key)),
+  });
+  return (
+    <div className={styles.stack}>
+      {groups.map(({ title, keys }) => {
+        const present = keys.filter((key) => Object.hasOwn(summary, key));
+        if (!present.length) return null;
+        return (
+          <section key={title} className={styles.reportGroup}>
+            <h3>{title}</h3>
+            <dl className={styles.metricRow}>
+              {present.map((key) => {
+                const value = summary[key];
+                const numeric =
+                  key.endsWith("_agorot") || key.endsWith("_count");
+                const display = key.endsWith("_agorot")
+                  ? currencyAmount(value, "ILS", locale)
+                  : reportValue(key, value, locale);
+                return (
+                  <div
+                    key={key}
+                    className={styles.metric}
+                    data-wide={key.endsWith("scope") || undefined}
+                  >
+                    <dt className={styles.metricLabel}>
+                      {reportLabel(key, locale)}
+                    </dt>
+                    <dd
+                      className={
+                        numeric ? styles.metricValue : styles.reportText
+                      }
+                    >
+                      <bdi>
+                        {numeric && typeof value === "number" ? (
+                          <AnimatedMetricValue value={display} />
+                        ) : (
+                          display
+                        )}
+                      </bdi>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 const paymentMethodLabel = (value: string, locale: Locale) => {
   const labels: Record<string, { he: string; en: string }> = {
     cash: { he: "מזומן", en: "Cash" },
@@ -772,9 +876,7 @@ export function CommerceReadWorkspace({
     load,
     runAction,
   } = useCommerceSection(section);
-  const identityData = useCommerceSection(
-    variant === "documents" ? "settings" : "payments",
-  );
+  const identityData = useCommerceSection("settings", variant === "documents");
   const [selection, setSelection] = useState<CommerceRow | null>(null);
   const [type, setType] = useState("receipt");
   const [refId, setRefId] = useState("");
@@ -785,6 +887,17 @@ export function CommerceReadWorkspace({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [reportTab, setReportTab] = useState<"summary" | "payments">("summary");
+  const invalidRange = Boolean(from && to && from > to);
+  const [appliedRange, setAppliedRange] = useState({ from: "", to: "" });
+  const changedRange = appliedRange.from !== from || appliedRange.to !== to;
+  const refreshReport = async () => {
+    if (invalidRange) return;
+    const ok = await load({
+      ...(from ? { from: new Date(`${from}T00:00:00Z`).toISOString() } : {}),
+      ...(to ? { to: new Date(`${to}T23:59:59Z`).toISOString() } : {}),
+    });
+    if (ok) setAppliedRange({ from, to });
+  };
   const selectedDocumentId = selection ? text(selection, "id") : "";
   useEffect(() => {
     if (variant !== "documents") return;
@@ -971,18 +1084,13 @@ export function CommerceReadWorkspace({
             : "Data remains within the returned sales, payments and expenses scope. This is not net profit or bank reconciliation."
       }
       actions={
-        <RefreshAction
-          locale={locale}
-          loading={loading}
-          onRefresh={() =>
-            void load({
-              ...(from
-                ? { from: new Date(`${from}T00:00:00Z`).toISOString() }
-                : {}),
-              ...(to ? { to: new Date(`${to}T23:59:59Z`).toISOString() } : {}),
-            })
-          }
-        />
+        reportTab === "summary" ? (
+          <RefreshAction
+            locale={locale}
+            loading={loading || invalidRange}
+            onRefresh={() => void refreshReport()}
+          />
+        ) : null
       }
     >
       <SectionFeedback notice={notice} setNotice={setNotice} locale={locale} />
@@ -1020,7 +1128,7 @@ export function CommerceReadWorkspace({
         error={error ?? (variant === "documents" ? identityData.error : null)}
         onRetry={() =>
           void Promise.all([
-            load(),
+            variant === "reports" ? refreshReport() : load(),
             variant === "documents"
               ? identityData.load()
               : Promise.resolve(true),
@@ -1042,6 +1150,7 @@ export function CommerceReadWorkspace({
                         type="date"
                         className={styles.fieldInput}
                         value={from}
+                        aria-invalid={invalidRange || undefined}
                         onChange={(e) => setFrom(e.target.value)}
                       />
                     )}
@@ -1053,51 +1162,31 @@ export function CommerceReadWorkspace({
                         type="date"
                         className={styles.fieldInput}
                         value={to}
+                        aria-invalid={invalidRange || undefined}
                         onChange={(e) => setTo(e.target.value)}
                       />
                     )}
                   </FormField>
                   <ActionButton
                     label={he ? "עדכון" : "Refresh report"}
-                    disabled={loading}
-                    onClick={() =>
-                      void load({
-                        ...(from
-                          ? {
-                              from: new Date(`${from}T00:00:00Z`).toISOString(),
-                            }
-                          : {}),
-                        ...(to
-                          ? { to: new Date(`${to}T23:59:59Z`).toISOString() }
-                          : {}),
-                      })
-                    }
+                    disabled={loading || invalidRange}
+                    onClick={() => void refreshReport()}
                   />
                 </div>
-                <pre className={styles.helpText}>
-                  {payload?.summary
-                    ? Object.entries(payload.summary).map(([k, v], index) => (
-                        <span key={k}>
-                          {index > 0 ? "\n" : ""}
-                          {reportLabel(k, locale)}:{" "}
-                          {typeof v === "number" &&
-                          (k.endsWith("_count") || k.endsWith("_agorot")) ? (
-                            <AnimatedMetricValue
-                              value={
-                                k.endsWith("_agorot")
-                                  ? currencyAmount(v, "ILS", locale)
-                                  : reportValue(k, v, locale)
-                              }
-                            />
-                          ) : (
-                            reportValue(k, v, locale)
-                          )}
-                        </span>
-                      ))
-                    : he
-                      ? "השרת לא החזיר סיכום."
-                      : "No summary returned by the server."}
-                </pre>
+                {invalidRange ? (
+                  <p role="alert">
+                    {he
+                      ? "תאריך הסיום חייב להיות זהה לתאריך ההתחלה או מאוחר ממנו."
+                      : "The end date must be on or after the start date."}
+                  </p>
+                ) : changedRange ? (
+                  <p role="status">
+                    {he
+                      ? "יש לעדכן את הדוח כדי להחיל את התאריכים החדשים לפני ההורדה."
+                      : "Refresh the report to apply the new dates before downloading."}
+                  </p>
+                ) : null}
+                <ReportSummary summary={payload?.summary} locale={locale} />
                 {variant === "reports" ? (
                   <p className={styles.helpText}>
                     {he
@@ -1107,6 +1196,7 @@ export function CommerceReadWorkspace({
                 ) : null}
                 <ActionButton
                   label={he ? "הורדת CSV" : "Download CSV"}
+                  disabled={invalidRange || changedRange}
                   onClick={exportCsv}
                 />
               </SectionCard>

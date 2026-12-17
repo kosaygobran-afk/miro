@@ -10,6 +10,7 @@ import {
   FileText,
 } from "lucide-react";
 import Link from "@/components/motion/motion-link";
+import { WorkspaceLinks } from "./workspace-links";
 import { PageHeader } from "./page-header";
 import { OverflowText } from "./overflow-text";
 import styles from "./reporting-workspace.module.css";
@@ -52,15 +53,17 @@ export function ReportingHeader({
         actions={actions}
         variant="plain"
       />
-      <nav
-        className={styles.connections}
-        aria-label={he ? "סביבת העסק" : "Business workspace"}
+      <WorkspaceLinks
+        locale={locale}
+        label={he ? "סביבת העסק" : "Business workspace"}
       >
         {(
           [
+            ["accounts", he ? "חשבונות קופה" : "POS Accounts"],
             ["requests", he ? "פניות" : "Requests"],
             ["finance", he ? "כספים" : "Finance"],
             ["analytics", he ? "אנליטיקה" : "Analytics"],
+            ["commerce-reports", he ? "דוחות מסחר" : "Commerce reports"],
             ["store", he ? "חנות מירו גרופ" : "MIRO Group store"],
           ] as const
         ).map(([key, label]) => (
@@ -72,13 +75,13 @@ export function ReportingHeader({
             className={styles.connection}
             aria-current={section === key ? "page" : undefined}
           >
-            <OverflowText text={label} focusable={false} />
+            {label}
             {key === "store" ? (
               <ArrowUpRight size={14} aria-hidden="true" />
             ) : null}
           </Link>
         ))}
-      </nav>
+      </WorkspaceLinks>
     </div>
   );
 }

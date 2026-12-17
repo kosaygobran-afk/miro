@@ -278,3 +278,82 @@
   :global(.mgmt-metric-card__value) {
   font-size: clamp(1.02rem, 7.6cqw, 2.3rem);
 }
+
+:global(html[data-appearance-version="2"]) .root {
+  container-type: inline-size;
+}
+:global(html[data-appearance-version="2"]) .root .rowTitle {
+  text-align: start;
+  font-size: 1.05rem;
+  text-transform: none;
+  color: var(--foreground);
+}
+:global(html[data-appearance-version="2"])
+  .root
+  .cardGrid
+  :global(.mgmt-metric-card) {
+  padding: 1rem;
+  gap: 0.65rem;
+}
+:global(html[data-appearance-version="2"]) .root .kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (max-width: 55rem) {
+  :global(html[data-appearance-version="2"]) .root .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  :global(html[data-appearance-version="2"]) .root .attentionGrid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  :global(html[data-appearance-version="2"])
+    .root
+    .attentionGrid
+    :global(.mgmt-metric-card:has(.mgmt-metric-card__icon)) {
+    grid-template-areas: "icon content footer";
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
+    text-align: start;
+    padding: 0.75rem;
+  }
+  :global(html[data-appearance-version="2"])
+    .root
+    .attentionGrid
+    :global(.mgmt-metric-card__content) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+    align-items: center;
+  }
+  :global(html[data-appearance-version="2"])
+    .root
+    .attentionGrid
+    :global(.mgmt-metric-card__footer) {
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+}
+@container (max-width: 35rem) {
+  :global(html[data-appearance-version="2"]) .root .kpis {
+    gap: 0.6rem;
+  }
+  :global(html[data-appearance-version="2"])
+    .root
+    .kpis
+    :global(.mgmt-metric-card) {
+    padding: 0.8rem 0.55rem;
+    gap: 0.5rem;
+  }
+  :global(html[data-appearance-version="2"])
+    .root
+    .kpis
+    :global(.mgmt-metric-card__value) {
+    font-size: clamp(1.05rem, 5cqi, 1.5rem);
+  }
+}
+@container (max-width: 19rem) {
+  :global(html[data-appearance-version="2"]) .root .kpis {
+    grid-template-columns: 1fr;
+  }
+}

@@ -13,7 +13,7 @@ import {
   mgmtNavSectionLabel,
   type MgmtNavItemKey,
 } from "../shell/nav-config";
-import { OverflowText } from "./overflow-text";
+import { WorkspaceLinks } from "./workspace-links";
 import styles from "./reporting-workspace.module.css";
 
 export type PageHeaderProps = {
@@ -53,28 +53,19 @@ export function PageHeader({
   const Heading = headingLevel === 2 ? "h2" : "h1";
   const related: Partial<Record<MgmtNavItemKey, MgmtNavItemKey[]>> = {
     overview: ["requests", "products", "inventory", "finance"],
-    products: [
-      "products",
-      "categories",
-      "inventory",
-      "storefrontMerchandising",
-    ],
-    categories: ["categories", "products", "storefrontMerchandising"],
-    services: ["services", "requests"],
-    inventory: ["inventory", "suppliers", "products", "sales"],
-    suppliers: ["suppliers", "inventory", "sales"],
-    sales: ["sales", "customers", "finance"],
-    customers: ["customers", "requests", "sales"],
-    users: ["users", "audit", "settings"],
-    audit: ["audit", "users", "settings"],
-    settings: ["settings", "users", "audit"],
-    storeDesign: ["storeDesign", "storefrontMerchandising", "products"],
-    storefrontMerchandising: [
-      "storeDesign",
-      "storefrontMerchandising",
-      "products",
-      "categories",
-    ],
+    products: ["categories", "inventory", "storefrontMerchandising"],
+    categories: ["products", "storefrontMerchandising"],
+    services: ["storeDesign", "requests"],
+    inventory: ["suppliers", "products", "sales"],
+    suppliers: ["inventory", "sales"],
+    sales: ["pos", "posAccounts", "customers", "finance"],
+    customers: ["requests", "sales"],
+    users: ["audit", "settings"],
+    audit: ["users", "settings"],
+    settings: ["storeDesign", "integrations", "users", "audit"],
+    pos: ["sales", "posAccounts", "cash"],
+    storeDesign: ["settings", "storefrontMerchandising", "products"],
+    storefrontMerchandising: ["storeDesign", "products", "categories"],
   };
   return (
     <header
@@ -119,12 +110,12 @@ export function PageHeader({
                   aria-current={isLast ? "page" : undefined}
                 >
                   {crumb.href && !isLast ? (
-                    <a
+                    <Link
                       className="mgmt-page-header__breadcrumb-link"
                       href={crumb.href}
                     >
                       {crumb.label}
-                    </a>
+                    </Link>
                   ) : (
                     <span>{crumb.label}</span>
                   )}
@@ -145,7 +136,12 @@ export function PageHeader({
       <div className="mgmt-page-header__row">
         <div className="mgmt-page-header__text">
           <Heading className="mgmt-page-header__title">
-            {typeof title === "string" ? <OverflowText text={title} /> : title}
+            {variant === "workspace" ? (
+              <span className="mgmt-page-header__symbol" aria-hidden="true">
+                <Icon size={22} />
+              </span>
+            ) : null}
+            <span>{title}</span>
           </Heading>
           {subtitle ? (
             <p className="mgmt-page-header__subtitle">{subtitle}</p>
@@ -156,37 +152,35 @@ export function PageHeader({
         ) : null}
       </div>
       {variant === "workspace" ? (
-        <nav
-          className={styles.connections}
-          aria-label={he ? "אזורי עבודה קשורים" : "Related workspaces"}
+        <WorkspaceLinks
+          locale={locale}
+          label={he ? "אזורי עבודה קשורים" : "Related workspaces"}
         >
-          {(related[item.key] ?? [item.key]).map((key) => {
-            const target = mgmtNavItems.find((entry) => entry.key === key);
-            return target ? (
-              <Link
-                key={key}
-                href={`/${locale}${target.href}`}
-                className={styles.connection}
-                aria-current={key === item.key ? "page" : undefined}
-              >
-                <OverflowText
-                  text={mgmtNavItemLabel(key, locale)}
-                  focusable={false}
-                />
-              </Link>
-            ) : null;
-          })}
+          {(related[item.key] ?? [])
+            .concat(
+              pathname.startsWith(`/${locale}${item.href}/`) ? [item.key] : [],
+            )
+            .map((key) => {
+              const target = mgmtNavItems.find((entry) => entry.key === key);
+              return target ? (
+                <Link
+                  key={key}
+                  href={`/${locale}${target.href}`}
+                  className={styles.connection}
+                  prefetch={false}
+                >
+                  {mgmtNavItemLabel(key, locale)}
+                </Link>
+              ) : null;
+            })}
           <Link
             href={`/${locale}/${item.key === "services" ? "services" : "store"}`}
             className={styles.connection}
           >
-            <OverflowText
-              text={he ? "באתר" : "View website"}
-              focusable={false}
-            />
+            {he ? "באתר" : "View website"}
             <ArrowUpRight size={15} aria-hidden="true" />
           </Link>
-        </nav>
+        </WorkspaceLinks>
       ) : null}
     </header>
   );

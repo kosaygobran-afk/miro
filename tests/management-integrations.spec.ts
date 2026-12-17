@@ -163,7 +163,10 @@ test("Hebrew admins see localized identity details with no edit controls", async
   await expect(area.getByText("חברה", { exact: true })).toBeVisible();
   await expect(area.getByText("Haifa", { exact: true })).toBeVisible();
   await expect(area).not.toContainText("postal_code");
-  await expect(area.locator("input,select")).toHaveCount(0);
+  // The only input at this width is the scrollbar in commerce navigation.
+  const scroll = area.locator('nav input.sf-headline-slider[type="range"]');
+  await expect(scroll).toHaveAccessibleName("אזורי מסחר");
+  await expect(area.locator("input,select,textarea")).toHaveCount(1);
   await expect(
     area.getByRole("button", { name: "שמירת זהות עסקית" }),
   ).toHaveCount(0);

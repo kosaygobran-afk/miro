@@ -10,6 +10,9 @@ import "@/styles/insights-refinement.css";
 import "@/styles/management-navbar.css";
 import "@/styles/management-refinement.css";
 
+// Keep long identifiers and SKUs intact in Safari. Explicit tel: links still work.
+export const metadata = { formatDetection: { telephone: false } };
+
 /**
  * Management console layout. Resolves the actor role/status on the server
  * (user_roles is the trusted source via requireRole) and hands it to the

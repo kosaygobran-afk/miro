@@ -7,6 +7,7 @@ export default defineConfig({
     "auth.spec.ts",
     "management-origin.spec.ts",
     "management-alerts.spec.ts",
+    "management-workspaces.spec.ts",
     "management-integrations.spec.ts",
     "product-seo.spec.ts",
     "legal-pages.spec.ts",

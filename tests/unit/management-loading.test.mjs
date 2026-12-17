@@ -187,6 +187,10 @@ async function overview({
     },
     "@/lib/supabase/admin": { createAdminClient: () => db.client },
     "@/lib/i18n": { isLocale: () => true },
+    "@/components/management/overview-panel.copy": await load(
+      "../../src/components/management/overview-panel.copy.ts",
+      {},
+    ),
     "@/components/management/overview-panel": { OverviewPanel: () => null },
     "@/components/auth/private-closed-page": {
       privateMetadata: () => () => ({}),

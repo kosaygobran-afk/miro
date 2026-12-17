@@ -299,7 +299,7 @@ export function useOverlayA11y({
       if (restoreOnCloseRef.current && trigger) {
         requestAnimationFrame(() => {
           if (trigger.isConnected && !trigger.closest("[inert]"))
-            trigger.focus();
+            trigger.focus({ preventScroll: true });
         });
       }
     };
@@ -378,7 +378,10 @@ export function useOverlayA11y({
     const raf = requestAnimationFrame(() => {
       const targets = getFocusables();
       if (targets.length > 0) {
-        targets[0].focus();
+        (
+          targets.find((target) => target.hasAttribute("data-initial-focus")) ??
+          targets[0]
+        ).focus();
       } else {
         panel.focus();
       }

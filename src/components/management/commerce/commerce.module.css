@@ -452,3 +452,36 @@
     padding: 0;
   }
 }
+
+.reportGroup {
+  min-inline-size: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.reportGroup h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+.reportGroup dl {
+  margin: 0;
+}
+.reportGroup .metric {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.reportGroup .metric[data-wide] {
+  grid-column: 1 / -1;
+}
+.reportGroup .metricLabel {
+  font-size: 0.83rem;
+  line-height: 1.5;
+}
+.reportGroup dd {
+  margin-inline: 0;
+}
+.reportText {
+  margin-block: 0.25rem 0;
+  line-height: 1.6;
+  font-size: 0.9rem;
+}

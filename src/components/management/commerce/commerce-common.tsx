@@ -7,7 +7,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Link from "next/link";
+import Link from "@/components/motion/motion-link";
+import { WorkspaceLinks } from "../ui/workspace-links";
 import { usePathname } from "next/navigation";
 import { ScrollRegion } from "../ui/scroll-region";
 import { useWorkspace } from "../shell/workspace-context";
@@ -33,7 +34,7 @@ export type CommerceNotice = {
   text: string;
 };
 
-export function useCommerceSection(section: string) {
+export function useCommerceSection(section: string, enabled = true) {
   const [payload, setPayload] = useState<CommercePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,13 +64,14 @@ export function useCommerceSection(section: string) {
         );
         const result = (await response.json().catch(() => null)) as
           (CommercePayload & { code?: string; error?: string }) | null;
+        if (sequence !== readSequence.current || controller.signal.aborted)
+          return false;
         if (!response.ok || !result || !Array.isArray(result.rows)) {
           const code = result?.code ?? result?.error ?? "commerce_unavailable";
           setPayload(null);
           setError(code);
           return false;
         }
-        if (sequence !== readSequence.current) return false;
         setPayload(result);
         return true;
       } catch {
@@ -86,11 +88,12 @@ export function useCommerceSection(section: string) {
   );
 
   useEffect(() => {
+    if (!enabled) return;
     // Loading is an external request; its state updates occur after the fetch resolves.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     return () => readController.current?.abort();
-  }, [load]);
+  }, [load, enabled]);
 
   const runAction = useCallback(
     async (
@@ -264,9 +267,10 @@ const routeLinks = [
 export function CommerceNav({ locale }: { locale: "he" | "en" }) {
   const pathname = usePathname();
   return (
-    <nav
+    <WorkspaceLinks
+      locale={locale}
       className={styles.sectionNav}
-      aria-label={locale === "he" ? "אזורי מסחר" : "Commerce areas"}
+      label={locale === "he" ? "אזורי מסחר" : "Commerce areas"}
     >
       {routeLinks.map(([path, labels]) => (
         <Link
@@ -280,7 +284,7 @@ export function CommerceNav({ locale }: { locale: "he" | "en" }) {
           {labels[locale]}
         </Link>
       ))}
-    </nav>
+    </WorkspaceLinks>
   );
 }
 
@@ -422,6 +426,11 @@ export function StatusText({
   value: unknown;
   locale: "he" | "en";
 }) {
+  const copy = commerceStatus(value);
+  return <StatusBadge tone={copy.tone}>{copy[locale]}</StatusBadge>;
+}
+
+export function commerceStatus(value: unknown) {
   const status = String(value ?? "unknown");
   const known: Record<
     string,
@@ -481,7 +490,7 @@ export function StatusText({
     en: status.replaceAll("_", " "),
     tone: "neutral" as const,
   };
-  return <StatusBadge tone={copy.tone}>{copy[locale]}</StatusBadge>;
+  return copy;
 }
 
 export function SectionState({

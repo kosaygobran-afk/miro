@@ -1,7 +1,12 @@
 "use client";
 
 import { useId } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
 import styles from "./list-controls.module.css";
 
 type PagerLocale = "he" | "en";
@@ -55,6 +60,8 @@ export function Pager({
   const selectId = useId();
   const from = totalCount === 0 ? 0 : offset + 1;
   const to = Math.min(offset + limit, totalCount);
+  const lastOffset = Math.max(0, (Math.ceil(totalCount / limit) - 1) * limit);
+  const he = locale === "he";
   const info =
     totalCount === 0
       ? pagerCopy.showingEmpty[locale]
@@ -87,6 +94,22 @@ export function Pager({
             ))}
           </select>
         </label>
+        {lastOffset > limit && (
+          <button
+            type="button"
+            className={styles.pagerButton}
+            aria-label={he ? "עמוד ראשון" : "First page"}
+            title={he ? "עמוד ראשון" : "First page"}
+            disabled={busy || offset <= 0}
+            onClick={() => onOffsetChange(0)}
+          >
+            <ChevronsLeft
+              size={17}
+              className={styles.pagerIcon}
+              aria-hidden="true"
+            />
+          </button>
+        )}
         <button
           type="button"
           className={styles.pagerButton}
@@ -113,6 +136,22 @@ export function Pager({
             className={styles.pagerIcon}
           />
         </button>
+        {lastOffset > limit && (
+          <button
+            type="button"
+            className={styles.pagerButton}
+            aria-label={he ? "עמוד אחרון" : "Last page"}
+            title={he ? "עמוד אחרון" : "Last page"}
+            disabled={busy || offset >= lastOffset}
+            onClick={() => onOffsetChange(lastOffset)}
+          >
+            <ChevronsRight
+              size={17}
+              className={styles.pagerIcon}
+              aria-hidden="true"
+            />
+          </button>
+        )}
       </div>
     </div>
   );

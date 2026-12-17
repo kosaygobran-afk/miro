@@ -11,6 +11,10 @@ import {
   type SalesBucket,
   type TopMover,
 } from "@/components/management/overview-panel";
+import {
+  formatRelativeTime,
+  formatDateTime,
+} from "@/components/management/overview-panel.copy";
 import { privateMetadata } from "@/components/auth/private-closed-page";
 
 export const generateMetadata = privateMetadata("admin");
@@ -83,7 +87,7 @@ export default async function AdminOverviewPage({
     return (
       <OverviewPanel
         locale={safeLocale}
-        nowIso={now.toISOString()}
+        snapshot={formatDateTime(now.toISOString(), safeLocale)}
         kpis={emptyPanel()}
         attention={emptyPanel()}
         operations={emptyPanel()}
@@ -381,6 +385,7 @@ export default async function AdminOverviewPage({
       customerName: sale.customer_name,
       total: sale.total ?? 0,
       createdAt: sale.created_at,
+      when: formatRelativeTime(sale.created_at, now.toISOString(), safeLocale),
       recordedByName: sale.recorded_by
         ? (profileNames.get(sale.recorded_by) ?? null)
         : null,
@@ -426,6 +431,11 @@ export default async function AdminOverviewPage({
             actorIsSystem: event.user_id == null,
             entityName: resolved ?? detailName,
             createdAt: event.created_at,
+            when: formatRelativeTime(
+              event.created_at,
+              now.toISOString(),
+              safeLocale,
+            ),
           };
         }),
       },
@@ -436,7 +446,7 @@ export default async function AdminOverviewPage({
   return (
     <OverviewPanel
       locale={safeLocale}
-      nowIso={now.toISOString()}
+      snapshot={formatDateTime(now.toISOString(), safeLocale)}
       kpis={kpis}
       attention={attention}
       operations={operations}

@@ -174,9 +174,9 @@ export const storefrontMerchandisingCopy: {
     errorPromoPercent: "Percentage must be between 1 and 95",
     statusActive: "Active",
     statusInactive: "Inactive",
-    railSectionTitle: "Moving Rail Products",
+    railSectionTitle: "Products & order",
     railSectionSubtitle:
-      "Products in this list appear in the moving product rail on the storefront. Drag to reorder or use the move buttons.",
+      "Use the arrows to reorder products. Edit a product to set its schedule and badges.",
     railTableCaption: "Moving rail products",
     railEmptyTitle: "No products in moving rail",
     railEmptyDescription:
@@ -200,10 +200,10 @@ export const storefrontMerchandisingCopy: {
     from: "From",
     until: "Until",
     noSchedule: "No schedule",
-    previewTitle: "Live Preview",
-    previewAriaLabel: "Preview of moving rail as it appears on storefront",
+    previewTitle: "Order preview",
+    previewAriaLabel: "Configured product order",
     previewEmpty: "Add products to see preview",
-    badgeSectionTitle: "Promotional Badges",
+    badgeSectionTitle: "Promotional badges",
     badgeSectionSubtitle:
       "Manage reusable badge types. Assign them to products in the moving rail.",
     badgeTableCaption: "Promotional badge types",
@@ -255,9 +255,9 @@ export const storefrontMerchandisingCopy: {
     errorPromoPercent: "האחוז חייב להיות בין 1 ל-95",
     statusActive: "פעיל",
     statusInactive: "לא פעיל",
-    railSectionTitle: "מוצרים בבר הזז",
+    railSectionTitle: "מוצרים וסדר תצוגה",
     railSectionSubtitle:
-      "המוצרים ברשימה זו מופיעים בפס המוצרים הזז בחזית החנות. גרור לסידור מחדש או השתמש בכפתורי ההזזה.",
+      "שנו את הסדר באמצעות החצים. בעריכת מוצר ניתן להגדיר תזמון ומדבקות.",
     railTableCaption: "מוצרים בבר הזז",
     railEmptyTitle: "אין מוצרים בבר הזז",
     railEmptyDescription: "הוסף מוצרים כדי שיופיעו בבר הזז בחזית החנות.",
@@ -280,8 +280,8 @@ export const storefrontMerchandisingCopy: {
     from: "מ",
     until: "עד",
     noSchedule: "אין תזמון",
-    previewTitle: "תצוגה חיה",
-    previewAriaLabel: "תצוגה מקדימה של הבר הזז כפי שהוא מופיע בחזית החנות",
+    previewTitle: "תצוגה מקדימה של הסדר",
+    previewAriaLabel: "סדר המוצרים בפס",
     previewEmpty: "הוסף מוצרים כדי לראות תצוגה מקדימה",
     badgeSectionTitle: "מדבקות קידום",
     badgeSectionSubtitle:

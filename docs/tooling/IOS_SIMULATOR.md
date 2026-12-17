@@ -30,6 +30,10 @@ Use `boot <UDID>` or set `MIRO_SIM_UDID` to choose a specific simulator. The com
 
 For the browser rail regressions, use the disposable camera detail page for the related-products case and give Playwright its own output directory. Playwright clears its output directory at startup, and the default `test-results` directory also holds the running simulator snapshot.
 
+`MIRO_SIM_SCENARIO=sale-sticker npm run simulator -- serve` puts the sale tag on both camera cards. Open `/en/store/cameras` and `/he/store/cameras`. One camera also has a Collection label. Check both labels fit on separate lines when narrow and share a row when wide. The sale tag alone should stay clear of the photo. This fixture changes no prices.
+
+`MIRO_SIM_SCENARIO=stickers npm run simulator -- serve` assigns the five sticker presets to synthetic cameras. Check both languages for centered labels, white icons, distinct colors and clear space above each photo.
+
 `MIRO_SIM_SCENARIO=rail-overflow npm run simulator -- serve` adds six related cameras and extra category labels to the disposable catalog. Use it when testing finite product and category rails at their normal width. Run tests that expect the standard three-product fixture against the default scenario.
 
 ```sh

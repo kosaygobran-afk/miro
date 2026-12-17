@@ -1,0 +1,411 @@
+.workspace {
+  container: products / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  color: var(--foreground);
+  --columns: 5rem minmax(0, 1.5fr) 5rem minmax(7rem, 0.62fr) minmax(13rem, 1fr)
+    6.25rem;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.toolbar h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.toolbar p,
+.results {
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+  line-height: 1.6;
+}
+.toolbar .search {
+  flex: 0 1 19rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.results {
+  margin: 0;
+}
+.panel {
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.header,
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+}
+.header,
+.caption {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.header {
+  padding-block: 0.875rem;
+  background: var(--surface-muted);
+  border-radius: 1rem 1rem 0 0;
+  text-align: center;
+}
+.header span:nth-child(2),
+.header span:nth-child(5) {
+  text-align: start;
+}
+.caption,
+.actions span {
+  display: none;
+}
+.row {
+  grid-template-areas: "order product visibility promotion badges actions";
+  border-block-start: 1px solid var(--border-subtle);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.row:last-child {
+  border-radius: 0 0 1rem 1rem;
+}
+.row:focus-within {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+.row > * {
+  min-inline-size: 0;
+}
+.row small {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+}
+.row button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  max-inline-size: 100%;
+  padding: 0.375rem;
+  border: 1px solid var(--border-control);
+  border-radius: 0.7rem;
+  background: var(--surface);
+  color: var(--accent-text);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+.row button svg,
+.dates svg {
+  flex: none;
+}
+.row button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+.row button:hover:enabled,
+.row button:focus-visible {
+  background: var(--surface-hover);
+  border-color: currentColor;
+}
+.row button:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.order {
+  grid-area: order;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.375rem;
+  align-items: center;
+  text-align: center;
+}
+.order strong {
+  grid-row: span 2;
+  font-size: 1rem;
+}
+.order button {
+  color: var(--foreground);
+}
+.product {
+  grid-area: product;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.image {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 3.75rem;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+  background: var(--surface-muted);
+  color: var(--muted-foreground);
+}
+.image img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.details {
+  display: grid;
+  gap: 0.3rem;
+  min-inline-size: 0;
+}
+.details > bdi {
+  justify-self: start;
+  font-weight: 600;
+}
+.dates {
+  display: flex;
+  gap: 0.4rem;
+  align-items: baseline;
+  color: var(--muted-foreground);
+}
+.dates svg {
+  align-self: center;
+}
+.schedule span {
+  display: block;
+}
+.visibility,
+.promotion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.375rem;
+}
+.visibility {
+  grid-area: visibility;
+}
+.visibility button {
+  flex-direction: column;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted-foreground);
+  inline-size: 100%;
+}
+.visibility button[aria-checked="true"] {
+  color: var(--foreground);
+}
+.track {
+  display: flex;
+  align-items: center;
+  inline-size: 2.875rem;
+  block-size: 1.625rem;
+  padding: 0.2rem;
+  border-radius: 1rem;
+  background: var(--muted-foreground);
+}
+.track::before {
+  content: "";
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  border-radius: 50%;
+  background: var(--surface);
+}
+[aria-checked="true"] .track {
+  background: var(--primary);
+  justify-content: flex-end;
+}
+[aria-checked="true"] .track::before {
+  background: var(--primary-foreground);
+}
+.promotion {
+  grid-area: promotion;
+  overflow-wrap: anywhere;
+}
+.promotion button,
+.badges .add {
+  padding-inline: 0.65rem;
+}
+.badges {
+  grid-area: badges;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-inline-size: 100%;
+}
+@container products (width >= 58rem) {
+  .chip {
+    inline-size: min(100%, 13rem);
+    justify-content: space-between;
+  }
+  .promotion button {
+    min-inline-size: min(100%, 6rem);
+  }
+  .visibility button {
+    padding-block-start: calc(0.375rem + 1.45em + 0.4rem);
+  }
+  .promotion:has(> small:only-of-type:not(.schedule)) {
+    padding-block-start: calc(0.78rem * 1.45 + 0.375rem);
+  }
+}
+.chip > :first-child {
+  min-inline-size: 0;
+}
+.chip button {
+  flex: none;
+  min-inline-size: 2rem;
+  min-block-size: 2rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+.badges .add {
+  border-style: dashed;
+}
+.actions {
+  grid-area: actions;
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.actions button:last-child,
+.chip button:enabled:hover {
+  color: var(--miro-danger);
+}
+@container products (width < 58rem) {
+  .header {
+    display: none;
+  }
+  .panel {
+    border: none;
+  }
+  .list {
+    display: grid;
+    gap: 0.875rem;
+  }
+  .row:last-child {
+    border-radius: 1rem;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    grid-template-areas: "product product order" "visibility promotion actions" "badges badges badges";
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    gap: 0.875rem;
+  }
+  .order {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .order strong {
+    padding-inline: 0.375rem;
+  }
+  .caption,
+  .actions span {
+    display: block;
+  }
+  .actions {
+    align-self: end;
+  }
+  .actions button:first-child {
+    padding-inline: 0.875rem;
+  }
+  .visibility,
+  .promotion {
+    align-items: start;
+    align-self: start;
+    text-align: start;
+  }
+  .visibility button {
+    flex-direction: row;
+    inline-size: fit-content;
+    gap: 0.6rem;
+    padding-inline: 0.25rem;
+  }
+  .badges {
+    border-block-start: 1px solid var(--border-subtle);
+    padding-block-start: 0.75rem;
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.6rem;
+  }
+  .badges .caption {
+    flex-basis: 100%;
+  }
+}
+@container products (width < 36rem) {
+  .toolbar .search {
+    flex: 1 1 100%;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "order order" "product product" "visibility promotion" "badges badges" "actions actions";
+    gap: 0.875rem 0.5rem;
+    padding: 0.875rem;
+  }
+  .order {
+    padding-block-end: 0.75rem;
+    border-block-end: 1px solid var(--border-subtle);
+  }
+  .order strong {
+    margin-inline-end: auto;
+  }
+
+  .product {
+    gap: 0.75rem;
+  }
+  .image {
+    inline-size: 3rem;
+  }
+  .visibility button {
+    flex-wrap: wrap;
+  }
+  .actions button:first-child {
+    flex: 1;
+  }
+  .actions {
+    border-block-start: 1px solid var(--border-subtle);
+    padding-block-start: 0.875rem;
+  }
+}
+@container products (width < 18rem) {
+  .visibility button {
+    flex-direction: column;
+  }
+  .product {
+    flex-wrap: wrap;
+  }
+}
+
+@media (forced-colors: active) {
+  .track {
+    border: 1px solid ButtonText;
+  }
+  .track::before {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+  [aria-checked="true"] .track::before {
+    background: Highlight;
+  }
+}

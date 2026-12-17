@@ -686,7 +686,7 @@
 
 .badgePreviewLanguages {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0.75rem;
 }
 
@@ -711,6 +711,7 @@
 
 .badgePreviewCanvas {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-block-size: 6.5rem;
   place-items: center;
   padding: 0.85rem;
@@ -776,7 +777,7 @@
 }
 
 .badgeShapeChoices {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.375rem), 1fr));
 }
 
 .badgeToneChoices {
@@ -820,18 +821,19 @@
 
 .badgeShapeFace {
   flex-direction: column;
-  justify-content: space-between;
-  min-block-size: 6.5rem;
-  gap: 0.85rem;
+  min-block-size: 5.25rem;
+  padding-inline: 0.5rem;
+  gap: 0.625rem;
 }
 
 .badgeChoiceLabel {
-  align-self: flex-start;
+  align-self: center;
   font-weight: 600;
 }
 
 .badgeShapeSample {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-block-size: 2rem;
   place-items: center;
   inline-size: 100%;
@@ -876,17 +878,32 @@
 .toneDot[data-tone="sale"] {
   --badge-swatch: #df4f64;
 }
+:global(:root[data-appearance-version="2"]) .toneDot[data-tone="sale"] {
+  --badge-swatch: var(--miro-sale-fill);
+}
 .toneDot[data-tone="best"] {
   --badge-swatch: #d5ae4f;
+}
+:global(:root[data-appearance-version="2"]) .toneDot[data-tone="best"] {
+  --badge-swatch: var(--miro-best-fill);
 }
 .toneDot[data-tone="new"] {
   --badge-swatch: #459e72;
 }
+:global(:root[data-appearance-version="2"]) .toneDot[data-tone="new"] {
+  --badge-swatch: var(--miro-new-fill);
+}
 .toneDot[data-tone="hot"] {
   --badge-swatch: #e88a3f;
 }
+:global(:root[data-appearance-version="2"]) .toneDot[data-tone="hot"] {
+  --badge-swatch: var(--miro-hot-fill);
+}
 .toneDot[data-tone="limited"] {
   --badge-swatch: #ab8be0;
+}
+:global(:root[data-appearance-version="2"]) .toneDot[data-tone="limited"] {
+  --badge-swatch: var(--miro-limited-fill);
 }
 
 :global(:root[data-appearance-version="2"]) .badgeChips {
@@ -918,4 +935,303 @@
   .badgePreviewPanel {
     padding: 0.75rem;
   }
+}
+
+:global(:root[data-appearance-version="2"]) {
+  .stack,
+  .section,
+  .previewSection,
+  .dialogStack,
+  .dialogSection {
+    grid-template-columns: minmax(0, 1fr);
+    min-inline-size: 0;
+  }
+  .stack {
+    gap: 1.25rem;
+  }
+  .stack > :global(.mgmt-page-summary) {
+    margin-block: 0;
+  }
+  .stack > :global(.mgmt-section-switcher) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 0.375rem;
+    gap: 0.375rem;
+  }
+  .stack > :global(.mgmt-section-switcher) a {
+    justify-content: center;
+    text-align: center;
+    padding: 0.5rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  .sectionSubtitle {
+    margin: 0;
+    line-height: 1.55;
+  }
+  .previewSection {
+    scroll-margin-block-start: calc(var(--mgmt-topbar-height) + 1rem);
+    margin-block-start: 0.5rem;
+    padding-block-start: 1.5rem;
+    gap: 0.625rem;
+  }
+  .previewTitle {
+    line-height: 1.45;
+    font-size: 1.1rem;
+  }
+  .previewRail {
+    grid-auto-columns: min(88%, 15rem);
+    padding-block: 0.375rem 0.875rem;
+    scroll-snap-type: inline proximity;
+  }
+  .previewRail:has(.previewEmpty) {
+    grid-auto-columns: 100%;
+  }
+  .previewCard {
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+  }
+  .previewHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    padding: 0.75rem 1rem 0.25rem;
+    background: var(--surface-muted);
+    font-size: 0.85rem;
+  }
+  .previewFallback,
+  .previewImage {
+    display: grid;
+    place-items: center;
+    padding: 0.625rem;
+    height: 7rem;
+    background: var(--surface-muted);
+    color: var(--muted-foreground);
+  }
+  .previewContent {
+    padding: 1rem;
+    gap: 0.625rem;
+    line-height: 1.45;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .previewName {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .previewRail {
+      grid-template-rows: repeat(5, auto);
+      row-gap: 0;
+    }
+    .previewCard {
+      display: grid;
+      grid-row: 1/-1;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .previewContent {
+      display: grid;
+      grid-row: 3/-1;
+      grid-template-rows: subgrid;
+      grid-template-columns: minmax(0, 1fr);
+      justify-items: start;
+      row-gap: 0;
+    }
+    .previewName {
+      padding-block-end: 0.625rem;
+    }
+    .previewBadges {
+      padding-block-start: 0.625rem;
+    }
+  }
+  .previewAmounts {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+    max-inline-size: 100%;
+  }
+  @media (forced-colors: active) {
+    .switchRow input {
+      appearance: auto;
+    }
+    .switchRow input::after {
+      display: none;
+    }
+  }
+  .previewBadges {
+    gap: 0.5rem;
+    max-inline-size: 100%;
+    margin-block-start: auto;
+  }
+  .previewBadges:empty,
+  .assignmentList:empty {
+    display: none;
+  }
+  .badgeLibraryCard {
+    display: flex;
+    flex-direction: column;
+  }
+  .badgeLibraryPreview {
+    min-block-size: 6rem;
+  }
+  .badgeLibraryBody {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  .badgeLibraryFooter {
+    margin-block-start: auto;
+  }
+  .badgeTranslation {
+    margin: 0;
+    text-align: match-parent;
+  }
+  .badgeMetadata dd {
+    justify-content: flex-start;
+  }
+  .badgeMetadata dt,
+  .badgePositionCaption,
+  .assignedCount {
+    font-size: 0.8rem;
+  }
+  .dialogStack {
+    gap: 1.25rem;
+  }
+  .dialogProductHeader {
+    padding: 1rem;
+    gap: 1rem;
+  }
+  .dialogProductHeader > div,
+  .searchResult > span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    gap: 0.375rem;
+  }
+  .dialogProductHeader span,
+  .searchResult small {
+    font-size: 0.8rem;
+  }
+  .dialogSection {
+    gap: 1rem;
+  }
+  .dialogSectionHeader h3 {
+    line-height: 1.45;
+  }
+  .switchRow {
+    cursor: pointer;
+    padding: 0.875rem 1rem;
+    border-radius: 0.875rem;
+    border: 1px solid var(--border-subtle);
+    justify-content: space-between;
+    flex-direction: row-reverse;
+    gap: 1rem;
+  }
+  .switchRow input {
+    flex: none;
+    margin: 0;
+    appearance: none;
+    width: 2.875rem;
+    height: 1.625rem;
+    padding: 0.2rem;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--muted-foreground);
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .switchRow input::after {
+    content: "";
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  .switchRow input:checked {
+    background: var(--primary);
+    justify-content: flex-end;
+  }
+  .switchRow input:checked::after {
+    background: var(--primary-foreground);
+  }
+  .switchRow input:focus-visible,
+  .searchField:focus-within {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .formGrid {
+    align-items: end;
+  }
+  .fieldControl,
+  .compactSelect {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-height: 2.75rem;
+  }
+  .compactSelect {
+    font-size: 0.85rem;
+  }
+  .assignmentList,
+  .searchResults {
+    padding: 0.3rem;
+    gap: 0.75rem;
+  }
+  .assignmentRow {
+    padding: 0.75rem;
+    gap: 1rem;
+  }
+  .assignmentRow label {
+    font-size: 0.8rem;
+    gap: 0.625rem;
+  }
+  .assignmentRow input,
+  .assignmentRow button {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+  .assignmentRow input {
+    width: 4.75rem;
+    font-size: 0.875rem;
+  }
+  @media (max-width: 42rem) {
+    .formGrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .dialogSection {
+      padding: 0.75rem;
+    }
+    .compactSelect {
+      width: 100%;
+    }
+    .assignmentRow {
+      gap: 0.625rem;
+    }
+    .assignmentRow label {
+      grid-column: 1;
+      grid-row: 2;
+      flex-wrap: wrap;
+    }
+    .assignmentRow > button {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .assignmentRow > :first-child {
+      grid-column: 1/-1;
+    }
+  }
+}
+
+.subject {
+  display: block;
+  margin-block-end: 0.375rem;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
 }

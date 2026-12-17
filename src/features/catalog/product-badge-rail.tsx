@@ -38,13 +38,21 @@ export function ProductBadgeRail({
   useLayoutEffect(() => {
     const view = viewport.current;
     const group = segment.current;
-    if (!view || !group) return;
+    const rail = view?.parentElement;
+    if (!view || !group || !rail) return;
     let active = true;
     const measure = () => {
       if (!active) return;
       const width = group.getBoundingClientRect().width;
       const distance = width + 12;
-      const overflow = width > view.clientWidth + 1;
+      // Measure before reserving the pause button. Otherwise the button
+      // itself can keep a now-fitting row in motion after a resize.
+      const style = getComputedStyle(rail);
+      const available =
+        rail.clientWidth -
+        parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd);
+      const overflow = width > available + 1;
       setMetrics((previous) =>
         previous.overflow === overflow &&
         Math.abs(previous.distance - distance) < 1
@@ -53,7 +61,7 @@ export function ProductBadgeRail({
       );
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(view);
+    observer.observe(rail);
     observer.observe(group);
     document.fonts?.ready.then(measure);
     measure();

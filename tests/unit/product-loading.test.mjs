@@ -191,6 +191,16 @@ for (const errorTable of ["products", "categories"]) {
   });
 }
 
+const directorySource = compile(
+  await readFile(
+    new URL(
+      "../../src/components/management/use-directory.ts",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+
 function loadClient(fetch) {
   const state = [];
   const refs = [];
@@ -213,7 +223,15 @@ function loadClient(fetch) {
   };
   const jsx = (type, props) => ({ type, props });
   const ui = new Proxy({}, { get: (_, name) => name });
+  const directory = {};
+  runInNewContext(directorySource, {
+    exports: directory,
+    AbortController,
+    queueMicrotask,
+    require: (name) => (name === "react" ? react : undefined),
+  });
   const imports = {
+    "./use-directory": directory,
     react,
     "react/jsx-runtime": { jsx, jsxs: jsx },
     "@/lib/catalog/product-image-source": {

@@ -257,24 +257,20 @@ const groups: {
 
 const navHref = new Map(mgmtNavItems.map(({ key, href }) => [key, href]));
 
-function normalizeSearch(value: string) {
+export function normalizeSearch(value: string) {
   return value
     .toLowerCase()
     .replace(/["'״׳]/g, "")
     .trim();
 }
 
-export function SettingsDirectory({
-  locale,
-  isCeo,
-}: {
-  locale: Locale;
-  isCeo: boolean;
-}) {
+export function matchingSettings(
+  locale: Locale,
+  isCeo: boolean,
+  terms: string[],
+) {
   const he = locale === "he";
-  const [query, setQuery] = useState("");
-  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
-  const visible = groups
+  return groups
     .map((group) => ({
       ...group,
       destinations: group.destinations.flatMap((entry) => {
@@ -299,10 +295,23 @@ export function SettingsDirectory({
         );
         if (!terms.every((term) => searchable.includes(term))) return [];
         const href = target ? withLocale(locale, target) : `#${entry.anchor}`;
-        return [{ href, label, local: !target }];
+        return [{ href, label, local: !target, key: entry.key }];
       }),
     }))
     .filter((group) => group.destinations.length > 0);
+}
+
+export function SettingsDirectory({
+  locale,
+  isCeo,
+}: {
+  locale: Locale;
+  isCeo: boolean;
+}) {
+  const he = locale === "he";
+  const [query, setQuery] = useState("");
+  const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  const visible = matchingSettings(locale, isCeo, terms);
   const resultCount = visible.reduce(
     (count, group) => count + group.destinations.length,
     0,
@@ -325,7 +334,7 @@ export function SettingsDirectory({
           />
         </span>
       </label>
-      <p role="status" className="mgmt-visually-hidden">
+      <p role="status" className={styles.matchCount}>
         {terms.length > 0 && resultCount > 0
           ? he
             ? `${resultCount} תוצאות`
