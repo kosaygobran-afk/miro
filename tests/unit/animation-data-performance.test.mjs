@@ -231,6 +231,43 @@ function loadStore({
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
+test("storefront filters hidden and scheduled rail rows for management viewers and honors offset promotion dates", async () => {
+  const rows = fixtures();
+  const start = new Date(Date.now() - 60_000 + 2 * 3600_000)
+    .toISOString()
+    .replace("Z", "+02:00");
+  const future = new Date(Date.now() + 3600_000).toISOString();
+  rows.product_public_promotions = [
+    {
+      product_id: "product-1",
+      is_active: true,
+      promotion_type: "final_price",
+      value: 77.5,
+      compare_at_price: null,
+      scheduled_from: start,
+      scheduled_until: future,
+    },
+  ];
+  for (const [is_active, scheduled_from, order] of [
+    [true, start, 7],
+    [true, future, null],
+    [false, start, null],
+  ]) {
+    rows.storefront_rail_items = [
+      {
+        product_id: "product-1",
+        is_active,
+        scheduled_from,
+        scheduled_until: null,
+        sort_order: 7,
+      },
+    ];
+    const catalog = await loadStore({ rows }).getStoreCatalog("en", "ceo");
+    assert.equal(catalog.products[0].railSortOrder, order);
+    assert.equal(catalog.products[0].priceIls, 77.5);
+  }
+});
+
 test("role-price failures make authenticated pricing unavailable while public pricing stays usable", async () => {
   const store = loadStore({ failedTable: "product_prices" });
   const worker = await store.getStoreCatalog("en", "worker");
@@ -347,6 +384,51 @@ test("hidden out-of-stock products stay hidden after catalogue parallelization",
     "ceo",
   );
   assert.equal(saved.length, 0);
+});
+
+test("saved items match the available variant and promotion and omit broken category links", async () => {
+  const rows = fixtures();
+  rows.product_variants[0].stock_qty = 0;
+  rows.product_variants.push({
+    ...rows.product_variants[0],
+    id: "variant-2",
+    is_default: false,
+    stock_qty: 2,
+    price_override: 135,
+  });
+  rows.product_public_promotions = [
+    {
+      product_id: "product-1",
+      promotion_type: "percent",
+      value: 10,
+      compare_at_price: null,
+      is_active: true,
+      scheduled_from: null,
+      scheduled_until: null,
+    },
+  ];
+  const store = loadStore({ rows });
+  const saved = await store.getSavedProductsWithCanonicalData(
+    "en",
+    "user-1",
+    "worker",
+  );
+  const catalog = await store.getStoreCatalog("en", "worker");
+  assert.equal(saved[0].price, 121.5);
+  assert.equal(saved[0].price, catalog.products[0].priceIls);
+  rows.products[0].subcategory_id = "missing-child";
+  assert.equal(
+    (await store.getSavedProductsWithCanonicalData("en", "user-1", "worker"))
+      .length,
+    0,
+  );
+  rows.products[0].subcategory_id = null;
+  rows.categories = [];
+  assert.equal(
+    (await store.getSavedProductsWithCanonicalData("en", "user-1", "worker"))
+      .length,
+    0,
+  );
 });
 
 test("catalog separates roots from internal categories and keeps canonical product URLs", async () => {
@@ -492,6 +574,7 @@ test("saved-product failures remain distinct from an empty account, including mi
     "product_variants",
     "categories",
     "product_prices",
+    "product_public_promotions",
   ]) {
     const store = loadStore({ failedTable });
     assert.equal(

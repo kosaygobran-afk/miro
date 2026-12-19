@@ -15,6 +15,7 @@ import { useWorkspace } from "../shell/workspace-context";
 import { can, type Capability } from "@/lib/permissions";
 import { PageHeader } from "../ui/page-header";
 import { ErrorState, Notice, Skeleton, StatusBadge } from "../ui";
+import { Pager } from "../pager";
 import { RefreshCw } from "lucide-react";
 import styles from "./commerce.module.css";
 
@@ -34,7 +35,11 @@ export type CommerceNotice = {
   text: string;
 };
 
-export function useCommerceSection(section: string, enabled = true) {
+export function useCommerceSection(
+  section: string,
+  enabled = true,
+  initialFilters: Record<string, string> = {},
+) {
   const [payload, setPayload] = useState<CommercePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -44,9 +49,17 @@ export function useCommerceSection(section: string, enabled = true) {
   const lastWriteUncertainRef = useRef(false);
   const readController = useRef<AbortController | null>(null);
   const readSequence = useRef(0);
+  // Refresh and post-write reads retain the last requested page and filters.
+  const lastQuery = useRef(initialFilters);
+  const [pagination, setPagination] = useState({ limit: 100, offset: 0 });
 
   const load = useCallback(
-    async (filters: Record<string, string> = {}) => {
+    async function read(
+      filters: Record<string, string> = lastQuery.current,
+    ): Promise<boolean> {
+      lastQuery.current = filters;
+      const limit = Number(filters.limit ?? 100);
+      const offset = (Number(filters.page ?? 1) - 1) * limit;
       const sequence = ++readSequence.current;
       readController.current?.abort();
       const controller = new AbortController();
@@ -72,6 +85,15 @@ export function useCommerceSection(section: string, enabled = true) {
           setError(code);
           return false;
         }
+        if (
+          offset > 0 &&
+          result.rows.length === 0 &&
+          typeof result.total_count === "number" &&
+          offset >= result.total_count
+        ) {
+          return read({ ...filters, page: "1" });
+        }
+        setPagination({ limit, offset });
         setPayload(result);
         return true;
       } catch {
@@ -89,8 +111,6 @@ export function useCommerceSection(section: string, enabled = true) {
 
   useEffect(() => {
     if (!enabled) return;
-    // Loading is an external request; its state updates occur after the fetch resolves.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
     return () => readController.current?.abort();
   }, [load, enabled]);
@@ -148,7 +168,35 @@ export function useCommerceSection(section: string, enabled = true) {
     ? payload.rows.filter(isCommerceRow)
     : [];
 
+  function renderPager(
+    locale: "en" | "he",
+    onNavigate: () => void,
+    blocked = false,
+  ) {
+    const totalCount = payload?.total_count ?? rows.length;
+    if (totalCount <= 25 && !pagination.offset) return null;
+    function navigate(offset: number, limit: number) {
+      onNavigate();
+      void load({
+        ...lastQuery.current,
+        page: String(1 + offset / limit),
+        limit: String(limit),
+      });
+    }
+    return (
+      <Pager
+        locale={locale}
+        totalCount={totalCount}
+        {...pagination}
+        busy={blocked || loading || saving}
+        onOffsetChange={(offset) => navigate(offset, pagination.limit)}
+        onLimitChange={(limit) => navigate(0, limit)}
+      />
+    );
+  }
+
   return {
+    renderPager,
     payload,
     rows,
     loading,

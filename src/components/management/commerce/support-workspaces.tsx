@@ -17,7 +17,7 @@ import {
   DocumentSnapshotDetails,
   DocumentCreatedAt,
 } from "./document-previews";
-import { toAgorot } from "@/lib/commerce/money";
+import { parseMoneyInput } from "@/lib/commerce/money";
 import {
   ActionButton,
   CommerceNav,
@@ -875,9 +875,11 @@ export function CommerceReadWorkspace({
     setNotice,
     load,
     runAction,
+    renderPager,
   } = useCommerceSection(section);
   const identityData = useCommerceSection("settings", variant === "documents");
-  const [selection, setSelection] = useState<CommerceRow | null>(null);
+  const [selectionId, setSelectionId] = useState<string | null>(null);
+  const selection = rows.find((row) => row.id === selectionId);
   const [type, setType] = useState("receipt");
   const [refId, setRefId] = useState("");
   const [orders, setOrders] = useState<CommerceRow[]>([]);
@@ -961,8 +963,12 @@ export function CommerceReadWorkspace({
   const columns = [
     {
       key: "number",
-      label: he ? "מספר" : "Number",
-      render: (r: CommerceRow) => text(r, "number") || text(r, "id"),
+      label: he ? "מספר או מזהה מסמך" : "Number or document ID",
+      render: (r: CommerceRow) => (
+        <bdi dir="ltr">
+          {String(r.display_number ?? r.number ?? r.id ?? "—")}
+        </bdi>
+      ),
     },
     {
       key: "type",
@@ -1088,7 +1094,9 @@ export function CommerceReadWorkspace({
           <RefreshAction
             locale={locale}
             loading={loading || invalidRange}
-            onRefresh={() => void refreshReport()}
+            onRefresh={() =>
+              void (variant === "documents" ? load() : refreshReport())
+            }
           />
         ) : null
       }
@@ -1137,7 +1145,7 @@ export function CommerceReadWorkspace({
         locale={locale}
       >
         {variant === "reports" && reportTab === "payments" ? (
-          <PaymentsHistory locale={locale} />
+          <PaymentsHistory locale={locale} range={appliedRange} />
         ) : (
           <div className={styles.stack}>
             {variant === "reports" ? (
@@ -1216,7 +1224,14 @@ export function CommerceReadWorkspace({
                         {...p}
                         className={styles.fieldSelect}
                         value={type}
-                        onChange={(e) => setType(e.target.value)}
+                        onChange={(e) => {
+                          if (
+                            (type === "quote") !==
+                            (e.target.value === "quote")
+                          )
+                            setRefId("");
+                          setType(e.target.value);
+                        }}
                       >
                         {[
                           ["quote", he ? "הצעת מחיר" : "Quote"],
@@ -1355,7 +1370,8 @@ export function CommerceReadWorkspace({
               actions={
                 variant === "reports" ? (
                   <ActionButton
-                    label={he ? "CSV" : "CSV"}
+                    label="CSV"
+                    disabled={invalidRange || changedRange}
                     onClick={exportCsv}
                   />
                 ) : null
@@ -1370,8 +1386,15 @@ export function CommerceReadWorkspace({
                     ? "אין רשומות בטווח שנבחר."
                     : "No records in the selected range."
                 }
-                onSelect={setSelection}
+                onSelect={
+                  variant === "documents"
+                    ? (row) => setSelectionId(String(row.id))
+                    : undefined
+                }
               />
+              {variant === "documents"
+                ? renderPager(locale, () => setSelectionId(null))
+                : null}
             </SectionCard>
             {variant === "documents" && selection ? (
               <SectionCard
@@ -1416,10 +1439,23 @@ export function CommerceReadWorkspace({
   );
 }
 
-function PaymentsHistory({ locale }: { locale: Locale }) {
+function PaymentsHistory({
+  locale,
+  range,
+}: {
+  locale: Locale;
+  range: { from: string; to: string };
+}) {
   const he = locale === "he";
   const access = useCommerceAccess();
-  const { rows, loading, error, load } = useCommerceSection("payments");
+  const { rows, loading, error, load, renderPager } = useCommerceSection(
+    "payments",
+    true,
+    {
+      ...(range.from ? { from: range.from } : {}),
+      ...(range.to ? { to: range.to } : {}),
+    },
+  );
   const [selected, setSelected] = useState<CommerceRow | null>(null);
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
@@ -1436,10 +1472,15 @@ function PaymentsHistory({ locale }: { locale: Locale }) {
   const [refundOutcomeUnknown, setRefundOutcomeUnknown] = useState(false);
   // Themed, accessible replacement for the refund-submission confirm().
   const { confirm, dialogNode } = useConfirmDialog();
+  const selectPayment = (row: CommerceRow | null) => {
+    setSelected(row);
+    setAmount("");
+    setReason("");
+  };
   const refreshPayments = async () => {
     const ok = await load();
     if (ok) {
-      if (refundOutcomeUnknown) setSelected(null);
+      selectPayment(null);
       setRefundOutcomeUnknown(false);
     }
   };
@@ -1489,7 +1530,7 @@ function PaymentsHistory({ locale }: { locale: Locale }) {
     if (!selected || busy) return;
     let cents = 0;
     try {
-      cents = toAgorot(amount.replace(/,/g, ""));
+      cents = parseMoneyInput(amount);
     } catch {
       cents = 0;
     }
@@ -1631,7 +1672,7 @@ function PaymentsHistory({ locale }: { locale: Locale }) {
           actions={
             <RefreshAction
               locale={locale}
-              loading={loading}
+              loading={loading || busy || reconcilingRefundId !== null}
               onRefresh={() => void refreshPayments()}
             />
           }
@@ -1645,8 +1686,13 @@ function PaymentsHistory({ locale }: { locale: Locale }) {
                 ? "אין תשלומים בטווח שנבחר."
                 : "No payments in the selected range."
             }
-            onSelect={setSelected}
+            onSelect={busy || reconcilingRefundId ? undefined : selectPayment}
           />
+          {renderPager(
+            locale,
+            () => selectPayment(null),
+            busy || reconcilingRefundId !== null,
+          )}
         </SectionCard>
         {selected
           ? (() => {

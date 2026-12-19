@@ -23,6 +23,15 @@ export function toAgorot(value: string | number): number {
   return assertAgorot(Number(result));
 }
 
+// Accept decimal keyboards that emit a comma. A single comma followed by
+// three digits is ambiguous, so require ungrouped input or an explicit dot.
+export function parseMoneyInput(value: string): number {
+  const text = value.trim();
+  if (/^\d{1,3}(,\d{3})+\.\d{1,2}$/.test(text))
+    return toAgorot(text.replaceAll(",", ""));
+  return toAgorot(text.replace(",", "."));
+}
+
 export function fromAgorot(value: number): string {
   assertAgorot(value, true);
   const absolute = Math.abs(value);

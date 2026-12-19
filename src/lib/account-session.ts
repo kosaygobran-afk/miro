@@ -7,6 +7,7 @@ export type AccountSession = {
 };
 
 export const ACCOUNT_SESSION_REFRESH_EVENT = "miro:account-session-refresh";
+export const ACCOUNT_PROFILE_REFRESH_EVENT = "miro:account-profile-refresh";
 export const ANONYMOUS_ACCOUNT_SESSION: AccountSession = {
   authenticated: false,
   role: null,
@@ -57,8 +58,16 @@ export function readAccountSession(scope: string): Promise<AccountSession> {
 }
 
 /** Discard pre-logout reads and refresh every mounted menu after auth changes. */
-export function invalidateAccountSession() {
+export function invalidateAccountSession(
+  change: "session" | "profile" = "session",
+) {
   for (const { controller } of pending.values()) controller.abort();
   pending.clear();
-  window.dispatchEvent(new Event(ACCOUNT_SESSION_REFRESH_EVENT));
+  window.dispatchEvent(
+    new Event(
+      change === "profile"
+        ? ACCOUNT_PROFILE_REFRESH_EVENT
+        : ACCOUNT_SESSION_REFRESH_EVENT,
+    ),
+  );
 }

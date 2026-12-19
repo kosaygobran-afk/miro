@@ -41,10 +41,30 @@ export function LiveAuthForm({
         : "Account access is currently unavailable.",
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [passwordUpdated, setPasswordUpdated] = useState(false);
   const router = useRouter();
+
+  async function finishReset() {
+    try {
+      const { error } = await createClient().auth.signOut();
+      if (error) throw error;
+    } catch {
+      setMessage(
+        locale === "he"
+          ? "הסיסמה עודכנה. לא ניתן לאשר את ההתנתקות. נסו להתנתק שוב."
+          : "Password updated. We could not confirm logout. Try logging out again.",
+      );
+      return;
+    }
+    invalidateAccountSession();
+    if (userEmail) rememberRecoveryEmail("login", userEmail);
+    else clearRecoveryEmail();
+    router.replace(withLocale(locale, "login"));
+  }
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
@@ -58,6 +78,10 @@ export function LiveAuthForm({
     const name = (values.name ?? "").trim();
 
     try {
+      if (passwordUpdated) {
+        await finishReset();
+        return;
+      }
       const supabase = createClient();
 
       if (mode === "login") {
@@ -186,12 +210,9 @@ export function LiveAuthForm({
           : "Password updated successfully.",
       );
 
-      // Sign out after password reset so user can log in with new password
-      await supabase.auth.signOut();
-
-      if (userEmail) rememberRecoveryEmail("login", userEmail);
-      else clearRecoveryEmail();
-      router.push(withLocale(locale, "login"));
+      // Only retry sign-out after a successful password change.
+      setPasswordUpdated(true);
+      await finishReset();
     } catch (error) {
       setMessage(authErrorMessage(locale, error));
     } finally {
@@ -201,48 +222,49 @@ export function LiveAuthForm({
 
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
-      {fields.map((field) => {
-        if (
-          mode === "signup" &&
-          field.name === "password" &&
-          field.type === "password"
-        ) {
-          return (
-            <PasswordField
-              key={field.name}
-              locale={locale}
-              label={field.label}
-              autoComplete="new-password"
-              minLength={8}
-            />
-          );
-        }
-        const autoCompleteValue =
-          field.type === "password"
-            ? mode === "login"
-              ? "current-password"
-              : "new-password"
-            : field.name;
+      {!passwordUpdated &&
+        fields.map((field) => {
+          if (
+            mode === "signup" &&
+            field.name === "password" &&
+            field.type === "password"
+          ) {
+            return (
+              <PasswordField
+                key={field.name}
+                locale={locale}
+                label={field.label}
+                autoComplete="new-password"
+                minLength={8}
+              />
+            );
+          }
+          const autoCompleteValue =
+            field.type === "password"
+              ? mode === "login"
+                ? "current-password"
+                : "new-password"
+              : field.name;
 
-        return (
-          <label key={field.name} className="block">
-            <span className="mb-2 block font-bold text-foreground">
-              {field.label}
-            </span>
-            <input
-              className="miro-input"
-              type={field.type}
-              dir={field.type === "email" ? "ltr" : undefined}
-              name={field.name}
-              autoComplete={autoCompleteValue}
-              required
-              minLength={
-                field.type === "password" && mode !== "login" ? 8 : undefined
-              }
-            />
-          </label>
-        );
-      })}
+          return (
+            <label key={field.name} className="block">
+              <span className="mb-2 block font-bold text-foreground">
+                {field.label}
+              </span>
+              <input
+                className="miro-input"
+                type={field.type}
+                dir={field.type === "email" ? "ltr" : undefined}
+                name={field.name}
+                autoComplete={autoCompleteValue}
+                required
+                minLength={
+                  field.type === "password" && mode !== "login" ? 8 : undefined
+                }
+              />
+            </label>
+          );
+        })}
 
       <button
         type="submit"
@@ -254,7 +276,11 @@ export function LiveAuthForm({
           ? locale === "he"
             ? "מעבד..."
             : "Processing..."
-          : submitLabel}
+          : passwordUpdated
+            ? locale === "he"
+              ? "ניסיון התנתקות נוסף"
+              : "Retry logout"
+            : submitLabel}
       </button>
 
       <p

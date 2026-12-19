@@ -6,6 +6,13 @@ import { randomUUID, webcrypto } from "node:crypto";
 import ts from "typescript";
 import serverReact from "next/dist/compiled/react/react.react-server.js";
 import { createServerClient } from "@supabase/ssr";
+import {
+  AuthApiError,
+  AuthRetryableFetchError,
+  AuthSessionMissingError,
+  isAuthSessionMissingError,
+} from "@supabase/supabase-js";
+import { z } from "zod";
 
 const internals =
   serverReact.__SERVER_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE;
@@ -102,6 +109,7 @@ async function authModule() {
   };
   const api = await load("../../src/lib/auth.ts", {
     react: serverReact,
+    "@supabase/supabase-js": { isAuthSessionMissingError },
     "next/navigation": {
       forbidden() {
         throw new Error("forbidden");
@@ -120,6 +128,81 @@ async function authModule() {
   });
   return { api, state, calls, client };
 }
+
+test("shopping treats a stale session as signed out and keeps real service failures retryable", async () => {
+  const { api, state, client } = await authModule();
+  const empty = { cart: [], wishlist: [] };
+  let rpcCalls = 0;
+  let rpcError = null;
+  client.rpc = async () => {
+    rpcCalls++;
+    return { data: empty, error: rpcError };
+  };
+  const route = await load("../../src/app/api/account/shopping/route.ts", {
+    "next/headers": {
+      cookies: async () => ({
+        getAll: () => [{ name: "sb-test-auth-token.0" }],
+      }),
+    },
+    "next/server": { NextResponse: Response },
+    zod: { z },
+    "@/lib/auth": api,
+    "@/lib/commerce/http": {
+      CommerceError: class extends Error {},
+      readBoundedBody: (request) => request.text(),
+    },
+    "@/lib/request-origin": { hasSameOrigin: () => true },
+    "@/lib/supabase/server": { createServerSupabaseClient: async () => client },
+    "@/features/cart/cart-items": {},
+    "@/features/cart/cart-validation": { cartItemSchema: z.unknown() },
+  });
+  const save = () =>
+    route.POST({
+      text: async () =>
+        JSON.stringify({
+          owner: randomUUID(),
+          operation: {
+            action: "wishlist",
+            productId: randomUUID(),
+            saved: true,
+          },
+        }),
+    });
+
+  for (const error of [
+    new AuthSessionMissingError(),
+    new AuthApiError("refresh failed", 400, "refresh_token_not_found"),
+    new AuthApiError("access expired", 401, "session_expired"),
+  ]) {
+    state.authError = error;
+    const read = await route.GET();
+    assert.equal(read.status, 200);
+    assert.deepEqual(await read.json(), { account: null });
+    assert.equal(read.headers.get("cache-control"), "private, no-store");
+    assert.equal((await save()).status, 401);
+  }
+
+  state.authError = new AuthRetryableFetchError("provider offline", 503);
+  assert.equal((await route.GET()).status, 503);
+  assert.equal((await save()).status, 503);
+
+  state.authError = null;
+  state.failure = true;
+  assert.equal((await route.GET()).status, 503);
+  assert.equal((await save()).status, 503);
+  assert.equal(rpcCalls, 0);
+
+  state.failure = false;
+  assert.equal((await save()).status, 401);
+  assert.equal(rpcCalls, 0);
+
+  const verified = await route.GET();
+  assert.equal(verified.status, 200);
+  assert.deepEqual((await verified.json()).data, empty);
+  rpcError = { code: "PGRST202" };
+  assert.equal((await route.GET()).status, 503);
+  assert.equal(rpcCalls, 2);
+});
 
 test("layout and page share verified auth within one render and keep database role authority", async () => {
   const { api, calls } = await authModule();

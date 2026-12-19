@@ -5,10 +5,12 @@ export default defineConfig({
   testMatch: [
     "password-recovery.spec.ts",
     "auth.spec.ts",
+    "account-actions.spec.ts",
     "management-origin.spec.ts",
     "management-alerts.spec.ts",
     "management-workspaces.spec.ts",
     "management-integrations.spec.ts",
+    "management-expenses.spec.ts",
     "product-seo.spec.ts",
     "legal-pages.spec.ts",
   ],

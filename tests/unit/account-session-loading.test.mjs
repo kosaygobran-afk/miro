@@ -122,3 +122,13 @@ test("logout discards a late response without clearing the replacement read", as
   assert.equal((await replacement).authenticated, true);
   assert.equal(signals.length, 2);
 });
+
+test("editing a profile refreshes the menu without sending a session reset", () => {
+  const api = load(signedIn);
+  api.invalidateAccountSession("profile");
+  assert.deepEqual(api.events, [api.ACCOUNT_PROFILE_REFRESH_EVENT]);
+  assert.notEqual(
+    api.ACCOUNT_PROFILE_REFRESH_EVENT,
+    api.ACCOUNT_SESSION_REFRESH_EVENT,
+  );
+});

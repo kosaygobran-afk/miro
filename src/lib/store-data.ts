@@ -254,6 +254,55 @@ function getProductIcon(categoryKey: string) {
   return iconMap[categoryKey] ?? "shieldCheck";
 }
 
+function onSchedule(
+  row: {
+    scheduled_from?: string | null;
+    scheduled_until?: string | null;
+  },
+  now: number,
+) {
+  return (
+    (row.scheduled_from == null || Date.parse(row.scheduled_from) <= now) &&
+    (row.scheduled_until == null || Date.parse(row.scheduled_until) >= now)
+  );
+}
+
+const promotionColumns =
+  "id, product_id, promotion_type, value, compare_at_price, is_active, scheduled_from, scheduled_until";
+function currentPromotions(
+  rows: Array<{
+    product_id: string;
+    promotion_type: string;
+    value: number | string;
+    compare_at_price: number | string | null;
+    is_active: boolean;
+    scheduled_from: string | null;
+    scheduled_until: string | null;
+  }>,
+  now: number,
+) {
+  // Build promotion map by product_id
+  const promotionsByProduct = new Map<string, PublicPromotion | null>();
+  for (const promo of rows) {
+    if (
+      promo.is_active &&
+      onSchedule(promo, now) &&
+      ["percent", "fixed", "final_price"].includes(promo.promotion_type)
+    ) {
+      promotionsByProduct.set(promo.product_id, {
+        type: promo.promotion_type as PublicPromotion["type"],
+        value: Number(promo.value),
+        compareAtPrice:
+          promo.compare_at_price !== null
+            ? Number(promo.compare_at_price)
+            : null,
+      });
+    }
+  }
+
+  return promotionsByProduct;
+}
+
 // React.cache only deduplicates this work during one server render. It never
 // shares cookie-bound catalogue rows or role pricing between visitors.
 const getCatalogRows = cache(async (anonymous: boolean) => {
@@ -319,13 +368,13 @@ const getCatalogRows = cache(async (anonymous: boolean) => {
       .abortSignal(signal),
     supabase
       .from("product_public_promotions")
-      .select(
-        "id, product_id, promotion_type, value, compare_at_price, is_active, scheduled_from, scheduled_until",
-      )
+      .select(promotionColumns)
       .abortSignal(signal),
     supabase
       .from("storefront_rail_items")
-      .select("product_id, sort_order")
+      .select(
+        "product_id, sort_order, is_active, scheduled_from, scheduled_until",
+      )
       .order("sort_order", { ascending: true })
       .abortSignal(signal),
     getInventoryDefaults(signal),
@@ -481,7 +530,7 @@ export async function getStoreCatalog(
 
     // Build badge map by product_id
     const badgesByProduct = new Map<string, PromoBadge[]>();
-    const now = new Date().toISOString();
+    const now = Date.now();
     for (const badge of badgesResult.data ?? []) {
       type BadgeType = {
         key: string;
@@ -496,12 +545,7 @@ export async function getStoreCatalog(
         BadgeType | BadgeType[] | null;
       const bt = Array.isArray(embedded) ? embedded[0] : embedded;
 
-      if (
-        bt &&
-        bt.is_active &&
-        (badge.scheduled_from === null || badge.scheduled_from <= now) &&
-        (badge.scheduled_until === null || badge.scheduled_until >= now)
-      ) {
+      if (bt && bt.is_active && onSchedule(badge, now)) {
         const list = badgesByProduct.get(badge.product_id) ?? [];
         list.push({
           id: badge.id,
@@ -526,24 +570,10 @@ export async function getStoreCatalog(
       );
     }
 
-    // Build promotion map by product_id
-    const promotionsByProduct = new Map<string, PublicPromotion | null>();
-    for (const promo of promotionsResult.data ?? []) {
-      if (
-        promo.is_active &&
-        (promo.scheduled_from === null || promo.scheduled_from <= now) &&
-        (promo.scheduled_until === null || promo.scheduled_until >= now)
-      ) {
-        promotionsByProduct.set(promo.product_id, {
-          type: promo.promotion_type as "percent" | "fixed",
-          value: Number(promo.value),
-          compareAtPrice:
-            promo.compare_at_price !== null
-              ? Number(promo.compare_at_price)
-              : null,
-        });
-      }
-    }
+    const promotionsByProduct = currentPromotions(
+      promotionsResult.data ?? [],
+      now,
+    );
 
     const categoryIconById = new Map(
       (categoryIconsResult.error ? [] : (categoryIconsResult.data ?? [])).map(
@@ -596,10 +626,9 @@ export async function getStoreCatalog(
       }
     }
     const railOrderByProduct = new Map(
-      (railItemsResult.data ?? []).map((item) => [
-        item.product_id,
-        item.sort_order ?? 0,
-      ]),
+      (railItemsResult.data ?? [])
+        .filter((item) => item.is_active !== false && onSchedule(item, now))
+        .map((item) => [item.product_id, item.sort_order ?? 0]),
     );
     const managedRailAvailable = !railItemsResult.error;
 
@@ -843,11 +872,13 @@ export async function getSavedProductsWithCanonicalData(
       variantsResult,
       categoryResult,
       pricesResult,
+      promotionsResult,
+      defaults,
     ] = await Promise.all([
       supabase
         .from("products")
         .select(
-          "id, slug, category_id, name_he, name_en, price, image_url, out_of_stock_policy",
+          "id, slug, category_id, subcategory_id, name_he, name_en, price, image_url, out_of_stock_policy",
         )
         .in("id", productIds)
         .eq("status", "active"),
@@ -863,7 +894,7 @@ export async function getSavedProductsWithCanonicalData(
         .eq("is_active", true),
       supabase
         .from("categories")
-        .select("id, slug, name_he, name_en")
+        .select("id, slug, name_he, name_en, parent_id")
         .eq("is_active", true),
       role
         ? supabase
@@ -872,6 +903,11 @@ export async function getSavedProductsWithCanonicalData(
             .eq("role", role)
             .in("product_id", productIds)
         : Promise.resolve({ data: null, error: null }),
+      supabase
+        .from("product_public_promotions")
+        .select(promotionColumns)
+        .in("product_id", productIds),
+      getInventoryDefaults(AbortSignal.timeout(CATALOG_TIMEOUT_MS)),
     ]);
 
     if (
@@ -879,7 +915,8 @@ export async function getSavedProductsWithCanonicalData(
       imagesResult.error ||
       variantsResult.error ||
       categoryResult.error ||
-      pricesResult.error
+      pricesResult.error ||
+      promotionsResult.error
     ) {
       return null;
     }
@@ -911,11 +948,23 @@ export async function getSavedProductsWithCanonicalData(
       (productsResult.data ?? []).map((product) => [product.id, product]),
     );
 
+    const promotions = currentPromotions(
+      promotionsResult.data ?? [],
+      Date.now(),
+    );
     const result: SavedProductItem[] = [];
 
     for (const sp of savedProducts) {
       const product = productsById.get(sp.product_id);
       if (!product) continue;
+      const category = categoryMap.get(product.category_id);
+      if (
+        !category ||
+        category.parent_id ||
+        (product.subcategory_id &&
+          categoryMap.get(product.subcategory_id)?.parent_id !== category.id)
+      )
+        continue;
 
       const productImages = imagesByProduct.get(product.id) ?? [];
       const productVariants = variantsByProduct.get(product.id) ?? [];
@@ -924,15 +973,10 @@ export async function getSavedProductsWithCanonicalData(
       const primaryImage = productImages[0] ?? null;
 
       // Compute effective price
-      const productPrice =
-        product.price !== null && product.price !== undefined
-          ? Number(product.price)
-          : null;
       const defaultVariant =
+        productVariants.find((v) => v.is_default && v.stock_qty > 0) ??
+        productVariants.find((v) => v.stock_qty > 0) ??
         productVariants.find((v) => v.is_default) ??
-        productVariants.find(
-          (v) => v.price_override !== null && v.price_override !== undefined,
-        ) ??
         productVariants[0] ??
         null;
       const variantPrice =
@@ -940,26 +984,34 @@ export async function getSavedProductsWithCanonicalData(
         defaultVariant?.price_override !== undefined
           ? Number(defaultVariant.price_override)
           : null;
-      const effectivePrice =
-        variantPrice ?? rolePrices.get(product.id) ?? productPrice;
+      const { effectivePrice } = resolvePrice({
+        basePrice: normalizePrice(product.price),
+        variants: [],
+        selectedVariantId: null,
+        defaultVariantId: null,
+        variantOverride: variantPrice,
+        roleOverride: rolePrices.get(product.id) ?? null,
+        publicPromotion: promotions.get(product.id),
+      });
 
       const stockQty = productVariants.reduce(
         (sum, v) => sum + (v.stock_qty ?? 0),
         0,
       );
-      const policy = product.out_of_stock_policy ?? "inherit";
+      const policy = resolveOutOfStockPolicy(
+        product.out_of_stock_policy ?? "inherit",
+        defaults,
+      );
 
       // Skip if should be hidden from public
-      if (policy === "hide_from_public" && stockQty <= 0) {
+      if (shouldHideFromPublic(policy, stockQty)) {
         continue;
       }
 
-      const category = categoryMap.get(product.category_id);
-      const categorySlug = category?.slug ?? "cameras";
+      const categorySlug = category.slug;
       const categoryKey = getCategoryKeyFromSlug(categorySlug);
       const categoryLabel =
-        (locale === "he" ? category?.name_he : category?.name_en) ??
-        categorySlug;
+        (locale === "he" ? category.name_he : category.name_en) ?? categorySlug;
 
       result.push({
         productId: product.id,

@@ -285,8 +285,20 @@ try {
     "commerce-reports": { en: "Commerce reports", he: "דוחות מסחר" },
     pos: { en: "Point of sale", he: "קופה" },
   };
-  const widths = [320, 390, 768, 1440];
-  const themes = ["dark", "medium", "light"];
+  const functional = process.env.COMMERCE_FUNCTIONAL === "1";
+  async function waitForWorkspace() {
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-ready",
+      "true",
+      { timeout: 15000 },
+    );
+    if (!functional)
+      await page
+        .waitForLoadState("networkidle", { timeout: 5000 })
+        .catch(() => {});
+  }
+  const widths = functional ? [1440] : [320, 390, 768, 1440];
+  const themes = functional ? ["dark"] : ["dark", "medium", "light"];
   const overflows = [];
   const cspViolations = [];
   const pageCount = [];
@@ -305,9 +317,7 @@ try {
           await page
             .locator("main")
             .waitFor({ state: "visible", timeout: 15000 });
-          await page
-            .waitForLoadState("networkidle", { timeout: 5000 })
-            .catch(() => {});
+          await waitForWorkspace();
           await page
             .getByRole("heading", {
               name: routeHeadings[route][locale],
@@ -382,9 +392,7 @@ try {
         `${base}/${locale}/admin/${route}?__qa_theme=medium`,
       );
       await page.locator("main").waitFor({ state: "visible", timeout: 15000 });
-      await page
-        .waitForLoadState("networkidle", { timeout: 5000 })
-        .catch(() => {});
+      await waitForWorkspace();
       await page
         .getByRole("heading", {
           name: routeHeadings[route][locale],
@@ -408,7 +416,7 @@ try {
   // Open the real POS floating workspace on a narrow phone viewport and verify its viewport mode control remains usable.
   await page.setViewportSize({ width: 390, height: 844 });
   await navigateWorkspace(page, `${base}/en/admin/pos?__qa_theme=dark`);
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await waitForWorkspace();
   await page
     .getByRole("heading", { name: routeHeadings.pos.en, exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
@@ -462,10 +470,20 @@ try {
     .getByRole("button", { name: "Close POS", exact: true })
     .click();
   await expect(posWindow).toBeHidden();
+  assert.equal(
+    await page.evaluate(
+      (id) =>
+        JSON.parse(localStorage.getItem("miro.management.tools." + id) || "{}")
+          .pos?.open,
+      actors.ceo.id,
+    ),
+    false,
+    "Closing POS must persist before leaving the page",
+  );
   // Exercise the expense form in the rendered workspace, then read its persisted row via the real API.
   await page.setViewportSize({ width: 1440, height: 900 });
   await navigateWorkspace(page, `${base}/en/admin/expenses?__qa_theme=dark`);
-  await page.waitForLoadState("networkidle", { timeout: 5000 }).catch(() => {});
+  await waitForWorkspace();
   await page
     .getByRole("heading", { name: routeHeadings.expenses.en, exact: true })
     .waitFor({ state: "visible", timeout: 15000 });
@@ -535,7 +553,7 @@ try {
     .selectOption("decrease");
   await cashPage
     .getByRole("textbox", { name: "Amount (ILS)", exact: true })
-    .fill("5.00");
+    .fill("5,00");
   await cashPage
     .getByRole("textbox", { name: "Reason", exact: true })
     .fill("Browser count correction");

@@ -74,7 +74,12 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null);
   const parsed = supplierSchema
     .partial()
-    .extend({ id: z.string().uuid() })
+    .extend({
+      id: z.string().uuid(),
+      currency: z.string().optional(),
+      is_active: z.boolean().optional(),
+    })
+    .refine(({ id, ...changes }) => !!id && Object.keys(changes).length > 0)
     .safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
@@ -109,69 +114,21 @@ export async function DELETE(request: Request) {
   const auth = await withManagementAuth(request, "manageCatalog");
   if (!auth.ok) return auth.response;
 
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  if (!id) {
-    return errorResponse("Supplier ID required", 400);
-  }
-
-  const { admin, actor } = auth;
-
-  // Check if any products or variants reference this supplier
-  const [{ count: productsCount }, { count: variantsCount }] =
-    await Promise.all([
-      admin
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("supplier_id", id),
-      admin
-        .from("product_variants")
-        .select("id", { count: "exact", head: true })
-        .eq("supplier_id", id),
-    ]);
-
-  if ((productsCount ?? 0) > 0 || (variantsCount ?? 0) > 0) {
-    // Soft delete: set is_active = false
-    const { data: supplier, error } = await admin
-      .from("suppliers")
-      .update({ is_active: false })
-      .eq("id", id)
-      .select()
-      .single();
-
-    if (error) {
-      return mapPostgresError(error);
-    }
-
-    await admin.from("audit_events").insert({
-      action: "supplier_deactivated",
-      user_id: actor.user.id,
-      details: {
-        supplier_id: id,
-        company_name: supplier.company_name,
-        reason: "referenced_by_products",
-      },
-      entity_type: "supplier",
-      entity_id: id,
-    });
-
-    return NextResponse.json({ ok: true, deactivated: true });
-  }
-
-  // Hard delete: no references
-  const { error } = await admin.from("suppliers").delete().eq("id", id);
-
-  if (error) {
-    return mapPostgresError(error);
-  }
-
-  await admin.from("audit_events").insert({
-    action: "supplier_deleted",
-    user_id: actor.user.id,
-    details: { supplier_id: id },
-    entity_type: "supplier",
-    entity_id: id,
-  });
-
-  return NextResponse.json({ ok: true });
+  const id = z
+    .string()
+    .uuid()
+    .safeParse(new URL(request.url).searchParams.get("id"));
+  if (!id.success) return errorResponse("Supplier ID required", 400);
+  const { data: deactivated, error } = await auth.admin.rpc(
+    "remove_managed_supplier",
+    {
+      p_id: id.data,
+      p_actor: auth.actor.user.id,
+    },
+  );
+  if (error?.code === "P0002") return errorResponse("Supplier not found", 404);
+  if (error) return mapPostgresError(error);
+  if (typeof deactivated !== "boolean")
+    return errorResponse("Supplier removal unconfirmed", 503);
+  return NextResponse.json({ ok: true, deactivated });
 }

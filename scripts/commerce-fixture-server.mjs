@@ -23,6 +23,9 @@ const allowedRpcs = new Set([
   "commerce_pos_available_stock",
 ]);
 
+const enquiryReview = process.env.ENQUIRY_REVIEW === "1";
+if (enquiryReview) allowedRpcs.add("create_service_request");
+
 const paymentReview = process.env.PAYMENT_REVIEW === "1";
 const paymentRpcSignatures = {
   publish_test_website_payments: [
@@ -175,13 +178,31 @@ function callRpc(name, args, actor, privileged) {
         message: "RPC not exposed by local test fixture",
       },
     };
-  if (name === "check_rate_limit") return { data: true };
+  if (name === "check_rate_limit" && !enquiryReview) return { data: true };
   const role = privileged ? "service_role" : actor ? "authenticated" : "anon";
   const claims =
     `set local role ${role}; set local request.jwt.claim.role='${role}';` +
     (actor ? ` set local request.jwt.claim.sub='${actor.id}';` : "");
   let expression;
-  if (paymentRpc) {
+  if (name === "check_rate_limit") {
+    expression = `to_json(public.check_rate_limit(${textLiteral(args.p_key)},${fixtureArgument(args.p_limit, "integer")},${fixtureArgument(args.p_window, "interval")}));`;
+  } else if (name === "create_service_request") {
+    const parameters = [
+      "p_name",
+      "p_email",
+      "p_phone",
+      "p_message",
+      "p_locale",
+      "p_source",
+      "p_product_id",
+      "p_variant_id",
+      "p_rate_limit_key",
+    ].map(
+      (key) =>
+        `${key} => ${fixtureArgument(args[key], key.endsWith("_id") ? "uuid" : "text")}`,
+    );
+    expression = `to_json(public.create_service_request(${parameters.join(",")}));`;
+  } else if (paymentRpc) {
     const parameters = paymentRpcSignatures[name].map(([key, type]) =>
       fixtureArgument(args[key], type),
     );
@@ -241,8 +262,8 @@ const server = createServer(async (req, res) => {
       apiKey === secret &&
       /^Bearer\s+sb_secret_/.test(req.headers.authorization || "");
     const guestStatus =
-      paymentReview &&
-      name === "commerce_guest_status" &&
+      ((paymentReview && name === "commerce_guest_status") ||
+        (enquiryReview && name === "create_service_request")) &&
       apiKey === publishable;
     if (!privileged && !guestStatus && (apiKey !== publishable || !actor))
       return json(res, 401, {

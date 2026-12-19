@@ -131,6 +131,55 @@ test("cart feedback revision tracks only local quantity increases", () => {
   assert.equal(cart.read().cartIncreaseRevision, 2);
 });
 
+test("an older shopping refresh cannot undo a confirmed save or block the next action", async () => {
+  const account = { id: randomUUID(), contact: {} };
+  const savedId = randomUUID();
+  for (const failed of [false, true]) {
+    const refresh = Promise.withResolvers();
+    let reads = 0;
+    const store = load(
+      "src/features/cart/shopping-store.ts",
+      {
+        "./cart-items": pure,
+        "./shopping-types": load("src/features/cart/shopping-types.ts"),
+        "@/lib/account-session": { ACCOUNT_SESSION_REFRESH_EVENT: "refresh" },
+      },
+      {
+        window: { addEventListener() {} },
+        AbortSignal,
+        fetch: async (_, init) => {
+          if (init.method === "POST") {
+            return Response.json({ data: { cart: [], wishlist: [savedId] } });
+          }
+          if (reads++ === 0)
+            return Response.json({ account, data: { cart: [], wishlist: [] } });
+          return refresh.promise;
+        },
+      },
+    );
+    const loaded = Promise.withResolvers();
+    const saved = Promise.withResolvers();
+    store.subscribeShopping(() => {
+      const state = store.getShoppingSnapshot();
+      if (state.hydrated) loaded.resolve();
+      if (state.wishlist.length && !state.saving) saved.resolve();
+    }, true);
+    await loaded.promise;
+    const pending = store.refreshShopping();
+    store.setWishlisted(savedId, true);
+    await saved.promise;
+    refresh.resolve(
+      failed
+        ? new Response(null, { status: 503 })
+        : Response.json({ account, data: { cart: [], wishlist: [] } }),
+    );
+    await pending;
+    const result = store.getShoppingSnapshot();
+    assert.deepEqual([...result.wishlist], [savedId]);
+    assert.equal(result.issue, false);
+  }
+});
+
 test("configured and standalone versions of the same variant remain independent and persist", () => {
   const cart = cartHarness();
   cart.read().addItem(parent);

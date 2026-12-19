@@ -57,6 +57,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000300',true); -- customer
 do $$ begin
   begin
+    perform public.save_managed_service('{"slug":"sm-cust","name_he":"ש","name_en":"S"}');
+    raise exception 'Customer service edit allowed';
+  exception when insufficient_privilege then null; end;
+  begin
     perform public.upsert_service('{"slug":"sm-cust","name_he":"ש","name_en":"S"}');
     raise exception 'Customer upsert_service allowed';
   exception when insufficient_privilege then null; end;
@@ -127,6 +131,60 @@ begin
   perform public.upsert_service(jsonb_build_object('slug', 'sm-managed', 'is_active', false));
   if (select is_active from public.services where slug = 'sm-managed') then
     raise exception 'is_active update ignored';
+  end if;
+end $$;
+
+-- ============================================================
+-- Editor creates are insert-only. Partial changes work without the slug.
+do $$
+declare
+  saved jsonb;
+  target uuid;
+  other_id uuid;
+  audit_before bigint;
+begin
+  saved := public.save_managed_service('{"slug":"sm-editor","name_he":"שירות","name_en":"Editor","description_en":"Clear me","content":{"faq":[],"cta":{"href":"/test"}}}');
+  target := (saved->>'id')::uuid;
+  if saved->>'name_en' is distinct from 'Editor' or saved->>'is_active' is distinct from 'true' then
+    raise exception 'Unexpected new service response';
+  end if;
+  begin
+    perform public.save_managed_service('{"slug":"sm-editor","name_he":"שירות","name_en":"Overwrite"}');
+    raise exception 'Duplicate create overwrote a service';
+  exception when unique_violation then null; end;
+  perform public.save_managed_service(jsonb_build_object('id',target,'is_active',false));
+  saved := public.save_managed_service(jsonb_build_object('id',target,'is_active',true));
+  if saved->>'name_en' is distinct from 'Editor' or saved->>'is_active' is distinct from 'true'
+    or saved->>'description_en' is distinct from 'Clear me' then
+    raise exception 'Reactivate changed omitted fields';
+  end if;
+  saved := public.save_managed_service(jsonb_build_object(
+    'id',target,'description_en',null,'content','{}'::jsonb));
+  if saved->>'description_en' is not null or saved->'content' is distinct from '{"cta":{"href":"/test"}}'::jsonb then
+    raise exception 'Service clear failed or lost unrelated content';
+  end if;
+  if (select count(*) from public.audit_events where entity_id=target and user_id=auth.uid()) <> 4 then
+    raise exception 'Expected one audit per successful editor operation';
+  end if;
+
+  select id into strict other_id from public.services where slug = 'sm-managed';
+  perform public.reorder_managed_services(jsonb_build_array(
+    jsonb_build_object('id',target,'sort_order',10),
+    jsonb_build_object('id',other_id,'sort_order',20)));
+  if (select sort_order from public.services where id=target) <> 10
+     or (select sort_order from public.services where id=other_id) <> 20 then
+    raise exception 'Service reorder failed';
+  end if;
+  select count(*) into audit_before from public.audit_events where entity_id=target;
+  begin
+    perform public.reorder_managed_services(jsonb_build_array(
+      jsonb_build_object('id',target,'sort_order',90),
+      jsonb_build_object('id','ffffffff-ffff-ffff-ffff-ffffffffffff','sort_order',100)));
+    raise exception 'Unknown service accepted';
+  exception when sqlstate '22023' then null; end;
+  if (select sort_order from public.services where id=target) <> 10
+     or (select count(*) from public.audit_events where entity_id=target) <> audit_before then
+    raise exception 'Failed reorder partly committed';
   end if;
 end $$;
 

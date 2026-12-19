@@ -1,45 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { promotionSchema, promotionPatch } from "../_schemas";
 import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
 } from "@/app/api/management/_shared";
 import { revalidatePath } from "next/cache";
-
-const promotionSchema = z
-  .object({
-    id: z.string().uuid().optional(),
-    product_id: z.string().uuid(),
-    promotion_type: z.enum(["percent", "fixed"]),
-    value: z.number().positive(),
-    compare_at_price: z.number().positive().nullable().optional(),
-    is_active: z.boolean().default(true),
-    scheduled_from: z.string().datetime().nullable().optional(),
-    scheduled_until: z.string().datetime().nullable().optional(),
-  })
-  .refine((data) => {
-    if (data.promotion_type === "percent") {
-      return data.value > 0 && data.value <= 95;
-    }
-    return true;
-  }, "Percentage promotion value must be between 0 and 95")
-  .refine((data) => {
-    if (data.compare_at_price !== null && data.compare_at_price !== undefined) {
-      if (data.promotion_type === "percent") {
-        return true; // For percent, compare_at_price can be different
-      }
-      return data.compare_at_price > data.value;
-    }
-    return true;
-  }, "Compare-at price must be greater than discount amount for fixed promotions")
-  .refine(
-    (data) =>
-      !data.scheduled_from ||
-      !data.scheduled_until ||
-      new Date(data.scheduled_from) < new Date(data.scheduled_until),
-    "Scheduled end must be later than scheduled start",
-  );
 
 async function revalidateStorefront() {
   revalidatePath("/he");
@@ -140,17 +106,7 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const parsed = promotionSchema
-    .partial()
-    .extend({ id: z.string().uuid() })
-    .refine(
-      (data) =>
-        !data.scheduled_from ||
-        !data.scheduled_until ||
-        new Date(data.scheduled_from) < new Date(data.scheduled_until),
-      "Scheduled end must be later than scheduled start",
-    )
-    .safeParse(body);
+  const parsed = promotionPatch.safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
   }

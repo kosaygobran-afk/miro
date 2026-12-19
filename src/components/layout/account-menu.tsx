@@ -2,17 +2,14 @@
 
 import Link from "@/components/motion/motion-link";
 import { usePathname } from "next/navigation";
-import { useRouter } from "@/components/motion/use-motion-router";
+import { useLogout } from "@/components/auth/logout-button";
 import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { roleLabel } from "@/lib/roles";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
-import {
-  ANONYMOUS_ACCOUNT_SESSION,
-  invalidateAccountSession,
-} from "@/lib/account-session";
+import { ANONYMOUS_ACCOUNT_SESSION } from "@/lib/account-session";
 import { useAccountSession } from "./use-account-session";
 
 type AccountMenuLabels = {
@@ -42,7 +39,7 @@ export function AccountMenu({
 }) {
   const animationSettings = useAnimationSettings();
   const pathname = usePathname();
-  const router = useRouter();
+  const { busy, error, logout } = useLogout(locale);
   const [resolvedSession, setSession] = useAccountSession(pathname ?? "");
   const session = resolvedSession ?? ANONYMOUS_ACCOUNT_SESSION;
   const [open, setOpen] = useState(false);
@@ -118,25 +115,6 @@ export function AccountMenu({
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
-
-  async function handleLogout() {
-    try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ locale }),
-      });
-      if (response.ok) {
-        setSession(ANONYMOUS_ACCOUNT_SESSION);
-        invalidateAccountSession();
-      }
-    } catch {
-      /* ignore */
-    }
-    router.push(withLocale(locale));
-    router.refresh();
-    setOpen(false);
-  }
 
   const role = session.role;
 
@@ -306,11 +284,20 @@ export function AccountMenu({
               type="button"
               className="premium-account-logout"
               role="menuitem"
-              onClick={handleLogout}
+              aria-disabled={busy}
+              aria-busy={busy}
+              onClick={() =>
+                logout(() => {
+                  setSession(ANONYMOUS_ACCOUNT_SESSION);
+                  setOpen(false);
+                  window.location.replace(withLocale(locale));
+                })
+              }
             >
               <LogOut size={18} aria-hidden="true" />
               <span>{labels.logout}</span>
             </button>
+            {error && <p role="alert">{error}</p>}
           </div>,
           document.body,
         )}

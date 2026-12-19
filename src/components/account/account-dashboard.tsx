@@ -139,6 +139,8 @@ export async function AccountDashboard({
           {scope}
         </p>
         <AccountForms
+          key={context.user.id}
+          owner={context.user.id}
           locale={locale}
           name={context.profile?.full_name ?? ""}
           phone={context.profile?.phone ?? ""}
@@ -297,6 +299,7 @@ export async function AccountDashboard({
                       )}
                     </span>
                     <RemoveSavedButton
+                      owner={context.user.id}
                       productId={item.productId}
                       locale={locale}
                       productName={item.name}

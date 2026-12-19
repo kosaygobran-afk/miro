@@ -150,7 +150,10 @@ async function serve() {
       ),
     );
     backend = await startFixture({
-      railOverflow: process.env.MIRO_SIM_SCENARIO === "rail-overflow",
+      railOverflow: ["rail-overflow", "large-catalog"].includes(
+        process.env.MIRO_SIM_SCENARIO,
+      ),
+      largeCatalog: process.env.MIRO_SIM_SCENARIO === "large-catalog",
       saleSticker: process.env.MIRO_SIM_SCENARIO === "sale-sticker",
       stickerSet: process.env.MIRO_SIM_SCENARIO === "stickers",
     });

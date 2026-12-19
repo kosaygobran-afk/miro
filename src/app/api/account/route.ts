@@ -7,11 +7,14 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 const input = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("profile"),
+    owner: z.uuid().optional(),
     full_name: z.string().trim().min(1).max(100),
     phone: z.string().trim().max(30),
   }),
   z.object({
     action: z.literal("request"),
+    owner: z.uuid().optional(),
+    locale: z.enum(["he", "en"]).optional(),
     message: z.string().trim().min(10).max(4000),
   }),
 ]);
@@ -25,8 +28,10 @@ export async function POST(request: Request) {
   const parsed = input.safeParse(await request.json().catch(() => null));
   if (!parsed.success)
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
-  const client = await createServerSupabaseClient();
   const data = parsed.data;
+  if (data.owner !== undefined && data.owner !== actor.user.id)
+    return NextResponse.json({ error: "account_changed" }, { status: 409 });
+  const client = await createServerSupabaseClient();
   const result =
     data.action === "profile"
       ? await client
@@ -37,6 +42,8 @@ export async function POST(request: Request) {
           .single()
       : await client.from("service_requests").insert({
           customer_id: actor.user.id,
+          source: "account_page",
+          locale: data.locale,
           name: actor.profile?.full_name || actor.user.email || "Customer",
           email: actor.user.email || "",
           phone: actor.profile?.phone,

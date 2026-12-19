@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronLeft,
   Inbox,
@@ -85,56 +85,43 @@ function ProductFilter({ locale, value, onChange }: ProductFilterProps) {
   const t = (map: Record<"he" | "en", string>) => map[locale];
   const [input, setInput] = useState("");
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<ProductFilterOption[]>([]);
-  const [fetching, setFetching] = useState(false);
-  const cacheRef = useRef(new Map<string, ProductFilterOption[]>());
+  const [options, setOptions] = useState<
+    ProductFilterOption[] | "error" | null
+  >(null);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
-    if (value) return;
-    const handle = setTimeout(() => {
-      const term = input.trim();
-      const cached = cacheRef.current.get(term);
-      if (cached) {
-        setOptions(cached);
-        return;
+    if (value || !open) return;
+    const controller = new AbortController();
+    const handle = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/management/products?view=summary&q=${encodeURIComponent(input.trim())}&limit=20`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (!Array.isArray(data.products)) throw new Error();
+        // The backend also matches SKU and slug, which need not appear in the name.
+        if (!controller.signal.aborted)
+          setOptions(
+            data.products.map(
+              ({ id, name_he, name_en }: ProductFilterOption) => ({
+                id,
+                name_he,
+                name_en,
+              }),
+            ),
+          );
+      } catch {
+        if (!controller.signal.aborted) setOptions("error");
       }
-      setFetching(true);
-      fetch(
-        `/api/management/products?view=summary&q=${encodeURIComponent(term)}&limit=20`,
-        {
-          cache: "no-store",
-        },
-      )
-        .then((res) => (res.ok ? res.json() : { products: [] }))
-        .then((data) => {
-          const needle = term.toLowerCase();
-          const list = (
-            (data.products ?? []) as Array<{
-              id: string;
-              name_he: string;
-              name_en: string;
-            }>
-          )
-            .filter(
-              (product) =>
-                !needle ||
-                product.name_he.toLowerCase().includes(needle) ||
-                product.name_en.toLowerCase().includes(needle),
-            )
-            .slice(0, 20)
-            .map((product) => ({
-              id: product.id,
-              name_he: product.name_he,
-              name_en: product.name_en,
-            }));
-          cacheRef.current.set(term, list);
-          setOptions(list);
-          setFetching(false);
-        })
-        .catch(() => setFetching(false));
     }, 300);
-    return () => clearTimeout(handle);
-  }, [input, value]);
+    return () => {
+      clearTimeout(handle);
+      controller.abort();
+    };
+  }, [input, open, retry, value]);
 
   if (value) {
     return (
@@ -175,9 +162,14 @@ function ProductFilter({ locale, value, onChange }: ProductFilterProps) {
         placeholder={t(copy.productSearchPlaceholder)}
         onChange={(event) => {
           setInput(event.target.value);
+          setOptions(null);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          if (!open) setOptions(null);
+          setOpen(true);
+        }}
+        maxLength={200}
       />
       {open ? (
         <ul
@@ -186,8 +178,21 @@ function ProductFilter({ locale, value, onChange }: ProductFilterProps) {
           id="rq-product-options"
           aria-label={t(copy.productLabel)}
         >
-          {fetching ? (
+          {options === null ? (
             <li className={styles.comboStatus}>{t(copy.productLoading)}</li>
+          ) : options === "error" ? (
+            <li className={styles.comboStatus}>
+              {t(copy.productError)}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setOptions(null);
+                  setRetry((n) => n + 1);
+                }}
+              >
+                {t(copy.errorRetry)}
+              </button>
+            </li>
           ) : options.length === 0 ? (
             <li className={styles.comboStatus}>{t(copy.productNoResults)}</li>
           ) : (
@@ -236,7 +241,7 @@ export function RequestsQueue({
 
   // Filters
   const [statusTab, setStatusTab] = useState<"all" | "open" | RequestStatus>(
-    initialStatus,
+    initialStale ? "new" : initialStatus,
   );
   const [assigned, setAssigned] = useState("any");
   const [staleOnly, setStaleOnly] = useState(initialStale);
@@ -327,6 +332,11 @@ export function RequestsQueue({
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (controller.signal.aborted) return;
+        // Closing or reassigning the last matching row can remove this page.
+        if (offset > 0 && res.status === 416) {
+          setOffset(0);
+          return;
+        }
         if (!res.ok) {
           setError(
             typeof data?.error === "string" && data.error
@@ -336,6 +346,12 @@ export function RequestsQueue({
           setRows([]);
           setTotalCount(0);
           setResolvedKey(fetchKey);
+          return;
+        }
+        if (offset > 0 && offset >= data.totalCount) {
+          setOffset(
+            Math.max(0, Math.ceil(data.totalCount / PAGE_SIZE) - 1) * PAGE_SIZE,
+          );
           return;
         }
         setError("");
@@ -371,6 +387,13 @@ export function RequestsQueue({
   const setFilter = (setter: () => void) => {
     setter();
     setOffset(0);
+  };
+
+  const selectStatus = (status: typeof statusTab) => {
+    setFilter(() => {
+      if (status !== "new") setStaleOnly(false);
+      setStatusTab(status);
+    });
   };
 
   const applyRowUpdate = (
@@ -530,7 +553,7 @@ export function RequestsQueue({
               type="button"
               className={styles.statusTab}
               aria-pressed={statusTab === "all"}
-              onClick={() => setFilter(() => setStatusTab("all"))}
+              onClick={() => selectStatus("all")}
             >
               {t(copy.statusAll)}
             </button>
@@ -538,7 +561,7 @@ export function RequestsQueue({
               type="button"
               className={styles.statusTab}
               aria-pressed={statusTab === "open"}
-              onClick={() => setFilter(() => setStatusTab("open"))}
+              onClick={() => selectStatus("open")}
             >
               {he ? "פתוחות" : "Open"}
             </button>
@@ -548,7 +571,7 @@ export function RequestsQueue({
                 type="button"
                 className={styles.statusTab}
                 aria-pressed={statusTab === status}
-                onClick={() => setFilter(() => setStatusTab(status))}
+                onClick={() => selectStatus(status)}
               >
                 {statusLabel(status)}
               </button>
@@ -576,7 +599,10 @@ export function RequestsQueue({
               type="checkbox"
               checked={staleOnly}
               onChange={(event) =>
-                setFilter(() => setStaleOnly(event.target.checked))
+                setFilter(() => {
+                  if (event.target.checked) setStatusTab("new");
+                  setStaleOnly(event.target.checked);
+                })
               }
             />
             {he
@@ -982,9 +1008,11 @@ export function RequestsQueue({
       )}
 
       <RequestDrawer
+        key={selected?.id}
         open={selected !== null}
         request={selected}
         staff={staff}
+        staffError={staffError}
         selfId={selfId}
         selfName={selfName}
         locale={locale}

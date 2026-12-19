@@ -145,7 +145,10 @@ try {
               waitUntil: "domcontentloaded",
             });
             const shell = page.locator('[data-pos-shell="true"]');
-            await page.waitForLoadState("networkidle");
+            await expect(page.locator("html")).toHaveAttribute(
+              "data-motion-ready",
+              "true",
+            );
             if (!(await shell.isVisible()))
               await page
                 .getByRole("button", {
@@ -382,7 +385,10 @@ try {
       await page.goto(`${base}/en/admin/pos?__qa_theme=dark`, {
         waitUntil: "domcontentloaded",
       });
-      await page.waitForLoadState("networkidle");
+      await expect(page.locator("html")).toHaveAttribute(
+        "data-motion-ready",
+        "true",
+      );
       const shell = page.locator('[data-pos-shell="true"]');
       await expect(
         shell.getByRole("button", { name: /Test security camera/ }),
@@ -596,7 +602,7 @@ try {
         });
         assert.match(pendingId, /^[0-9a-f-]{36}$/);
         await page.goto(`${base}/en/pay/${pendingId}`, {
-          waitUntil: "networkidle",
+          waitUntil: "domcontentloaded",
         });
         const paymentStatusAlert = page
           .locator('[role="alert"]')
@@ -706,6 +712,7 @@ try {
             can_start: true,
             provider: "MIRO test",
             test_mode: "mock",
+            revision: 1,
             methods: ["credit_card", "bit"],
             card_installments: [1, 2, 3],
             reason: "available",
@@ -737,10 +744,10 @@ try {
           });
         });
         await page.goto(`${base}/en/pay/${pendingId}`, {
-          waitUntil: "networkidle",
+          waitUntil: "domcontentloaded",
         });
         await page
-          .getByLabel("Installments", { exact: true })
+          .getByRole("combobox", { name: /Installments/ })
           .selectOption("3");
         const continuePayment = page.getByRole("button", {
           name: /Continue to MIRO test/,
@@ -751,7 +758,7 @@ try {
         );
         assert.equal(attemptedLegs.length, 1);
         await expect(continuePayment).toHaveCount(0);
-        await page.reload({ waitUntil: "networkidle" });
+        await page.reload({ waitUntil: "domcontentloaded" });
         await expect(paymentStatusAlert).toContainText(
           "Payment status could not be verified",
         );
@@ -764,7 +771,7 @@ try {
           page.getByRole("radio", { name: "bit", exact: true }),
         ).toBeDisabled();
         await expect(
-          page.getByLabel("Installments", { exact: true }),
+          page.getByRole("combobox", { name: /Installments/ }),
         ).toBeDisabled();
         await continuePayment.click();
         await expect(continuePayment).toBeEnabled();

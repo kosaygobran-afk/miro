@@ -7,12 +7,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useRouter } from "@/components/motion/use-motion-router";
+import { invalidateAccountSession } from "@/lib/account-session";
 
 export function AccountForms({
+  owner,
   locale,
   name,
   phone,
 }: {
+  owner: string;
   locale: "he" | "en";
   name: string;
   phone: string;
@@ -26,6 +29,7 @@ export function AccountForms({
       }
     >
       <SubmissionForm
+        owner={owner}
         locale={locale}
         action="profile"
         title={he ? "פרטי החשבון" : "Your profile"}
@@ -58,6 +62,7 @@ export function AccountForms({
         </label>
       </SubmissionForm>
       <SubmissionForm
+        owner={owner}
         locale={locale}
         action="request"
         title={he ? "פניית שירות חדשה" : "New service request"}
@@ -87,6 +92,7 @@ export function AccountForms({
 }
 
 function SubmissionForm({
+  owner,
   locale,
   action,
   title,
@@ -94,6 +100,7 @@ function SubmissionForm({
   submitLabel,
   children,
 }: {
+  owner: string;
   locale: "he" | "en";
   action: "profile" | "request";
   title: string;
@@ -126,16 +133,30 @@ function SubmissionForm({
       const response = await fetch("/api/account", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        body: JSON.stringify({
+          ...Object.fromEntries(new FormData(form)),
+          locale,
+          owner,
+        }),
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(15000),
         ]),
       });
-      if (!response.ok) throw new Error();
+      if (response.status === 409) {
+        setMessage(
+          he
+            ? "החשבון השתנה. רעננו את העמוד לפני שמירה."
+            : "The account changed. Reload this page before saving.",
+        );
+        return;
+      }
+      if (!response.ok || (await response.json())?.ok !== true)
+        throw new Error();
       if (pending.current !== controller) return;
       setMessage(he ? "נשמר בהצלחה." : "Saved successfully.");
       if (action === "request") form.reset();
+      else invalidateAccountSession("profile");
       router.refresh();
     } catch {
       if (pending.current !== controller) return;

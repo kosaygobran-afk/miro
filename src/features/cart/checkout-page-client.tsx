@@ -16,6 +16,7 @@ import {
   cartLineId,
   cartUnitTotal,
   checkoutCartLines,
+  checkoutRequestCart,
   MAX_CHECKOUT_LINES,
   formatCartPrice as formatPrice,
 } from "./cart-items";
@@ -202,6 +203,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
             idempotency_key: paymentKey.current,
             items: selectedCheckout.items,
             expected_policy_revision: selectedCheckout.revision,
+            expected_owner: owner,
             customer_snapshot: {
               name: fields.name.trim(),
               email: fields.email.trim(),
@@ -213,6 +215,15 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           }),
         });
         const result = await response.json();
+        if (
+          response.status === 409 &&
+          result.code === "checkout_account_changed"
+        )
+          throw new Error(
+            locale === "he"
+              ? "החשבון השתנה. רעננו את העמוד ובדקו את הסל לפני השליחה."
+              : "Your account changed. Refresh this page and review your cart before submitting.",
+          );
         if (
           (response.status === 503 &&
             result.code === "online_checkout_unavailable") ||
@@ -264,17 +275,9 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
             : `Checkout request for ${items.length} products`),
         locale,
         source: "checkout_page",
+        expectedOwner: owner,
         company: fields.company,
-        cart: items.map((item) => ({
-          productId: item.productId,
-          variantId: item.variantId,
-          slug: item.slug,
-          name: item.name,
-          unitPrice: item.unitPrice,
-          quantity: item.quantity,
-          lineId: cartLineId(item),
-          optionalOffers: item.optionalOffers,
-        })),
+        cart: checkoutRequestCart(items),
         fulfillment,
         ...(fulfillment === "delivery"
           ? {

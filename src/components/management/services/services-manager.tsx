@@ -435,14 +435,18 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
   async function saveService() {
     if (saving) return;
     const errors: Partial<Record<keyof ServiceForm, string>> = {};
-    if (!form.name_he.trim() || !form.name_en.trim()) {
-      errors.name_he = copy.errorNameRequired[locale];
-    }
+    if (!form.name_he.trim()) errors.name_he = copy.errorNameRequired[locale];
+    if (!form.name_en.trim()) errors.name_en = copy.errorNameRequired[locale];
     if (!SLUG_PATTERN.test(form.slug.trim())) {
       errors.slug = copy.errorSlug[locale];
     }
-    const sortOrder = Number.parseInt(form.sort_order, 10);
-    if (form.sort_order.trim() === "" || !Number.isFinite(sortOrder)) {
+    const sortOrder = Number(form.sort_order);
+    if (
+      form.sort_order.trim() === "" ||
+      !Number.isInteger(sortOrder) ||
+      sortOrder < -2147483648 ||
+      sortOrder > 2147483647
+    ) {
       errors.sort_order = copy.errorSortOrder[locale];
     }
     setFieldErrors(errors);
@@ -482,7 +486,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
         description_he: form.description_he.trim() || null,
         description_en: form.description_en.trim() || null,
         visual_kind: form.visual_kind,
-        sort_order: Number.isFinite(sortOrder) ? sortOrder : 0,
+        sort_order: sortOrder,
         is_active: form.is_active,
         seo_title_he: form.seo_title_he.trim() || null,
         seo_title_en: form.seo_title_en.trim() || null,
@@ -552,14 +556,13 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
     reorderLock.current = true;
     setReordering(true);
     try {
-      for (const update of updates) {
-        const response = await fetch("/api/management/services", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(update),
-        });
-        if (!response.ok) throw new Error("reorder_failed");
-      }
+      const response = await fetch("/api/management/services", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ updates }),
+      });
+      if (!response.ok || (await response.json()).ok !== true)
+        throw new Error("reorder_failed");
       await load();
       showNotice("success", copy.sorted[locale]);
     } catch {

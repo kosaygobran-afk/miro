@@ -42,6 +42,7 @@ export const requestsQueueCopy = {
   },
   productClear: { he: "ניקוי מוצר", en: "Clear product filter" },
   productNoResults: { he: "לא נמצאו מוצרים", en: "No products found" },
+  productError: { he: "טעינת המוצרים נכשלה", en: "Failed to load products" },
   productLoading: { he: "טוען מוצרים…", en: "Loading products…" },
   dateFilterToggle: { he: "סינון לפי תאריכים", en: "Filter by dates" },
   dateFilterClear: { he: "ניקוי תאריכים", en: "Clear dates" },

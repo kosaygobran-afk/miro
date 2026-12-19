@@ -105,6 +105,9 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const owner = request.headers.get("X-Account-Owner");
+  if (owner !== null && owner !== actor.user.id)
+    return NextResponse.json({ error: "account_changed" }, { status: 409 });
   const { searchParams } = new URL(request.url);
   const parsedId = z.string().uuid().safeParse(searchParams.get("productId"));
   if (!parsedId.success) {

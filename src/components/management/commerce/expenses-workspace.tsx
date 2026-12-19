@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import { Plus, Save, Send, Ban, Check, X, CreditCard } from "lucide-react";
-import { toAgorot } from "@/lib/commerce/money";
+import { parseMoneyInput } from "@/lib/commerce/money";
 import { ConfirmationDialog, FormField, FormSection } from "../ui";
 import {
   ActionButton,
@@ -26,6 +26,7 @@ import styles from "./commerce.module.css";
 type ExpenseDraft = {
   id?: string;
   revision?: number;
+  supplierId?: string;
   supplierName: string;
   supplierNumber: string;
   reference: string;
@@ -35,9 +36,7 @@ type ExpenseDraft = {
   description: string;
   notes: string;
   deductibility: "pending" | "allowed" | "disallowed" | "partial";
-  itemDescription: string;
-  net: string;
-  vat: string;
+  items: { description: string; quantity: number; net: string; vat: string }[];
 };
 
 const blankExpense = (): ExpenseDraft => ({
@@ -45,14 +44,14 @@ const blankExpense = (): ExpenseDraft => ({
   supplierNumber: "",
   reference: "",
   documentDate: "",
-  expenseDate: new Date().toISOString().slice(0, 10),
+  expenseDate: new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Jerusalem",
+  }).format(new Date()),
   category: "",
   description: "",
   notes: "",
   deductibility: "pending",
-  itemDescription: "",
-  net: "",
-  vat: "",
+  items: [{ description: "", quantity: 1, net: "", vat: "" }],
 });
 
 function rowText(row: CommerceRow, key: string, nested?: string) {
@@ -92,9 +91,11 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
     setNotice,
     load,
     runAction,
+    renderPager,
     lastWriteUncertainRef,
   } = useCommerceSection("expenses");
   const [draft, setDraft] = useState<ExpenseDraft>(blankExpense);
+  const [savedDraft, setSavedDraft] = useState<ExpenseDraft | null>(null);
   const [filterSearch, setFilterSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterSupplier, setFilterSupplier] = useState("");
@@ -126,13 +127,35 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
     [he],
   );
 
-  const grossAgorot = (() => {
+  const lines = draft.items.map((item) => {
     try {
-      return toAgorot(draft.net) + toAgorot(draft.vat);
+      const net = parseMoneyInput(item.net);
+      const vat = parseMoneyInput(item.vat);
+      return {
+        description: item.description.trim(),
+        quantity: item.quantity,
+        net_agorot: net,
+        vat_agorot: vat,
+        gross_agorot: net + vat,
+      };
     } catch {
       return null;
     }
-  })();
+  });
+  const changeItem = (
+    index: number,
+    field: "description" | "net" | "vat",
+    value: string,
+  ) => {
+    setDraft({
+      ...draft,
+      items: draft.items.map((item, i) =>
+        i === index ? { ...item, [field]: value } : item,
+      ),
+    });
+  };
+  const unsaved =
+    savedDraft && JSON.stringify(savedDraft) !== JSON.stringify(draft);
   const currentStatus = selected
     ? rowText(selected, "status") || rowText(selected, "state")
     : "";
@@ -146,6 +169,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
 
   const reset = () => {
     setSelected(null);
+    setConfirm(null);
+    setSavedDraft(null);
+    setPayAmount("");
     setDraft(blankExpense());
     setFormError("");
   };
@@ -162,8 +188,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
           ? (row.supplier_snapshot as CommerceRow)
           : {};
     const items = Array.isArray(row.items) ? row.items : [];
-    const item =
-      items[0] && typeof items[0] === "object" ? (items[0] as CommerceRow) : {};
+    setConfirm(null);
     const dateOnly = (v: unknown) =>
       typeof v === "string" ? v.slice(0, 10) : "";
     setSelected(row);
@@ -179,8 +204,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
         ? (Math.max(gross - paid, 0) / 100).toFixed(2)
         : "",
     );
-    setDraft({
-      id: rowText(row, "id", "expense_id"),
+    const nextDraft: ExpenseDraft = {
+      id: rowText(row, "id") || rowText(row, "expense_id"),
+      supplierId: rowText(row, "supplier_id") || rowText(supplier, "id"),
       revision: typeof row.revision === "number" ? row.revision : 0,
       supplierName: rowText(supplier, "name") || rowText(row, "supplier_name"),
       supplierNumber: rowText(supplier, "business_number"),
@@ -196,16 +222,21 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
       )
         ? (doc.deductibility as ExpenseDraft["deductibility"])
         : "pending",
-      itemDescription: rowText(item, "description"),
-      net:
-        typeof item.net_agorot === "number"
-          ? (item.net_agorot / 100).toFixed(2)
-          : "",
-      vat:
-        typeof item.vat_agorot === "number"
-          ? (item.vat_agorot / 100).toFixed(2)
-          : "",
-    });
+      items: items.map((item: CommerceRow) => ({
+        description: rowText(item, "description"),
+        quantity: typeof item.quantity === "number" ? item.quantity : 1,
+        net:
+          typeof item.net_agorot === "number"
+            ? (item.net_agorot / 100).toFixed(2)
+            : "",
+        vat:
+          typeof item.vat_agorot === "number"
+            ? (item.vat_agorot / 100).toFixed(2)
+            : "",
+      })),
+    };
+    setDraft(nextDraft);
+    setSavedDraft(nextDraft);
     setFormError("");
   };
 
@@ -216,10 +247,8 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
     if (filterStatus) filters.status = filterStatus;
     if (filterSupplier.trim()) filters.supplier = filterSupplier.trim();
     if (filterCategory.trim()) filters.category = filterCategory.trim();
-    if (filterFrom)
-      filters.from = new Date(`${filterFrom}T00:00:00.000Z`).toISOString();
-    if (filterTo)
-      filters.to = new Date(`${filterTo}T23:59:59.999Z`).toISOString();
+    if (filterFrom) filters.from = filterFrom;
+    if (filterTo) filters.to = filterTo;
     void load(filters);
   };
 
@@ -238,7 +267,8 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
         !draft.supplierName.trim() ||
         !draft.expenseDate ||
         !draft.category.trim() ||
-        !draft.itemDescription.trim()
+        !draft.items.length ||
+        draft.items.some((item) => !item.description.trim())
       ) {
         setFormError(
           he
@@ -248,9 +278,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
         return;
       }
       if (
-        grossAgorot === null ||
-        grossAgorot < 0 ||
-        grossAgorot > 999_999_999_999
+        lines.some((line) => !line || line.gross_agorot < 0) ||
+        lines.reduce((sum, line) => sum + (line?.gross_agorot ?? 0), 0) >
+          999_999_999_999
       )
         throw new RangeError();
       const payload: CommerceRow = {
@@ -261,6 +291,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
             }
           : {}),
         supplier: {
+          ...(draft.supplierId ? { id: draft.supplierId } : {}),
           name: draft.supplierName.trim(),
           ...(draft.supplierNumber.trim()
             ? { business_number: draft.supplierNumber.trim() }
@@ -280,15 +311,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
           ...(draft.notes.trim() ? { notes: draft.notes.trim() } : {}),
           deductibility: draft.deductibility,
         },
-        items: [
-          {
-            description: draft.itemDescription.trim(),
-            quantity: 1,
-            net_agorot: toAgorot(draft.net),
-            vat_agorot: toAgorot(draft.vat),
-            gross_agorot: grossAgorot,
-          },
-        ],
+        items: lines,
         attachments: [],
       };
       const saved = await runAction("expense_save", payload);
@@ -306,12 +329,15 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
               ? saved.revision
               : undefined;
         if (savedId) {
-          setDraft({
+          const nextDraft = {
             ...draft,
             id: savedId,
             ...(savedRevision === undefined ? {} : { revision: savedRevision }),
-          });
+          };
+          setDraft(nextDraft);
+          setSavedDraft(nextDraft);
           setSelected({
+            ...selected,
             ...savedRow,
             id: savedId,
             ...(savedRevision === undefined ? {} : { revision: savedRevision }),
@@ -353,7 +379,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
     let amountDue = gross;
     if (action === "expense_pay") {
       try {
-        amountDue = toAgorot(payAmount);
+        amountDue = parseMoneyInput(payAmount);
       } catch {
         amountDue = 0;
       }
@@ -419,12 +445,23 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
           ? result.expense
           : result
       ) as CommerceRow;
-      if (rowText(savedRow, "id") || rowText(savedRow, "expense_id"))
-        setSelected(savedRow);
-      else {
-        setSelected(null);
-        setDraft(blankExpense());
+      if (!rowText(savedRow, "id") && !rowText(savedRow, "expense_id")) {
+        reset();
+        return;
       }
+      // Earlier servers omitted paid totals. Require a fresh selection
+      // instead of guessing the balance after a partial payment.
+      if (
+        action === "expense_pay" &&
+        savedRow.state === "partially_paid" &&
+        typeof savedRow.paid_agorot !== "number"
+      ) {
+        reset();
+        return;
+      }
+      setSelected({ ...selected, ...savedRow });
+      const remaining = rowAmount(savedRow) - Number(savedRow.paid_agorot ?? 0);
+      setPayAmount(remaining > 0 ? (remaining / 100).toFixed(2) : "");
     }
   };
 
@@ -448,7 +485,12 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
         { method: "POST", body, cache: "no-store" },
       );
       const result = await response.json().catch(() => null);
-      if (!response.ok || result?.ok !== true) {
+      if (
+        response.status >= 500 ||
+        (response.ok && (!result?.id || result.expense_id !== selectedId))
+      )
+        throw new Error();
+      if (!response.ok) {
         setNotice({
           tone: "danger",
           text: he
@@ -456,22 +498,19 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
             : "The file was not attached. Check the draft and service status.",
         });
       } else {
-        if (typeof result.data === "object" && result.data !== null) {
-          const attachment = result.data as CommerceRow;
-          setSelected((current) =>
-            current
-              ? {
-                  ...current,
-                  attachments: [
-                    ...(Array.isArray(current.attachments)
-                      ? current.attachments
-                      : []),
-                    attachment,
-                  ],
-                }
-              : current,
-          );
-        }
+        setSelected((current) =>
+          current && current.id === selectedId
+            ? {
+                ...current,
+                attachments: [
+                  ...(Array.isArray(current.attachments)
+                    ? current.attachments
+                    : []),
+                  result,
+                ],
+              }
+            : current,
+        );
         setNotice({
           tone: "success",
           text: he
@@ -497,12 +536,16 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
       key: "id",
       label: he ? "מזהה" : "Record",
       render: (row: CommerceRow) =>
-        rowText(row, "reference") || rowText(row, "id").slice(0, 8) || "—",
+        rowText(row, "source_document_reference") ||
+        rowText(row, "reference") ||
+        rowText(row, "id").slice(0, 8) ||
+        "—",
     },
     {
       key: "supplier",
       label: he ? "ספק" : "Supplier",
       render: (row: CommerceRow) =>
+        rowText(row, "supplier_snapshot", "name") ||
         rowText(row, "supplier", "name") ||
         rowText(row, "supplier_name") ||
         "—",
@@ -579,6 +622,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   <input
                     {...props}
                     className={styles.fieldInput}
+                    maxLength={200}
                     value={filterSearch}
                     onChange={(e) => setFilterSearch(e.target.value)}
                   />
@@ -602,8 +646,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                       "draft",
                       "submitted",
                       "approved",
+                      "partially_paid",
                       "paid",
-                      "voided",
+                      "void",
                       "rejected",
                     ].map((value) => (
                       <option key={value} value={value}>
@@ -621,6 +666,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   <input
                     {...props}
                     className={styles.fieldInput}
+                    maxLength={200}
                     value={filterSupplier}
                     onChange={(e) => setFilterSupplier(e.target.value)}
                   />
@@ -634,6 +680,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   <input
                     {...props}
                     className={styles.fieldInput}
+                    maxLength={100}
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
                   />
@@ -648,6 +695,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     {...props}
                     type="date"
                     className={styles.fieldInput}
+                    max={filterTo || "9999-12-31"}
                     value={filterFrom}
                     onChange={(e) => setFilterFrom(e.target.value)}
                   />
@@ -662,6 +710,8 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     {...props}
                     type="date"
                     className={styles.fieldInput}
+                    min={filterFrom || undefined}
+                    max="9999-12-31"
                     value={filterTo}
                     onChange={(e) => setFilterTo(e.target.value)}
                   />
@@ -691,6 +741,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   kind="primary"
                   icon={<Plus size={16} aria-hidden="true" />}
                   onClick={reset}
+                  disabled={saving || fileBusy}
                 />
               ) : null
             }
@@ -704,8 +755,9 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   ? "לא נמצאו הוצאות בטווח ובמסננים הנוכחיים."
                   : "No expenses match the current filters."
               }
-              onSelect={edit}
+              onSelect={saving || fileBusy ? undefined : edit}
             />
+            {renderPager(locale, () => setConfirm(null), fileBusy)}
           </SectionCard>
 
           {canManage ? (
@@ -721,7 +773,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
               }
               description={
                 he
-                  ? "הסכומים מוזנים באגורות ומוגשים לאימות שרת. מספר אסמכתה נשאר ריק כשאין מסמך ספק; בלי אסמכתה קשה יותר לזהות כפילות, לכן בדקו ספק, תאריך וסכום."
+                  ? "הסכומים מוזנים בשקלים ומוגשים לאימות שרת. מספר אסמכתה נשאר ריק כשאין מסמך ספק; בלי אסמכתה קשה יותר לזהות כפילות, לכן בדקו ספק, תאריך וסכום."
                   : "Amounts are submitted for server validation. Leave the reference blank if the supplier has none; duplicates are harder to identify without it, so check supplier, date and amount."
               }
             >
@@ -912,123 +964,136 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                         : "Enter shekel amounts; gross is derived from net plus VAT using agorot."
                     }
                   >
-                    <div className={styles.grid4}>
-                      <FormField
-                        label={he ? "תיאור פריט" : "Item description"}
-                        required
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            value={draft.itemDescription}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                itemDescription: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField label={he ? "נטו (₪)" : "Net (ILS)"} required>
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            inputMode="decimal"
-                            dir="ltr"
-                            value={draft.net}
-                            onChange={(e) =>
-                              setDraft({ ...draft, net: e.target.value })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField label={he ? "מע״מ (₪)" : "VAT (ILS)"} required>
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            inputMode="decimal"
-                            dir="ltr"
-                            value={draft.vat}
-                            onChange={(e) =>
-                              setDraft({ ...draft, vat: e.target.value })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField
-                        label={he ? "ברוטו (מחושב)" : "Gross (calculated)"}
-                      >
-                        {(props) => (
-                          <output
-                            id={props.id}
-                            className={styles.fieldInput}
-                            dir="ltr"
-                          >
-                            {grossAgorot === null
-                              ? "—"
-                              : moneyLabel(grossAgorot, locale)}
-                          </output>
-                        )}
-                      </FormField>
-                    </div>
-                  </FormSection>
-                  <FormSection
-                    title={he ? "אסמכתאות פרטיות" : "Private attachments"}
-                    description={
-                      he
-                        ? "PDF או תמונת JPEG/PNG בלבד, עד 5MB. הקובץ נשמר במאגר פרטי וזמין רק לאחר בדיקת הרשאה."
-                        : "PDF or JPEG/PNG image, up to 5 MB. Files stay private and are available only after authorization."
-                    }
-                  >
-                    <div className={styles.stack}>
-                      {selectedId ? (
-                        <AttachmentList
-                          locale={locale}
-                          expenseId={selectedId}
-                          rows={
-                            Array.isArray(selected?.attachments)
-                              ? selected.attachments.filter(
-                                  (v): v is CommerceRow =>
-                                    typeof v === "object" && v !== null,
-                                )
-                              : []
+                    {draft.items.map((item, index) => (
+                      <div key={index} className={styles.grid4}>
+                        <FormField
+                          label={
+                            (he ? "תיאור פריט" : "Item description") +
+                            (item.quantity !== 1 ? ` × ${item.quantity}` : "")
                           }
-                        />
-                      ) : (
-                        <p className={styles.subtle}>
-                          {he
-                            ? "שמרו את הטיוטה כדי לצרף קובץ."
-                            : "Save the draft before attaching a file."}
-                        </p>
-                      )}
-                      <FormField label={he ? "בחירת קובץ" : "Choose file"}>
-                        {(props) => (
-                          <input
-                            {...props}
-                            type="file"
-                            className={styles.fieldInput}
-                            accept="application/pdf,image/jpeg,image/png"
-                            disabled={!canEditSelected || fileBusy || saving}
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) void uploadFile(file);
-                              e.currentTarget.value = "";
-                            }}
-                          />
-                        )}
-                      </FormField>
-                      {fileBusy ? (
-                        <span role="status" className={styles.subtle}>
-                          {he ? "מעלה קובץ…" : "Uploading file…"}
-                        </span>
-                      ) : null}
-                    </div>
+                          required
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              value={item.description}
+                              onChange={(e) =>
+                                changeItem(index, "description", e.target.value)
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={he ? "נטו (₪)" : "Net (ILS)"}
+                          required
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              inputMode="decimal"
+                              dir="ltr"
+                              value={item.net}
+                              onChange={(e) =>
+                                changeItem(index, "net", e.target.value)
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={he ? "מע״מ (₪)" : "VAT (ILS)"}
+                          required
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              inputMode="decimal"
+                              dir="ltr"
+                              value={item.vat}
+                              onChange={(e) =>
+                                changeItem(index, "vat", e.target.value)
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={he ? "ברוטו (מחושב)" : "Gross (calculated)"}
+                        >
+                          {(props) => (
+                            <output
+                              id={props.id}
+                              className={styles.fieldInput}
+                              dir="ltr"
+                            >
+                              {lines[index] === null
+                                ? "—"
+                                : moneyLabel(lines[index].gross_agorot, locale)}
+                            </output>
+                          )}
+                        </FormField>
+                      </div>
+                    ))}
                   </FormSection>
                 </fieldset>
+                <FormSection
+                  title={he ? "אסמכתאות פרטיות" : "Private attachments"}
+                  description={
+                    he
+                      ? "PDF או תמונת JPEG/PNG בלבד, עד 5MB. הקובץ נשמר במאגר פרטי וזמין רק לאחר בדיקת הרשאה."
+                      : "PDF or JPEG/PNG image, up to 5 MB. Files stay private and are available only after authorization."
+                  }
+                >
+                  <div className={styles.stack}>
+                    {selectedId ? (
+                      <AttachmentList
+                        locale={locale}
+                        expenseId={selectedId}
+                        rows={
+                          Array.isArray(selected?.attachments)
+                            ? selected.attachments.filter(
+                                (v): v is CommerceRow =>
+                                  typeof v === "object" && v !== null,
+                              )
+                            : []
+                        }
+                      />
+                    ) : (
+                      <p className={styles.subtle}>
+                        {he
+                          ? "שמרו את הטיוטה כדי לצרף קובץ."
+                          : "Save the draft before attaching a file."}
+                      </p>
+                    )}
+                    <FormField label={he ? "בחירת קובץ" : "Choose file"}>
+                      {(props) => (
+                        <input
+                          {...props}
+                          type="file"
+                          className={styles.fieldInput}
+                          accept="application/pdf,image/jpeg,image/png"
+                          disabled={
+                            !selectedId ||
+                            !canEditSelected ||
+                            fileBusy ||
+                            saving
+                          }
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) void uploadFile(file);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      )}
+                    </FormField>
+                    {fileBusy ? (
+                      <span role="status" className={styles.subtle}>
+                        {he ? "מעלה קובץ…" : "Uploading file…"}
+                      </span>
+                    ) : null}
+                  </div>
+                </FormSection>
                 <div className={styles.actionRow}>
                   <ActionButton
                     label={he ? "שמירת טיוטה" : "Save draft"}
@@ -1036,16 +1101,24 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     disabled={
                       !canEditSelected ||
                       saving ||
+                      fileBusy ||
                       (createWriteUnknown && !draft.id)
                     }
                     kind="primary"
                     icon={<Save size={16} aria-hidden="true" />}
                   />
+                  {draft.id && currentStatus === "draft" && unsaved ? (
+                    <p role="status">
+                      {he
+                        ? "שמרו שינויים לפני השליחה לאישור."
+                        : "Save changes before submitting for approval."}
+                    </p>
+                  ) : null}
                   {draft.id && currentStatus === "draft" ? (
                     <ActionButton
                       label={he ? "שליחה לאישור" : "Submit for approval"}
                       onClick={() => void submit("expense_submit")}
-                      disabled={saving}
+                      disabled={saving || fileBusy || !!unsaved}
                       icon={<Send size={16} aria-hidden="true" />}
                     />
                   ) : null}
@@ -1054,14 +1127,14 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                       <ActionButton
                         label={he ? "אישור" : "Approve"}
                         onClick={() => setConfirm("approve")}
-                        disabled={saving}
+                        disabled={saving || fileBusy}
                         kind="primary"
                         icon={<Check size={16} aria-hidden="true" />}
                       />
                       <ActionButton
                         label={he ? "דחייה" : "Reject"}
                         onClick={() => setConfirm("reject")}
-                        disabled={saving}
+                        disabled={saving || fileBusy}
                         kind="danger"
                         icon={<X size={16} aria-hidden="true" />}
                       />
@@ -1072,7 +1145,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     <ActionButton
                       label={he ? "רישום תשלום" : "Record payment"}
                       onClick={() => setConfirm("pay")}
-                      disabled={saving}
+                      disabled={saving || fileBusy}
                       icon={<CreditCard size={16} aria-hidden="true" />}
                     />
                   ) : null}
@@ -1081,13 +1154,14 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     "paid",
                     "partially_paid",
                     "voided",
+                    "corrected",
                     "rejected",
                     "void",
                   ].includes(currentStatus) ? (
                     <ActionButton
                       label={he ? "ביטול הוצאה" : "Void expense"}
                       onClick={() => setConfirm("void")}
-                      disabled={saving}
+                      disabled={saving || fileBusy}
                       kind="danger"
                       icon={<Ban size={16} aria-hidden="true" />}
                     />
@@ -1096,7 +1170,7 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                     <ActionButton
                       label={he ? "הוצאה חדשה" : "New draft"}
                       onClick={reset}
-                      disabled={saving}
+                      disabled={saving || fileBusy}
                       icon={<Plus size={16} aria-hidden="true" />}
                     />
                   ) : null}
@@ -1151,20 +1225,13 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                         he ? "אישור רישום התשלום" : "Confirm recorded payment"
                       }
                       onClick={() => void submit("expense_pay")}
-                      disabled={saving}
+                      disabled={saving || fileBusy}
                       kind="primary"
                     />
                   </div>
                 ) : null}
               </div>
             </SectionCard>
-          ) : null}
-          {payload?.summary && Object.keys(payload.summary).length ? (
-            <p className={styles.subtle}>
-              {he
-                ? "הסיכום מבוסס על הרשומות שהוחזרו ועל מסננים נוכחיים."
-                : "Summary reflects the returned records and current filters."}
-            </p>
           ) : null}
         </div>
       </SectionState>

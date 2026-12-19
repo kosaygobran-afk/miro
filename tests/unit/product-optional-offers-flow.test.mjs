@@ -233,6 +233,19 @@ function paymentPolicy(options = {}) {
   );
 }
 
+function checkoutAuth(options) {
+  return {
+    readAuthContext: async () => ({
+      kind: options.authUnavailable
+        ? "unavailable"
+        : options.actor
+          ? "verified"
+          : "anonymous",
+      actor: options.actor ?? null,
+    }),
+  };
+}
+
 function checkoutHarness(options = {}) {
   const calls = [],
     cookies = [];
@@ -264,7 +277,7 @@ function checkoutHarness(options = {}) {
         createServerSupabaseClient: async () => client("user"),
       },
       "@/lib/supabase/admin": { createAdminClient: () => client("service") },
-      "@/lib/auth": { getAuthContext: async () => options.actor ?? null },
+      "@/lib/auth": checkoutAuth(options),
       "@/app/api/management/_shared": shared,
       "@/lib/commerce/validation": validation,
       "@/lib/commerce/http": http,
@@ -650,6 +663,7 @@ function enquiryHarness(options = {}) {
   const calls = [],
     offers = offerHarness(options);
   const route = load("src/app/api/enquiries/route.ts", {
+    "@/lib/enquiry-timing": load("src/lib/enquiry-timing.ts"),
     "@/features/cart/cart-validation": load(
       "src/features/cart/cart-validation.ts",
     ),
@@ -689,7 +703,7 @@ function enquiryHarness(options = {}) {
         };
       },
     },
-    "@/lib/auth": { getAuthContext: async () => options.actor ?? null },
+    "@/lib/auth": checkoutAuth(options),
     "@/lib/request-origin": origin,
     "@/lib/store-data": {
       getStoreViewer: async () => ({ role: null }),
@@ -730,6 +744,39 @@ test("quote-only enquiry rebuilds selected product metadata and exact totals fro
   assert.equal(checkout.cart[1].parentLineId, "parent-line");
   assert.equal(checkout.cart[1].offerRevision, 3);
   assert.equal(JSON.stringify(write.payload).includes("FORGED"), false);
+});
+
+test("large checkout requests fit the body limit and exclude cart display data without losing identities", async () => {
+  const { checkoutRequestCart } = load("src/features/cart/cart-items.ts");
+  const { checkoutCartItemSchema, cartItemSchema } = load(
+    "src/features/cart/cart-validation.ts",
+  );
+  const body = enquiryBody();
+  const fullItem = {
+    ...body.cart[0],
+    category: "c",
+    imageUrl: null,
+    optionalOffers: Array.from({ length: 99 }, (_, index) => ({
+      ...cartOffer,
+      id: `30000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      imageUrl: "https://example.com/" + "x".repeat(700),
+    })),
+  };
+  assert.equal(cartItemSchema.safeParse(fullItem).success, true);
+  assert.ok(Buffer.byteLength(JSON.stringify(fullItem)) > 65_536);
+  const cart = checkoutRequestCart([fullItem]);
+  assert.ok(Buffer.byteLength(JSON.stringify({ ...body, cart })) < 65_536);
+  assert.equal(checkoutCartItemSchema.parse(cart[0]).optionalOffers.length, 99);
+  assert.equal(cartItemSchema.safeParse(cart[0]).success, false);
+  assert.equal(JSON.stringify(cart).includes("FORGED"), false);
+  assert.equal(JSON.stringify(cart).includes("unitPrice"), false);
+  const h = enquiryHarness();
+  const response = await h.POST(
+    request("enquiries", { ...body, cart: checkoutRequestCart(body.cart) }),
+  );
+  assert.equal(response.status, 200);
+  const write = h.calls.find(({ name }) => name === "record_checkout_request");
+  assert.equal(write.payload.p_request.checkout.estimated_subtotal, 38);
 });
 
 test("enquiry rejects stale offers, forged target slugs and unknown reads without creating requests", async () => {
@@ -826,6 +873,72 @@ test("checkout fails closed when an authenticated session cannot be verified or 
   assert.equal(missingReference.status, 503);
 });
 
+test("explicit guest checkout works with stale cookies and never treats an Auth outage as a sign-out", async () => {
+  for (const authUnavailable of [false, true]) {
+    const h = enquiryHarness({ authUnavailable });
+    const body = request("enquiries", {
+      ...enquiryBody(),
+      expectedOwner: null,
+    });
+    body.headers.set("cookie", "sb-obsolete-auth-token.0=fixture");
+    const response = await h.POST(body);
+    assert.equal(response.status, authUnavailable ? 503 : 200);
+    const writes = h.calls.filter(
+      ({ name }) => name === "record_checkout_request",
+    );
+    assert.equal(writes.length, authUnavailable ? 0 : 1);
+    if (!authUnavailable) assert.equal(writes[0].payload.p_customer_id, null);
+
+    const online = checkoutHarness({ authUnavailable });
+    const result = await online.POST(
+      request("commerce/checkout", { ...checkoutBody(), expected_owner: null }),
+    );
+    assert.equal(result.status, authUnavailable ? 503 : 200);
+    assert.equal(online.calls.length, authUnavailable ? 0 : 1);
+    if (!authUnavailable) {
+      assert.equal(online.calls[0].payload.p_actor_id, null);
+      assert.equal(
+        "expected_owner" in online.calls[0].payload.p_payload,
+        false,
+      );
+    }
+  }
+});
+
+test("changed accounts require cart review before checkout writes or replay", async () => {
+  for (const [expectedOwner, actor] of [
+    [null, customer],
+    [ids.intent, null],
+    [ids.intent, customer],
+  ]) {
+    const h = enquiryHarness({ actor, replay: "unrelated" });
+    const body = request("enquiries", {
+      ...enquiryBody(),
+      expectedOwner,
+      submissionId: ids.offer,
+    });
+    if (actor) body.headers.set("cookie", "sb-fixture-auth-token=fixture");
+    const response = await h.POST(body);
+    assert.equal(response.status, 409);
+    assert.equal((await response.json()).code, "checkout_account_changed");
+    assert.equal(
+      h.calls.some(({ name }) => name === "record_checkout_request"),
+      false,
+    );
+
+    const online = checkoutHarness({ actor });
+    const result = await online.POST(
+      request("commerce/checkout", {
+        ...checkoutBody(),
+        expected_owner: expectedOwner,
+      }),
+    );
+    assert.equal(result.status, 409);
+    assert.equal((await result.json()).code, "checkout_account_changed");
+    assert.deepEqual(online.calls, []);
+  }
+});
+
 test("a signed-in worker checkout is attached to the worker's own account", async () => {
   const workerId = "40000000-0000-4000-8000-000000000020";
   const h = enquiryHarness({
@@ -833,6 +946,7 @@ test("a signed-in worker checkout is attached to the worker's own account", asyn
   });
   const base = request("enquiries", {
     ...enquiryBody(),
+    expectedOwner: workerId,
     submissionId: "40000000-0000-4000-8000-000000000021",
   });
   const headers = new Headers(base.headers);
@@ -856,4 +970,34 @@ test("worker online payment is unavailable even without optional offers", async 
   );
   assert.equal(response.status, 200);
   assert.equal((await response.json()).eligible, false);
+});
+
+test("contact intake keeps the time trap and accepts elapsed time despite client clock skew", async () => {
+  const h = enquiryHarness();
+  const contact = {
+    source: "contact_page",
+    locale: "en",
+    name: "Test",
+    email: "qa@example.test",
+    message: "Send a quote",
+    startedAt: Date.now() + 3600000,
+  };
+  for (const fields of [
+    {},
+    { elapsedMs: 1999 },
+    { elapsedMs: 2100, company: "trap" },
+  ]) {
+    const result = await h.POST(
+      request("enquiries", { ...contact, ...fields }),
+    );
+    assert.deepEqual(await result.json(), { ok: true });
+  }
+  const result = await h.POST(
+    request("enquiries", { ...contact, elapsedMs: 2000 }),
+  );
+  assert.deepEqual(await result.json(), { ok: true, requestId: "request-id" });
+  assert.equal(
+    h.calls.filter(({ name }) => name === "create_service_request").length,
+    1,
+  );
 });

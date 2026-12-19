@@ -207,14 +207,15 @@ report();
 
 export async function startFixture({
   railOverflow = false,
+  largeCatalog = false,
   saleSticker = false,
   stickerSet = false,
 } = {}) {
   const railProducts =
-    railOverflow || stickerSet
-      ? Array.from({ length: 6 }, (_, index) => ({
+    railOverflow || stickerSet || largeCatalog
+      ? Array.from({ length: largeCatalog ? 48 : 6 }, (_, index) => ({
           ...products[2],
-          id: id(40 + index),
+          id: id((largeCatalog ? 100 : 40) + index),
           slug: `fixture-rail-camera-${index + 1}`,
           name_en: `Fixture rail camera ${index + 1}`,
           name_he: `מצלמת פס לבדיקה ${index + 1}`,
@@ -242,7 +243,7 @@ export async function startFixture({
             ...variants,
             ...railProducts.map((product, index) => ({
               ...variants[2],
-              id: id(50 + index),
+              id: id((largeCatalog ? 200 : 50) + index),
               product_id: product.id,
               sku: product.model_number,
             })),
@@ -251,7 +252,7 @@ export async function startFixture({
             ...images,
             ...railProducts.map((product, index) => ({
               ...images[2],
-              id: id(60 + index),
+              id: id((largeCatalog ? 300 : 60) + index),
               product_id: product.id,
               alt_en: product.name_en,
               alt_he: product.name_he,
@@ -363,12 +364,13 @@ export async function startFixture({
             ? fixtureTables[table]
             : [];
       const matches = rows.filter((entry) =>
-        [...searchParams].every(
-          ([key, value]) =>
-            !value.startsWith("eq.") ||
-            !(key in entry) ||
-            String(entry[key]) === value.slice(3),
-        ),
+        [...searchParams].every(([key, value]) => {
+          if (!(key in entry)) return true;
+          if (value === "is.null") return entry[key] == null;
+          return (
+            !value.startsWith("eq.") || String(entry[key]) === value.slice(3)
+          );
+        }),
       );
       return send(
         req.headers.accept?.includes("vnd.pgrst.object")

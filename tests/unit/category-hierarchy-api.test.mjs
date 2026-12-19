@@ -480,3 +480,53 @@ test("both management product reads disambiguate root and child category foreign
     assert.match(projection, /categories!products_subcategory_id_fkey/);
   }
 });
+
+test("supplier edits preserve omitted currency and activity values", async () => {
+  for (const change of [{ is_active: false }, { company_name: "Renamed" }]) {
+    const { route, calls } = await loadRoute("suppliers");
+    const response = await route.PATCH(
+      request("suppliers", "PATCH", { id: childId, ...change }),
+    );
+    assert.equal(response.status, 200);
+    assert.deepEqual({ ...calls.queries[0].update }, change);
+  }
+});
+
+test("service editor uses the actor writer for individual changes and one call per reorder", async () => {
+  const { route, calls } = await loadRoute("services");
+  const operation = (method, payload, query) =>
+    route[method](request("services", method, payload, query));
+  const data = {
+    slug: "new-service",
+    name_he: "שירות",
+    name_en: "New service",
+  };
+  assert.equal((await operation("POST", { ...data, id: childId })).status, 400);
+  assert.equal((await operation("POST", data)).status, 200);
+  assert.equal(
+    (await operation("PATCH", { id: childId, is_active: true })).status,
+    200,
+  );
+  assert.equal(
+    (await operation("DELETE", undefined, "?id=" + childId)).status,
+    200,
+  );
+  const updates = [
+    { id: rootId, sort_order: 10 },
+    { id: childId, sort_order: 20 },
+  ];
+  assert.equal((await operation("PATCH", { updates })).status, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.rpc)), [
+    { name: "save_managed_service", args: { p_service: data } },
+    {
+      name: "save_managed_service",
+      args: { p_service: { id: childId, is_active: true } },
+    },
+    {
+      name: "save_managed_service",
+      args: { p_service: { id: childId, is_active: false } },
+    },
+    { name: "reorder_managed_services", args: { p_updates: updates } },
+  ]);
+  assert.equal(calls.queries.length, 0);
+});

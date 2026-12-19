@@ -159,6 +159,10 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
             "NEXT_TELEMETRY_DISABLED": "1", "NODE_ENV": "development",
             "VERCEL": "1",
         })
+        if os.getenv("ENQUIRY_REVIEW") == "1":
+            env["ENQUIRY_REVIEW"] = "1"
+        if os.getenv("COMMERCE_FUNCTIONAL") == "1":
+            env["COMMERCE_FUNCTIONAL"] = "1"
         if os.getenv("POS_FAST"):
             env["POS_FAST"] = os.environ["POS_FAST"]
         if os.getenv("POS_ENGINES"):
@@ -258,7 +262,20 @@ with tempfile.TemporaryDirectory(prefix="miro-commerce-integration-", dir=qa_par
                 script = "verify-shopping-journey.mjs"
             if PAYMENT_REVIEW:
                 script = "verify-website-payments.mjs"
-            result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
+            if env.get("ENQUIRY_REVIEW"):
+                node_env.update({"PLAYWRIGHT_REUSE": "1", "PLAYWRIGHT_BASE_URL": node_env["COMMERCE_NEXT_URL"]})
+                result = run([str(ROOT / "node_modules/.bin/playwright"), "test", "tests/enquiry.spec.ts",
+                              "--workers=1", f"--output={temp / 'playwright'}"], cwd=ROOT, env=node_env, timeout=180)
+                recorded = run(psql + ["-Atc", """
+                    select count(*) from public.service_requests r
+                    join public.audit_events a on a.entity_id = r.id and a.action = 'service_request_created'
+                    where r.email='saved-contact@example.test' and r.source='contact_page'
+                """]).strip()
+                if recorded != "1":
+                    raise RuntimeError("Expected one contact request and matching audit event")
+                print("PASS confirmed request and audit event in disposable PostgreSQL")
+            else:
+                result = run(["node", str(ROOT / "scripts" / script)], cwd=ROOT, env=node_env, timeout=600)
             print(result)
         except Exception as error:
             fixture_tail = fixture_log.read_text(errors="replace")[-2000:]

@@ -513,9 +513,11 @@ test("keeps browser cart and wishlist usable while the account read is unavailab
   page,
 }) => {
   let available = false;
+  let reads = 0;
   let imported: { cart: unknown[]; wishlist: string[] } | undefined;
   await page.route("**/api/account/shopping", async (route) => {
     if (route.request().method() === "GET") {
+      reads++;
       if (!available) {
         return route.fulfill({
           status: 503,
@@ -552,6 +554,8 @@ test("keeps browser cart and wishlist usable while the account read is unavailab
     page.getByRole("button", { name: "Remove from wishlist" }),
   ).toHaveCount(1);
   await expect(unavailable).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  expect(reads).toBe(1);
 
   available = true;
   await page.getByRole("button", { name: "Try again" }).click();
@@ -562,6 +566,7 @@ test("keeps browser cart and wishlist usable while the account read is unavailab
     page.getByRole("button", { name: "Remove from wishlist" }),
   ).toBeEnabled();
   await expect(unavailable).toHaveCount(0);
+  expect(reads).toBe(2);
   expect(imported?.cart).toHaveLength(1);
   expect(imported?.wishlist).toHaveLength(1);
   await expect

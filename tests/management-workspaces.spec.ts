@@ -412,6 +412,7 @@ test("rail workspace aligns controls, keeps filtered positions and edits the int
     if (request.method() !== "GET") {
       const body = request.postDataJSON();
       writes.push(body);
+      if (body.order) return route.fulfill({ json: { ok: true } });
       const row = railItems.find((item) => item.id === body.id)!;
       Object.assign(row, body);
     }
@@ -485,7 +486,91 @@ test("rail workspace aligns controls, keeps filtered positions and edits the int
     .click();
   await expect(switches.first()).toHaveAccessibleName(/מצלמה 1/);
   expect(writes.slice(1)).toEqual([
-    { id: "r1", sort_order: 0 },
-    { id: "r0", sort_order: 1 },
+    { order: ["r0", "r1", "r2", "r3", "r4", "r5"], first: 0 },
   ]);
+});
+
+test("blocking a user confirms the saved status and reloads the directory", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  await page.goto("/en/admin/users");
+  const row = page.getByRole("row").filter({ hasText: "Fixture worker" });
+  const status = row.getByRole("combobox", { name: "Change account status" });
+  for (const [value, message] of [
+    ["blocked", "Account blocked"],
+    ["active", "Account activated"],
+  ]) {
+    await status.selectOption(value);
+    await row.getByRole("button", { name: "Confirm", exact: true }).click();
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+    await expect(status).toHaveValue(value);
+  }
+});
+
+test("request product filter retries a failed lookup and accepts SKU matches", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  await page.goto("/en/admin/requests");
+  await page.getByRole("button", { name: "Advanced filters" }).click();
+  const filter = page.getByRole("combobox", { name: "Product", exact: true });
+  await page.route(
+    "**/api/management/products?*q=FIXTURE-CAM&*",
+    (route) => route.fulfill({ status: 503, json: {} }),
+    { times: 1 },
+  );
+  await filter.fill("FIXTURE-CAM");
+  await expect(
+    page.getByText("Failed to load products", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  const filtered = page.waitForRequest(
+    (request) =>
+      request.url().includes("/api/management/requests?") &&
+      request.url().includes("productId=00000000-0000-4000-8000-000000000022"),
+  );
+  await page.getByRole("button", { name: "Fixture camera" }).click();
+  await filtered;
+  await expect(
+    page.getByRole("button", { name: "Clear product filter" }),
+  ).toBeVisible();
+});
+
+test("request status tabs clear incompatible stale filtering and recover a lost last page", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  let removed = false;
+  await page.route("**/api/management/requests?*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get("status") !== "closed") return route.continue();
+    const last = params.get("offset") === "25";
+    const data = await (await route.fetch()).json();
+    await route.fulfill({
+      json: {
+        rows: last && removed ? [] : data.rows,
+        totalCount: removed ? 25 : 26,
+      },
+    });
+  });
+  await page.goto("/en/admin/requests?status=new&stale=true");
+  await expect(
+    page.getByRole("button", { name: "Refresh queue" }),
+  ).toBeEnabled();
+  const closed = page.waitForRequest((request) =>
+    request.url().includes("/api/management/requests?status=closed"),
+  );
+  await page.getByRole("button", { name: "Closed", exact: true }).click();
+  expect(new URL((await closed).url()).searchParams.has("stale")).toBe(false);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("26 requests · 2 of 2")).toBeVisible();
+  removed = true;
+  await page.getByRole("button", { name: "Refresh queue" }).click();
+  await expect(page.getByText("25 requests · 1 of 1")).toBeVisible();
+  await expect(page.getByRole("table")).toContainText("Sender 3");
+  await page.unrouteAll({ behavior: "wait" });
 });

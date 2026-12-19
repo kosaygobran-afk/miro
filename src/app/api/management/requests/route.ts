@@ -203,6 +203,8 @@ export async function GET(request: Request) {
   }
 
   const { data, error, count } = await query.range(offset, offset + limit - 1);
+  if (offset > 0 && error?.code === "PGRST103")
+    return errorResponse("Request page out of range", 416);
   if (error) return mapPostgresError(error);
   if (status === "open" && count === null)
     return errorResponse("Request count unavailable", 503);

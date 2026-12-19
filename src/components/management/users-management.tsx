@@ -194,9 +194,13 @@ export function UsersManagement({
             ? he
               ? "החשבון הופעל"
               : "Account activated"
-            : he
-              ? "החשבון הושהה"
-              : "Account suspended",
+            : newStatus === "blocked"
+              ? he
+                ? "החשבון נחסם"
+                : "Account blocked"
+              : he
+                ? "החשבון הושהה"
+                : "Account suspended",
         );
         refreshUsers();
       } else {

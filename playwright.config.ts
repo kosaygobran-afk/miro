@@ -8,9 +8,11 @@ export default defineConfig({
   // Requires the isolated Supabase double in playwright.recovery.config.ts.
   testIgnore: [
     "**/password-recovery.spec.ts",
+    "**/account-actions.spec.ts",
     "**/management-origin.spec.ts",
     "**/management-alerts.spec.ts",
     "**/management-integrations.spec.ts",
+    "**/management-expenses.spec.ts",
     "**/product-seo.spec.ts",
   ],
   timeout: 30_000,

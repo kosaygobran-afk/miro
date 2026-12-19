@@ -172,3 +172,33 @@ test("recovery without the originating browser verifier shows an error", async (
   );
   await expect(page.locator('input[name="password"]')).toHaveCount(0);
 });
+
+test("retry after a failed reset logout never changes the password twice", async ({
+  page,
+  request,
+}) => {
+  const { link } = await requestReset(page, request, "en");
+  await page.goto(link.toString());
+  let changes = 0;
+  page.on("request", (r) => {
+    if (r.method() === "PUT" && r.url().includes("/auth/v1/user")) changes++;
+  });
+  await page.route("**/auth/v1/logout*", (route) =>
+    route.fulfill({
+      status: 400,
+      headers: { "access-control-allow-origin": "*" },
+      json: { msg: "Logout unavailable" },
+    }),
+  );
+  await page.locator('input[name="password"]').fill("New-Password-123!");
+  await page.locator('input[name="confirmPassword"]').fill("New-Password-123!");
+  await page.locator('main button[type="submit"]').click();
+  await expect(page.locator("main form").getByRole("status")).toContainText(
+    "Password updated.",
+  );
+  await expect(page.locator('input[name="password"]')).toHaveCount(0);
+  await page.unroute("**/auth/v1/logout*");
+  await page.getByRole("button", { name: "Retry logout" }).click();
+  await expect(page).toHaveURL(/\/en\/login$/);
+  expect(changes).toBe(1);
+});

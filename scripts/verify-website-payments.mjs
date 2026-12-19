@@ -449,7 +449,9 @@ try {
             timeout: 60_000,
           });
           await page.getByRole("link", { name, exact: true }).click();
-          await expect(page).toHaveURL(/\/admin\/integrations#payments$/);
+          await expect(page).toHaveURL(/\/admin\/integrations#payments$/, {
+            timeout: 20000,
+          });
           const title = page.locator("#payments");
           await expect(title).toBeFocused({ timeout: 20_000 });
           const card = page.locator("section").filter({ has: title }).last();

@@ -12,8 +12,8 @@ function enquiryPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-// Loopback tests can isolate rate-limit buckets with a unique forwarded IP.
-// Hosted proxies replace that header with the actual client IP.
+// The disposable integration fixture emulates Vercel. Ordinary local servers
+// use one shared bucket, regardless of forwarded headers.
 function uniqueIp() {
   const part = () => Math.floor(Math.random() * 256);
   return `198.${part()}.${part()}.${part()}`;
@@ -77,7 +77,7 @@ test.describe("enquiry flow", () => {
     const item = "מצלמת MIRO (CA-22) <b>demo</b>";
     const query = new URLSearchParams({ product, variant, item });
     await page.route("**/api/enquiries", (route) =>
-      route.fulfill({ json: { ok: true } }),
+      route.fulfill({ json: { ok: true, requestId: crypto.randomUUID() } }),
     );
     await page.goto(`/he/contact?${query}`);
 
@@ -102,6 +102,7 @@ test.describe("enquiry flow", () => {
       ),
       form.getByRole("button", { name: "שליחת הפנייה" }).click(),
     ]);
+    expect(submission.postDataJSON().elapsedMs).toBeGreaterThanOrEqual(2000);
     expect(submission.postDataJSON()).toMatchObject({
       locale: "he",
       source: "product_page",
@@ -117,7 +118,7 @@ test.describe("enquiry flow", () => {
     baseURL,
   }) => {
     const response = await request.post("/api/enquiries", {
-      headers: { origin: baseURL!, "x-forwarded-for": uniqueIp() },
+      headers: { origin: baseURL!, "x-vercel-forwarded-for": uniqueIp() },
       data: enquiryPayload({ name: "", email: "not-an-email", message: "" }),
     });
 
@@ -131,14 +132,12 @@ test.describe("enquiry flow", () => {
     );
   });
 
-  // No Supabase service client exists in the test fixtures, so the missing
-  // service_requests insert is covered only by the fake-success contract.
   test("honeypot submission returns a fake success", async ({
     request,
     baseURL,
   }) => {
     const response = await request.post("/api/enquiries", {
-      headers: { origin: baseURL!, "x-forwarded-for": uniqueIp() },
+      headers: { origin: baseURL!, "x-vercel-forwarded-for": uniqueIp() },
       data: enquiryPayload({ company: "Spam Bot Industries" }),
     });
 
@@ -173,21 +172,73 @@ test.describe("enquiry flow", () => {
     const data = enquiryPayload({ email: "not-an-email" });
     for (let attempt = 0; attempt < 5; attempt += 1) {
       const response = await request.post("/api/enquiries", {
-        headers: { origin: baseURL!, "x-forwarded-for": ip },
+        headers: { origin: baseURL!, "x-vercel-forwarded-for": ip },
         data,
       });
       expect(response.status()).toBe(400);
     }
 
     const limited = await request.post("/api/enquiries", {
-      headers: { origin: baseURL!, "x-forwarded-for": ip },
+      headers: { origin: baseURL!, "x-vercel-forwarded-for": ip },
       data,
     });
 
     expect(limited.status()).toBe(429);
+    expect(limited.headers()["retry-after"]).toBe("60");
     const body = await limited.json();
     expect(body.ok).toBe(false);
     expect(body.code).toBe("rate_limited");
     expect(typeof body.message).toBe("string");
   });
 });
+
+test("unconfirmed contact submissions keep the draft until a reference returns", async ({
+  page,
+}) => {
+  let attempts = 0;
+  await page.route("**/api/enquiries", (route) =>
+    route.fulfill({
+      json:
+        ++attempts === 1
+          ? { ok: true }
+          : { ok: true, requestId: crypto.randomUUID() },
+    }),
+  );
+  await page.goto("/en/contact");
+  const form = page.locator("form.miro-contact-form");
+  await form.locator('[name="name"]').fill("Test visitor");
+  await form.locator('[name="email"]').fill("contact@example.test");
+  const message = form.locator("textarea");
+  await message.fill("Please contact me");
+  const submit = form.getByRole("button", { name: "Send enquiry" });
+  await submit.click();
+  await expect(form.getByRole("alert")).toBeFocused();
+  await expect(message).toHaveValue("Please contact me");
+  await expect(form.locator("#contact-success")).toHaveCount(0);
+  await submit.click();
+  await expect(form.locator("#contact-success")).toBeFocused();
+  await expect(message).toHaveValue("");
+  expect(attempts).toBe(2);
+});
+
+if (process.env.ENQUIRY_REVIEW === "1") {
+  test("a fast autofill submission returns a recorded reference", async ({
+    page,
+    baseURL,
+  }) => {
+    expect(baseURL).toBe(process.env.COMMERCE_NEXT_URL);
+    expect(new URL(baseURL!).hostname).toBe("127.0.0.1");
+    await page.goto("/en/contact");
+    const form = page.locator("form.miro-contact-form");
+    await form.locator('[name="name"]').fill("Test visitor");
+    await form.locator('[name="email"]').fill("saved-contact@example.test");
+    await form.locator("textarea").fill("Request a camera quote");
+    const response = page.waitForResponse("**/api/enquiries");
+    await form.getByRole("button", { name: "Send enquiry" }).click();
+    expect((await (await response).json()).requestId).toMatch(
+      /^[a-f0-9-]{36}$/,
+    );
+    await expect(form.locator("#contact-success")).toBeFocused();
+    await expect(form.locator("textarea")).toHaveValue("");
+  });
+}

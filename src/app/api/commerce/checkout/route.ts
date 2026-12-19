@@ -1,7 +1,7 @@
 import { hasSameOrigin } from "@/lib/request-origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getAuthContext } from "@/lib/auth";
+import { readAuthContext } from "@/lib/auth";
 import {
   checkManagementRateLimit,
   getClientIp,
@@ -27,9 +27,18 @@ export async function POST(request: Request) {
     );
     if (!parsed.success) throw new CommerceError("invalid_input");
     const client = await createServerSupabaseClient();
-    const actor = await getAuthContext(client);
+    const { kind, actor } = await readAuthContext(client);
+    if (kind === "unavailable")
+      throw new CommerceError("commerce_unavailable", 503);
     if (actor && (actor.status !== "active" || actor.role !== "customer"))
       throw new CommerceError("forbidden", 403);
+    const { locale, expected_owner, expected_policy_revision, ...payload } =
+      parsed.data;
+    if (
+      expected_owner !== undefined &&
+      expected_owner !== (actor?.user.id ?? null)
+    )
+      throw new CommerceError("checkout_account_changed", 409);
     const admin = createAdminClient();
     const policy = await getPaymentPolicy(
       { channel: "website", role: actor?.role ?? null },
@@ -37,7 +46,7 @@ export async function POST(request: Request) {
     );
     if (!policy.can_start)
       throw new CommerceError("online_checkout_unavailable", 503);
-    if (parsed.data.expected_policy_revision !== policy.revision)
+    if (expected_policy_revision !== policy.revision)
       throw new CommerceError("checkout_review_required", 409);
     const rate = await checkManagementRateLimit(
       admin,
@@ -49,7 +58,6 @@ export async function POST(request: Request) {
         rate === "limited" ? "rate_limited" : "commerce_unavailable",
         rate === "limited" ? 429 : 503,
       );
-    const { locale, expected_policy_revision, ...payload } = parsed.data;
     const hasOffers = payload.items.some((item) => item.offer_id !== undefined);
     const result = await admin.rpc("commerce_create_website_intent", {
       p_actor_id: actor?.user.id ?? null,

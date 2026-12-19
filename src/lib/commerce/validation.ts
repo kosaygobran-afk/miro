@@ -107,6 +107,7 @@ export const createPublicIntentSchema = createIntentSchema
   .extend({
     items: z.array(publicCheckoutItemSchema).min(1).max(100),
     expected_policy_revision: revision.optional(),
+    expected_owner: id.nullable().optional(),
     customer_snapshot: customerSnapshotSchema.omit({ customer_id: true }),
     locale: z.enum(["he", "en"]).default("he"),
   })

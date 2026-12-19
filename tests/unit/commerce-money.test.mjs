@@ -84,3 +84,16 @@ test("fractional discounts round half up and sums/refunds never lose a cent", ()
   );
   assert.throws(() => money.sumAgorot([money.MAX_AGOROT, money.MAX_AGOROT]));
 });
+
+test("cash and refunds preserve decimal commas and reject ambiguous input", () => {
+  for (const [amount, expected] of [
+    ["1,25", 125],
+    [" 0,5 ", 50],
+    ["1,234.56", 123456],
+    ["1400", 140000],
+  ])
+    assert.equal(money.parseMoneyInput(amount), expected);
+  for (const amount of ["1,234", "1,,2", "1,2.34", "12,3456", "0,001", "-1,25"])
+    assert.throws(() => money.parseMoneyInput(amount));
+  assert.throws(() => money.toAgorot("1,25"));
+});

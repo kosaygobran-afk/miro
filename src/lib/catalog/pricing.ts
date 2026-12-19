@@ -27,7 +27,7 @@ export type PricingInputs = {
 };
 
 export type PublicPromotion = {
-  type: "percent" | "fixed";
+  type: "percent" | "fixed" | "final_price";
   value: number;
   compareAtPrice: number | null;
 };
@@ -120,6 +120,7 @@ export function getDefaultVariant(
  * After the base effective price is determined, public promotions are applied:
  * - percent: effectivePrice = basePrice * (1 - value/100)
  * - fixed: effectivePrice = basePrice - value
+ * - final_price: effectivePrice = value
  *
  * @param inputs - Explicit pricing inputs
  * @returns PricingResult with effective price and metadata
@@ -202,13 +203,15 @@ function applyPublicPromotion(
 ): PricingResult {
   // Normalize undefined to null
   const promo = promotion ?? null;
-  if (!promo || baseResult.effectivePrice === null) {
+  if (baseResult.effectivePrice === null || baseResult.effectivePrice <= 0) {
     return {
       ...baseResult,
+      effectivePrice: null,
       publicPromotion: promo,
-      compareAtPrice: promo?.compareAtPrice ?? null,
+      compareAtPrice: null,
     };
   }
+  if (!promo) return baseResult;
 
   const basePrice = baseResult.effectivePrice;
   let finalPrice: number;
@@ -218,18 +221,22 @@ function applyPublicPromotion(
     const finalAgorot =
       promo.type === "percent"
         ? percentageAmount(baseAgorot, Math.max(0, 10_000 - promotionValue))
-        : Math.max(0, baseAgorot - promotionValue);
+        : promo.type === "final_price"
+          ? promotionValue
+          : Math.max(0, baseAgorot - promotionValue);
     finalPrice = finalAgorot / 100;
   } catch {
     return { ...baseResult, publicPromotion: null, compareAtPrice: null };
   }
   const compareAtPrice = promo.compareAtPrice ?? basePrice;
 
-  // If discounted price equals base price, don't show as promotion
-  if (finalPrice >= basePrice) {
+  // Match website_catalog_price_agorot: zero is unavailable. Keep the rule
+  // available for other variants even if this one has no visible discount.
+  if (finalPrice <= 0 || finalPrice >= basePrice) {
     return {
       ...baseResult,
-      publicPromotion: null,
+      effectivePrice: finalPrice > 0 ? finalPrice : null,
+      publicPromotion: promo,
       compareAtPrice: null,
     };
   }
@@ -293,7 +300,8 @@ export function formatPrice(
   return new Intl.NumberFormat(locale === "he" ? "he-IL" : "en-IL", {
     style: "currency",
     currency: "ILS",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(price) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(price);
 }
 

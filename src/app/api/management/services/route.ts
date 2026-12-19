@@ -3,7 +3,6 @@ import { z } from "zod";
 import {
   withManagementAuth,
   errorResponse,
-  mapPostgresError,
 } from "@/app/api/management/_shared";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
@@ -26,29 +25,42 @@ export const SERVICE_VISUAL_KINDS = [
 
 // Content sections are app-owned; keep the shape loosely validated (JSON
 // object) — the RPC enforces "must be a JSON object".
-const serviceSchema = z.object({
-  id: z.string().uuid().optional(),
-  slug: z
-    .string()
-    .min(1)
-    .max(100)
-    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Invalid slug"),
-  name_he: z.string().min(1).max(255),
-  name_en: z.string().min(1).max(255),
-  short_description_he: z.string().max(1000).optional().nullable(),
-  short_description_en: z.string().max(1000).optional().nullable(),
-  description_he: z.string().max(20000).optional().nullable(),
-  description_en: z.string().max(20000).optional().nullable(),
-  visual_kind: z.enum(SERVICE_VISUAL_KINDS).optional(),
-  image_url: z.string().trim().max(2000).optional().nullable(),
-  sort_order: z.number().int().optional(),
-  is_active: z.boolean().optional(),
-  seo_title_he: z.string().max(255).optional().nullable(),
-  seo_title_en: z.string().max(255).optional().nullable(),
-  seo_description_he: z.string().max(1000).optional().nullable(),
-  seo_description_en: z.string().max(1000).optional().nullable(),
-  content: z.record(z.string(), z.unknown()).optional(),
-});
+const serviceSchema = z
+  .object({
+    slug: z
+      .string()
+      .min(1)
+      .max(100)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Invalid slug"),
+    name_he: z.string().trim().min(1).max(255),
+    name_en: z.string().trim().min(1).max(255),
+    short_description_he: z.string().max(1000).optional().nullable(),
+    short_description_en: z.string().max(1000).optional().nullable(),
+    description_he: z.string().max(20000).optional().nullable(),
+    description_en: z.string().max(20000).optional().nullable(),
+    visual_kind: z.enum(SERVICE_VISUAL_KINDS).optional(),
+    image_url: z.string().trim().max(2000).optional().nullable(),
+    sort_order: z.int32().optional(),
+    is_active: z.boolean().optional(),
+    seo_title_he: z.string().max(255).optional().nullable(),
+    seo_title_en: z.string().max(255).optional().nullable(),
+    seo_description_he: z.string().max(1000).optional().nullable(),
+    seo_description_en: z.string().max(1000).optional().nullable(),
+    content: z.record(z.string(), z.unknown()).optional(),
+  })
+  .strict();
+
+const patchSchema = serviceSchema.partial().extend({ id: z.string().uuid() });
+const reorderSchema = z
+  .object({
+    updates: z
+      .array(
+        z.object({ id: z.string().uuid(), sort_order: z.int32() }).strict(),
+      )
+      .min(1)
+      .max(1000),
+  })
+  .strict();
 
 async function revalidateServices() {
   revalidatePath("/he/services");
@@ -72,7 +84,7 @@ function mapRpcError(rpcError: {
   code?: string;
   message?: string;
 }): NextResponse {
-  console.error("upsert_service failed:", rpcError.code, rpcError.message);
+  console.error("Service write failed:", rpcError.code, rpcError.message);
   if (rpcError.code === "42501") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -129,31 +141,23 @@ export async function POST(request: Request) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
   }
 
-  // upsert_service is self-authorizing through active_app_role() and audits as
-  // auth.uid(), so it must run on the user-context client, not service_role.
+  return saveService(parsed.data);
+}
+
+async function saveService(
+  payload: z.infer<typeof serviceSchema> | z.infer<typeof patchSchema>,
+  deactivate = false,
+) {
   const client = await createServerSupabaseClient();
-  const { data: serviceId, error: rpcError } = await client.rpc(
-    "upsert_service",
-    { p_service: parsed.data },
-  );
-
-  if (rpcError) {
-    return mapRpcError(rpcError);
-  }
-
-  const { data: service, error: fetchError } = await auth.admin
-    .from("services")
-    .select("*")
-    .eq("id", serviceId)
-    .single();
-
-  if (fetchError) {
-    return mapPostgresError(fetchError);
-  }
-
+  const { data: service, error } = await client.rpc("save_managed_service", {
+    p_service: payload,
+  });
+  if (error) return mapRpcError(error);
+  if (!service?.id) return errorResponse("Service save unconfirmed", 503);
   await revalidateServices();
-
-  return NextResponse.json({ service });
+  return NextResponse.json(
+    deactivate ? { ok: true, deactivated: true } : { service },
+  );
 }
 
 export async function PATCH(request: Request) {
@@ -161,72 +165,29 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const parsed = serviceSchema
-    .partial()
-    .extend({ id: z.string().uuid() })
-    .safeParse(body);
-  if (!parsed.success) {
+  const reorder = reorderSchema.safeParse(body);
+  if (reorder.success) {
+    const client = await createServerSupabaseClient();
+    const { error } = await client.rpc("reorder_managed_services", {
+      p_updates: reorder.data.updates,
+    });
+    if (error) return mapRpcError(error);
+    await revalidateServices();
+    return NextResponse.json({ ok: true });
+  }
+  const parsed = patchSchema.safeParse(body);
+  if (!parsed.success)
     return errorResponse("Invalid input", 400, parsed.error.flatten());
-  }
-
-  const client = await createServerSupabaseClient();
-  const { data: serviceId, error: rpcError } = await client.rpc(
-    "upsert_service",
-    { p_service: parsed.data },
-  );
-
-  if (rpcError) {
-    return mapRpcError(rpcError);
-  }
-
-  const { data: service, error: fetchError } = await auth.admin
-    .from("services")
-    .select("*")
-    .eq("id", serviceId)
-    .single();
-
-  if (fetchError) {
-    return mapPostgresError(fetchError);
-  }
-
-  await revalidateServices();
-
-  return NextResponse.json({ service });
+  return saveService(parsed.data);
 }
 
 export async function DELETE(request: Request) {
   const auth = await withManagementAuth(request, "manageCatalog");
   if (!auth.ok) return auth.response;
-
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  if (!id) {
-    return errorResponse("Service ID required", 400);
-  }
-
-  // Soft-deactivate is the only supported delete path for services; the
-  // public storefront reads is_active rows only, so this hides the page.
-  const { admin, actor } = auth;
-  const { data: service, error: deactivateError } = await admin
-    .from("services")
-    .update({ is_active: false })
-    .eq("id", id)
-    .select("id, slug")
-    .single();
-
-  if (deactivateError) {
-    return mapPostgresError(deactivateError);
-  }
-
-  await admin.from("audit_events").insert({
-    action: "service_deactivated",
-    user_id: actor.user.id,
-    details: { service_id: id, slug: service.slug },
-    entity_type: "service",
-    entity_id: id,
-  });
-
-  await revalidateServices();
-
-  return NextResponse.json({ ok: true, deactivated: true });
+  const id = z
+    .string()
+    .uuid()
+    .safeParse(new URL(request.url).searchParams.get("id"));
+  if (!id.success) return errorResponse("Service ID required", 400);
+  return saveService({ id: id.data, is_active: false }, true);
 }

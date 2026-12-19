@@ -1,6 +1,10 @@
 import { forbidden, redirect } from "next/navigation";
 import { cache } from "react";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import {
+  isAuthSessionMissingError,
+  type SupabaseClient,
+  type User,
+} from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { withLocale, type Locale } from "@/lib/i18n";
 import type { AppRole, AccountStatus } from "@/lib/roles";
@@ -18,6 +22,19 @@ export type AuthContext = {
   } | null;
 };
 
+type AuthContextResult =
+  | { kind: "verified"; actor: AuthContext }
+  | { kind: "anonymous" | "unavailable"; actor: null };
+
+const invalidSessionCodes = new Set([
+  "bad_jwt",
+  "session_not_found",
+  "session_expired",
+  "refresh_token_not_found",
+  "refresh_token_already_used",
+  "user_not_found",
+]);
+
 function isAppRole(value: string | null | undefined): value is AppRole {
   return (
     value === "customer" ||
@@ -33,15 +50,21 @@ function isAccountStatus(
   return value === "active" || value === "suspended" || value === "blocked";
 }
 
-async function readAuthContext(
+export async function readAuthContext(
   client: SupabaseClient,
-): Promise<AuthContext | null> {
+): Promise<AuthContextResult> {
   const {
     data: { user },
     error: authError,
   } = await client.auth.getUser();
 
-  if (authError || !user) return null;
+  if (authError) {
+    const missingSession =
+      isAuthSessionMissingError(authError) ||
+      invalidSessionCodes.has(authError.code ?? "");
+    return { kind: missingSession ? "anonymous" : "unavailable", actor: null };
+  }
+  if (!user) return { kind: "anonymous", actor: null };
 
   const [
     { data: profile, error: profileError },
@@ -64,25 +87,29 @@ async function readAuthContext(
     roleError ||
     !profile ||
     !isAccountStatus(profile.account_status)
-  )
-    return null;
+  ) {
+    return { kind: "unavailable", actor: null };
+  }
 
   return {
-    user,
-    role: isAppRole(roleRow?.role) ? roleRow.role : "customer",
-    status: profile.account_status,
-    profile: {
-      id: profile.id,
-      full_name: profile.full_name,
-      phone: profile.phone,
+    kind: "verified",
+    actor: {
+      user,
+      role: isAppRole(roleRow?.role) ? roleRow.role : "customer",
+      status: profile.account_status,
+      profile: {
+        id: profile.id,
+        full_name: profile.full_name,
+        phone: profile.phone,
+      },
     },
   };
 }
 
 // Layouts and pages share one verified actor per render; no identity or role
 // is cached across requests. Supplied mutation clients always verify afresh.
-const getRequestAuthContext = cache(async () =>
-  readAuthContext(await createServerSupabaseClient()),
+const getRequestAuthContext = cache(
+  async () => (await readAuthContext(await createServerSupabaseClient())).actor,
 );
 
 export async function getAuthContext(
@@ -97,7 +124,9 @@ export async function getAuthContext(
   )
     return null;
 
-  return supabase ? readAuthContext(supabase) : getRequestAuthContext();
+  return supabase
+    ? (await readAuthContext(supabase)).actor
+    : getRequestAuthContext();
 }
 
 export async function requireAuth(locale: Locale) {

@@ -2,6 +2,7 @@
 
 import { CheckCircle, CircleAlert, MessageSquare, Tag } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { MIN_ENQUIRY_AGE_MS } from "@/lib/enquiry-timing";
 
 export type ContactFormCopy = {
   name: string;
@@ -63,12 +64,13 @@ export function ContactForm({
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const startedAt = useRef<number>(0);
+  const pending = useRef<AbortController | null>(null);
   const summaryRef = useRef<HTMLDivElement>(null);
   const successRef = useRef<HTMLParagraphElement>(null);
 
-  // Stamp the render time client-side (after hydration) for the time-trap.
   useEffect(() => {
-    startedAt.current = Date.now();
+    startedAt.current = performance.now();
+    return () => pending.current?.abort();
   }, []);
 
   // Move keyboard/screen-reader focus to the active feedback region.
@@ -108,15 +110,28 @@ export function ContactForm({
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (pending.current) return;
     if (!validate()) return;
 
+    const controller = new AbortController();
+    pending.current = controller;
     setSubmitting(true);
     setFormError(null);
     setSuccess(false);
     try {
+      // Autofill can finish before the API accepts a submission. Wait only
+      // for the remaining time and never submit after leaving the page.
+      const age = () => Math.floor(performance.now() - startedAt.current);
+      const wait = MIN_ENQUIRY_AGE_MS - age();
+      if (wait > 0)
+        await new Promise((resolve) => setTimeout(resolve, wait + 1));
+      if (controller.signal.aborted) return;
       const response = await fetch("/api/enquiries", {
         method: "POST",
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(30_000),
+        ]),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
@@ -128,17 +143,24 @@ export function ContactForm({
           productId: productId ?? undefined,
           variantId: variantId ?? undefined,
           company,
-          startedAt: startedAt.current,
+          elapsedMs: age(),
         }),
       });
 
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
+        requestId?: string;
         code?: string;
         issues?: string[];
       } | null;
 
-      if (response.ok && data?.ok) {
+      // Anti-spam responses also carry ok, but only saved requests have an ID.
+      if (
+        response.ok &&
+        data?.ok === true &&
+        typeof data.requestId === "string" &&
+        data.requestId.trim()
+      ) {
         setSuccess(true);
         setFormError(null);
         setFieldErrors({});
@@ -147,11 +169,12 @@ export function ContactForm({
         setPhone("");
         setMessage("");
         setCompany("");
-        startedAt.current = Date.now();
+        startedAt.current = performance.now();
         return;
       }
 
       setSuccess(false);
+      setCompany("");
       if (data?.code === "rate_limited") {
         setFormError(copy.rateLimited);
       } else if (data?.code === "invalid_input") {
@@ -172,6 +195,7 @@ export function ContactForm({
       setSuccess(false);
       setFormError(copy.unavailable);
     } finally {
+      pending.current = null;
       setSubmitting(false);
     }
   }
@@ -186,6 +210,7 @@ export function ContactForm({
       .filter(Boolean)
       .join(" ");
     return {
+      disabled: submitting,
       "aria-invalid": hasError || undefined,
       "aria-describedby": description || undefined,
     };

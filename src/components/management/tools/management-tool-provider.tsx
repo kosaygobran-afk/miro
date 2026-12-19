@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -152,7 +153,7 @@ export function ManagementToolProvider({
   const [toolStates, setToolStates] =
     useState<Record<ManagementToolId, ManagementToolState>>(defaultStates);
   const hydratedForRef = useRef<string | null>(null);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const previousLayout = useRef<typeof toolStates | null>(null);
 
   // Load persisted layout on mount and whenever the signed-in user changes.
   // Deferred a frame so it never runs synchronously during render, which keeps
@@ -169,24 +170,34 @@ export function ManagementToolProvider({
     return () => cancelAnimationFrame(frame);
   }, [userId]);
 
-  // Debounced persistence; never writes before the user's layout was loaded.
-  useEffect(() => {
-    if (hydratedForRef.current !== userId) return undefined;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    const snapshot = toolStates;
-    saveTimerRef.current = setTimeout(() => {
+  // Commit opens, closes and minimize/restore immediately. A navigation
+  // during the geometry debounce must not reopen a tool the user just closed.
+  useLayoutEffect(() => {
+    if (hydratedForRef.current !== userId) return;
+    const previous = previousLayout.current;
+    previousLayout.current = toolStates;
+    const save = () => {
       try {
         window.localStorage.setItem(
           TOOL_STORAGE_KEY_PREFIX + userId,
-          JSON.stringify(snapshot),
+          JSON.stringify(toolStates),
         );
       } catch {
-        // Storage may be unavailable (private mode); layout simply won't persist.
+        // The tools remain usable if browser storage is unavailable.
       }
-    }, 400);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
+    if (
+      MANAGEMENT_TOOLS.some(
+        (id) =>
+          previous?.[id].open !== toolStates[id].open ||
+          previous[id].minimized !== toolStates[id].minimized,
+      )
+    ) {
+      save();
+      return;
+    }
+    const timer = setTimeout(save, 400);
+    return () => clearTimeout(timer);
   }, [toolStates, userId]);
 
   const updateToolState = useCallback(

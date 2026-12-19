@@ -276,8 +276,8 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
         showToast(
           data.deactivated
             ? he
-              ? "הספק הושבת (יש הפניות במוצרים)"
-              : "Supplier deactivated (referenced by products)"
+              ? "הספק הושבת כדי לשמור על הקישורים לרשומות קיימות"
+              : "Supplier deactivated to preserve links to existing records"
             : he
               ? "הספק נמחק"
               : "Supplier deleted",
@@ -998,8 +998,8 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
           title={he ? "מחיקת ספק" : "Delete Supplier"}
           description={
             he
-              ? "האם אתם בטוחים שברצונכם למחוק ספק זה? ספקים עם הפניות במוצרים יושבתו במקום להימחק."
-              : "Are you sure you want to delete this supplier? Suppliers referenced by products will be deactivated instead of deleted."
+              ? "האם אתם בטוחים שברצונכם למחוק ספק זה? ספקים המקושרים למוצרים, ליחידות מלאי או להוצאות יושבתו במקום להימחק."
+              : "Are you sure you want to delete this supplier? Suppliers linked to products, inventory units or expenses will be deactivated instead of deleted."
           }
           confirmLabel={he ? "מחיקה" : "Delete"}
           cancelLabel={he ? "ביטול" : "Cancel"}

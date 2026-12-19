@@ -17,9 +17,12 @@ function load(file, imports = {}) {
   return exports;
 }
 const { getVariantImages } = load("src/lib/catalog/variant-media.ts");
-const { priceBeforeVat, resolvePrice } = load("src/lib/catalog/pricing.ts", {
-  "../commerce/money": load("src/lib/commerce/money.ts"),
-});
+const { priceBeforeVat, resolvePrice, formatPrice } = load(
+  "src/lib/catalog/pricing.ts",
+  {
+    "../commerce/money": load("src/lib/commerce/money.ts"),
+  },
+);
 
 test("the storefront derives net from the effective rate only", () => {
   assert.equal(priceBeforeVat(125, 25), 100);
@@ -134,4 +137,37 @@ test("website percentages round half an agora up with the same calculation as ch
       expected,
     );
   }
+});
+
+test("catalog labels preserve agorot in both languages", () => {
+  for (const locale of ["en", "he"]) {
+    assert.match(formatPrice(121.5, locale, "—"), /121\.50/);
+    assert.match(formatPrice(7.01, locale, "—"), /7\.01/);
+    assert.doesNotMatch(formatPrice(120, locale, "—"), /\.00/);
+  }
+});
+
+test("final price sets the payable amount and zero-value promotions stay unavailable", () => {
+  for (const [type, value, price] of [
+    ["final_price", 25.15, 25.15],
+    ["final_price", 120, 120],
+    ["fixed", 25.15, 74.85],
+    ["fixed", 100, null],
+    ["fixed", 101, null],
+  ]) {
+    const result = resolvePrice({
+      ...input,
+      publicPromotion: { type, value, compareAtPrice: null },
+    });
+    assert.equal(result.effectivePrice, price);
+    if (price === null || price >= 100)
+      assert.equal(result.compareAtPrice, null);
+  }
+  const result = resolvePrice({
+    ...input,
+    selectedVariantId: "c",
+    basePrice: 0.01,
+    publicPromotion: { type: "percent", value: 95, compareAtPrice: null },
+  });
+  assert.equal(result.effectivePrice, null);
 });

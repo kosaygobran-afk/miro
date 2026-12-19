@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getAuthContext } from "@/lib/auth";
+import { readAuthContext } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -15,6 +15,7 @@ import {
 } from "@/lib/catalog/product-options-cart-server";
 import { CommerceError, readCommerceJson } from "@/lib/commerce/http";
 import { getTrustedClientIp } from "@/lib/trusted-ingress";
+import { MIN_ENQUIRY_AGE_MS } from "@/lib/enquiry-timing";
 
 const SOURCE_VALUES = [
   "contact_page",
@@ -41,8 +42,9 @@ const enquirySchema = z
     variantId: z.string().uuid().optional(),
     // Honeypot: legitimate users never fill this hidden field.
     company: z.string().max(200).optional(),
-    // Time-trap: ms epoch set when the form was rendered.
+    // Older pages send a wall-clock timestamp instead of a duration.
     startedAt: z.number().int().positive().optional(),
+    elapsedMs: z.number().int().nonnegative().optional(),
     cart: z
       .array(checkoutCartItemSchema)
       .min(1)
@@ -50,6 +52,7 @@ const enquirySchema = z
       .optional(),
     fulfillment: z.enum(["delivery", "pickup"]).optional(),
     submissionId: z.uuid().optional(),
+    expectedOwner: z.uuid().nullable().optional(),
     shipping: shippingSchema.optional(),
   })
   .superRefine((data, context) => {
@@ -89,14 +92,14 @@ const enquirySchema = z
     }
   });
 
-const MIN_SUBMIT_MS = 2000;
-
 const failureCopy = {
   he: {
     invalid_input: "חלק מהפרטים חסרים או שגויים. נסו שוב.",
     rate_limited: "נשלחו יותר מדי פניות. נסו שוב בעוד דקה.",
     unavailable: "השליחה אינה זמינה כרגע. נסו שוב מאוחר יותר.",
     request_conflict: "פרטי הבקשה השתנו. נסו שוב עם הפרטים המעודכנים.",
+    checkout_account_changed:
+      "החשבון השתנה. רעננו את העמוד ובדקו את הסל לפני השליחה.",
     cart_changed: "המלאי או פרטי המוצר השתנו. עדכנו את הסל ונסו שוב.",
   },
   en: {
@@ -105,6 +108,8 @@ const failureCopy = {
     unavailable: "Submission is unavailable right now. Please try again later.",
     request_conflict:
       "The checkout reference belongs to different details. Review your request and try again.",
+    checkout_account_changed:
+      "Your account changed. Refresh this page and review your cart before submitting.",
     cart_changed:
       "A product or its stock changed. Refresh your cart and try again.",
   },
@@ -238,11 +243,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  // Time-trap: submissions faster than a human can type are dropped silently.
+  // Compare a duration when available. Device clocks can be ahead of the server.
+  const elapsedMs =
+    data.elapsedMs ??
+    (data.startedAt ? Date.now() - data.startedAt : undefined);
   if (
     data.source !== "checkout_page" &&
-    data.startedAt &&
-    Date.now() - data.startedAt < MIN_SUBMIT_MS
+    elapsedMs !== undefined &&
+    elapsedMs < MIN_ENQUIRY_AGE_MS
   ) {
     return NextResponse.json({ ok: true });
   }
@@ -255,11 +263,22 @@ export async function POST(request: NextRequest) {
       const hasSession = /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=/.test(
         request.headers.get("cookie") ?? "",
       );
-      const actor = hasSession ? await getAuthContext(supabase) : null;
-      if (hasSession && !actor)
+      const session = hasSession ? await readAuthContext(supabase) : null;
+      // Only an explicit guest checkout can proceed with an obsolete cookie.
+      // Older clients with a cookie still require a verified account.
+      if (
+        session?.kind === "unavailable" ||
+        (session?.kind === "anonymous" && data.expectedOwner === undefined)
+      )
         return failureResponse("unavailable", 503, locale);
+      const actor = session?.actor;
       if (actor && actor.status !== "active")
         return failureResponse("unavailable", 403, locale);
+      if (
+        data.expectedOwner !== undefined &&
+        data.expectedOwner !== (actor?.user.id ?? null)
+      )
+        return failureResponse("checkout_account_changed", 409, locale);
       const customerId =
         actor && (actor.role === "customer" || actor.role === "worker")
           ? actor.user.id

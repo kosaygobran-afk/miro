@@ -17,7 +17,7 @@ const optionalCartOfferSchema = z
   })
   .strict();
 
-export const checkoutCartItemSchema = z.object({
+export const cartItemSchema = z.object({
   productId: z.string().uuid(),
   variantId: z.string().uuid().nullable(),
   slug: z.string().min(1).max(200),
@@ -31,9 +31,22 @@ export const checkoutCartItemSchema = z.object({
     .regex(/^[A-Za-z0-9:_-]+$/)
     .optional(),
   optionalOffers: z.array(optionalCartOfferSchema).max(99).optional(),
-});
-
-export const cartItemSchema = checkoutCartItemSchema.extend({
   category: z.string().min(1).max(200),
   imageUrl: z.string().max(2000).nullable(),
 });
+
+// The server rebuilds display details and prices from the catalog. Accept older
+// carts that still send them, without needing those fields for submission.
+const checkoutOfferSchema = optionalCartOfferSchema
+  .pick({
+    id: true,
+    revision: true,
+    productId: true,
+    variantId: true,
+    slug: true,
+  })
+  .strip();
+
+export const checkoutCartItemSchema = cartItemSchema
+  .omit({ name: true, unitPrice: true, category: true, imageUrl: true })
+  .extend({ optionalOffers: z.array(checkoutOfferSchema).max(99).optional() });

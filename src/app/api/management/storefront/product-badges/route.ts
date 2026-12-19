@@ -1,28 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { productBadgeSchema, productBadgePatch } from "../_schemas";
 import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
 } from "@/app/api/management/_shared";
 import { revalidatePath } from "next/cache";
-
-const productBadgeSchema = z
-  .object({
-    id: z.string().uuid().optional(),
-    product_id: z.string().uuid(),
-    badge_type_id: z.string().uuid(),
-    priority: z.number().int().default(0),
-    scheduled_from: z.string().datetime().nullable().optional(),
-    scheduled_until: z.string().datetime().nullable().optional(),
-  })
-  .refine(
-    (data) =>
-      !data.scheduled_from ||
-      !data.scheduled_until ||
-      new Date(data.scheduled_from) < new Date(data.scheduled_until),
-    { message: "Scheduled end must be later than scheduled start" },
-  );
 
 async function revalidateStorefront() {
   revalidatePath("/he");
@@ -114,17 +97,7 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const parsed = productBadgeSchema
-    .partial()
-    .extend({ id: z.string().uuid() })
-    .refine(
-      (data) =>
-        !data.scheduled_from ||
-        !data.scheduled_until ||
-        new Date(data.scheduled_from) < new Date(data.scheduled_until),
-      { message: "Scheduled end must be later than scheduled start" },
-    )
-    .safeParse(body);
+  const parsed = productBadgePatch.safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
   }

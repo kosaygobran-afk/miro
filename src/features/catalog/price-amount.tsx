@@ -7,7 +7,8 @@ export function PriceAmount({
   locale: "he" | "en";
 }) {
   const number = new Intl.NumberFormat(locale === "he" ? "he-IL" : "en-IL", {
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(amount);
   return (
     <bdi className="sf-money" dir="ltr">

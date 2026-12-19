@@ -1,28 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { railItemSchema, railItemPatch, railMove } from "../_schemas";
 import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
 } from "@/app/api/management/_shared";
 import { revalidatePath } from "next/cache";
-
-const railItemSchema = z
-  .object({
-    id: z.string().uuid().optional(),
-    product_id: z.string().uuid(),
-    sort_order: z.number().int().default(0),
-    is_active: z.boolean().default(true),
-    scheduled_from: z.string().datetime().nullable().optional(),
-    scheduled_until: z.string().datetime().nullable().optional(),
-  })
-  .refine(
-    (data) =>
-      !data.scheduled_from ||
-      !data.scheduled_until ||
-      new Date(data.scheduled_from) < new Date(data.scheduled_until),
-    { message: "Scheduled end must be later than scheduled start" },
-  );
 
 async function revalidateStorefront() {
   revalidatePath("/he");
@@ -48,7 +31,8 @@ export async function GET(request: Request) {
       )
     `,
     )
-    .order("sort_order");
+    .order("sort_order")
+    .order("id");
 
   if (error) {
     return errorResponse("Unable to load storefront rail items");
@@ -99,17 +83,22 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const parsed = railItemSchema
-    .partial()
-    .extend({ id: z.string().uuid() })
-    .refine(
-      (data) =>
-        !data.scheduled_from ||
-        !data.scheduled_until ||
-        new Date(data.scheduled_from) < new Date(data.scheduled_until),
-      { message: "Scheduled end must be later than scheduled start" },
-    )
-    .safeParse(body);
+  if (body && typeof body === "object" && "order" in body) {
+    const move = railMove.safeParse(body);
+    if (!move.success) return errorResponse("Invalid move", 400);
+    const { data, error } = await auth.admin.rpc("move_storefront_rail_item", {
+      p_actor: auth.actor.user.id,
+      p_order: move.data.order,
+      p_first: move.data.first,
+    });
+    if (error?.code === "PT409")
+      return errorResponse("Rail order changed", 409);
+    if (error) return mapPostgresError(error);
+    if (data !== true) return errorResponse("Move unconfirmed", 503);
+    await revalidateStorefront();
+    return NextResponse.json({ ok: true });
+  }
+  const parsed = railItemPatch.safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
   }

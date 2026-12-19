@@ -29,6 +29,26 @@ export function cartLineId(item: CartItem) {
   return item.lineId ?? `${item.productId}:${item.variantId ?? "default"}`;
 }
 
+/** Keep even large configured carts within the enquiry endpoint's body limit. */
+export function checkoutRequestCart(items: CartItem[]) {
+  return items.map((item) => ({
+    productId: item.productId,
+    variantId: item.variantId,
+    slug: item.slug,
+    quantity: item.quantity,
+    lineId: cartLineId(item),
+    optionalOffers: item.optionalOffers?.map(
+      ({ id, revision, productId, variantId, slug }) => ({
+        id,
+        revision,
+        productId,
+        variantId,
+        slug,
+      }),
+    ),
+  }));
+}
+
 export function cartUnitTotal(item: CartItem) {
   return (
     (Math.round(item.unitPrice * 100) +

@@ -5,12 +5,17 @@ import {
   type ShoppingData,
   type ShoppingOperation,
 } from "./shopping-types";
-import { ACCOUNT_SESSION_REFRESH_EVENT } from "@/lib/account-session";
+import {
+  ACCOUNT_SESSION_REFRESH_EVENT,
+  ACCOUNT_PROFILE_REFRESH_EVENT,
+} from "@/lib/account-session";
 
 const CART_STORAGE_KEY = "miro-cart-v1";
 const WISHLIST_STORAGE_KEY = "miro-wishlist-v1";
 const GUEST_ID_KEY = "miro-guest-shopping-id";
 const SHOPPING_URL = "/api/account/shopping";
+const READ_RETRY_KEY = "miro-shopping-read-retry-at";
+const READ_RETRY_DELAY_MS = 30_000;
 const MAX_CART_QUANTITY = 99;
 
 type ShoppingSnapshot = ShoppingData & {
@@ -36,6 +41,7 @@ let reading = false;
 let writing = false;
 let initialized = false;
 let issue = false;
+let readRetryAt = 0;
 let generation = 0;
 let syncAccount = false;
 let listening = false;
@@ -136,6 +142,27 @@ function readGuest() {
     cart: readCart(parseLocal(CART_STORAGE_KEY)),
     wishlist: readWishlist(parseLocal(WISHLIST_STORAGE_KEY)),
   };
+}
+
+function restoreReadRetryAt() {
+  try {
+    const retryAt = Number(window.sessionStorage.getItem(READ_RETRY_KEY));
+    return Number.isFinite(retryAt)
+      ? Math.min(retryAt, Date.now() + READ_RETRY_DELAY_MS)
+      : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function setReadRetryAt(retryAt: number) {
+  readRetryAt = retryAt;
+  try {
+    if (retryAt) window.sessionStorage.setItem(READ_RETRY_KEY, String(retryAt));
+    else window.sessionStorage.removeItem(READ_RETRY_KEY);
+  } catch {
+    // In-memory cooldown still applies when browser storage is unavailable.
+  }
 }
 
 function pendingKey(owner: string) {
@@ -289,8 +316,23 @@ async function saveQueue() {
 }
 
 export async function refreshShopping() {
-  if (!syncAccount || reading || writing || queue.length || issue) return;
+  if (
+    !syncAccount ||
+    reading ||
+    writing ||
+    queue.length ||
+    readRetryAt > Date.now()
+  )
+    return;
   const epoch = generation;
+  // A focus refresh can finish after a newer POST drained the entire queue.
+  // Each successful save replaces confirmed with a new snapshot.
+  const beforeRead = confirmed;
+  const isCurrent = () =>
+    epoch === generation &&
+    beforeRead === confirmed &&
+    !queue.length &&
+    !writing;
   reading = true;
   try {
     const response = await fetch(SHOPPING_URL, {
@@ -300,8 +342,7 @@ export async function refreshShopping() {
     if (!response.ok) throw new Error("Shopping could not load");
     const result: { account: ShoppingAccount | null; data?: ShoppingData } =
       await response.json();
-    if (epoch !== generation) return;
-    if (queue.length || writing) return;
+    if (!isCurrent()) return;
     if (result.account === undefined)
       throw new Error("Invalid account response");
     confirmed = result.account ? responseData(result) : EMPTY_SHOPPING;
@@ -311,15 +352,18 @@ export async function refreshShopping() {
       enqueueImport();
       if (previousOwner !== account.id) queue.push(...readPending(account.id));
     }
+    if (readRetryAt) setReadRetryAt(0);
+    issue = false;
     initialized = true;
     publish();
     void saveQueue();
   } catch {
-    if (epoch === generation) {
+    if (isCurrent()) {
       // Keep browser-owned selections usable while the account read is down.
       // The next successful read still imports them through the normal queue.
       initialized = true;
       issue = true;
+      setReadRetryAt(Date.now() + READ_RETRY_DELAY_MS);
       publish();
     }
   } finally {
@@ -335,8 +379,9 @@ function resetAccount(discardPending: boolean) {
   if (discardPending) persistPending();
   account = null;
   confirmed = EMPTY_SHOPPING;
-  initialized = false;
-  issue = false;
+  if (discardPending && readRetryAt) setReadRetryAt(0);
+  issue = readRetryAt > Date.now();
+  initialized = issue;
   guest = readGuest();
   publish();
   void refreshShopping();
@@ -370,11 +415,15 @@ export function subscribeShopping(
     listening = true;
     syncAccount = enableAccount;
     guest = readGuest();
-    initialized = !syncAccount;
+    if (syncAccount) readRetryAt = restoreReadRetryAt();
+    issue = readRetryAt > Date.now();
+    initialized = !syncAccount || issue;
     window.addEventListener("storage", onStorage);
     window.addEventListener("focus", refreshShopping);
     window.addEventListener("pageshow", onPageShow);
     window.addEventListener(ACCOUNT_SESSION_REFRESH_EVENT, onAccountChange);
+    // Profile changes refresh checkout details without dropping queued cart edits.
+    window.addEventListener(ACCOUNT_PROFILE_REFRESH_EVENT, refreshShopping);
     // Publish after React attaches this subscription.
     queueMicrotask(() => {
       publish();
@@ -396,6 +445,8 @@ export function getServerShoppingSnapshot() {
 }
 
 export function retryShopping() {
+  if (reading || writing) return;
+  if (readRetryAt) setReadRetryAt(0);
   issue = false;
   publish();
   if (queue.length) void saveQueue();

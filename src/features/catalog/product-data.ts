@@ -29,11 +29,7 @@ export type PromoBadge = {
   iconName: string | null;
 };
 
-export type PublicPromotion = {
-  type: "percent" | "fixed";
-  value: number;
-  compareAtPrice: number | null;
-};
+export type PublicPromotion = import("@/lib/catalog/pricing").PublicPromotion;
 
 export interface Product {
   id: string;

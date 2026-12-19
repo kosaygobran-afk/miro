@@ -406,54 +406,46 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         (first, second) => first.sort_order - second.sort_order,
       );
       const currentIndex = ordered.findIndex((entry) => entry.id === item.id);
-      const target = ordered[currentIndex + delta];
-      if (!target) return;
+      if (currentIndex < 0 || !ordered[currentIndex + delta] || reordering)
+        return;
+      const first = Math.min(currentIndex, currentIndex + delta);
       try {
         setReordering(true);
-        const firstResponse = await fetch("/api/management/storefront/rail", {
+        const response = await fetch("/api/management/storefront/rail", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            id: item.id,
-            sort_order: target.sort_order,
+            order: ordered.map((entry) => entry.id),
+            first,
           }),
+          signal: AbortSignal.timeout(20000),
         });
-        if (!firstResponse.ok) throw new Error("reorder_failed");
-
-        const secondResponse = await fetch("/api/management/storefront/rail", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: target.id,
-            sort_order: item.sort_order,
-          }),
-        });
-        if (!secondResponse.ok) {
-          await fetch("/api/management/storefront/rail", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: item.id, sort_order: item.sort_order }),
-          });
+        if (!response.ok || (await response.json())?.ok !== true)
           throw new Error("reorder_failed");
-        }
+        [ordered[first], ordered[first + 1]] = [
+          ordered[first + 1],
+          ordered[first],
+        ];
+        const positions = new Map(
+          ordered.map((entry, index) => [entry.id, index]),
+        );
         setRailItems((prev) =>
           prev
-            .map((entry) =>
-              entry.id === item.id
-                ? { ...entry, sort_order: target.sort_order }
-                : entry.id === target.id
-                  ? { ...entry, sort_order: item.sort_order }
-                  : entry,
-            )
+            .map((entry) => ({
+              ...entry,
+              sort_order: positions.get(entry.id) ?? entry.sort_order,
+            }))
             .sort((a, b) => a.sort_order - b.sort_order),
         );
       } catch {
+        // A lost response can follow a committed move. Read back, never compensate blindly.
+        await load();
         showNotice("danger", copy[locale].saveFailed);
       } finally {
         setReordering(false);
       }
     },
-    [railItems, showNotice, locale],
+    [railItems, reordering, load, showNotice, locale],
   );
 
   const removeRailItem = useCallback(

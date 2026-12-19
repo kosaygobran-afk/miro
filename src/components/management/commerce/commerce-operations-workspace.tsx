@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { FormField, FormSection, useConfirmDialog } from "../ui";
-import { toAgorot } from "@/lib/commerce/money";
+import { parseMoneyInput } from "@/lib/commerce/money";
 import {
   ActionButton,
   CommercePage,
@@ -68,7 +68,6 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
   const title = he ? "ניהול קופה" : "Cash management";
   const active =
     rows.find((r) => r.status === "open" || r.state === "open") ?? null;
-  const currency = (v: string) => toAgorot(v.replace(/,/g, ""));
   const submit = async (action: string, payload: CommerceRow) => {
     setMessage("");
     const result = await runAction(action, payload);
@@ -190,7 +189,7 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                     disabled={saving || !opening}
                     onClick={() => {
                       try {
-                        const n = currency(opening);
+                        const n = parseMoneyInput(opening);
                         if (!Number.isSafeInteger(n) || n < 0)
                           throw new Error();
                         void submit("cash_open", {
@@ -299,7 +298,7 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                       disabled={saving || !movementAmount || !reason.trim()}
                       onClick={() => {
                         try {
-                          const n = currency(movementAmount);
+                          const n = parseMoneyInput(movementAmount);
                           if (!Number.isSafeInteger(n) || n <= 0)
                             throw new Error();
                           const fingerprint = `${read(active, "id")}:${kind}:${kind === "correction" ? correctionDirection : ""}:${n}:${reason.trim()}`;
@@ -367,7 +366,7 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                       disabled={saving || !counted}
                       onClick={() => {
                         try {
-                          const n = currency(counted);
+                          const n = parseMoneyInput(counted);
                           if (!Number.isSafeInteger(n) || n < 0)
                             throw new Error();
                           void submit("cash_close", {
@@ -696,7 +695,7 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
                 }
                 onClick={() => {
                   try {
-                    const cents = toAgorot(form.amount);
+                    const cents = parseMoneyInput(form.amount);
                     const date = new Date(form.next);
                     if (
                       !Number.isSafeInteger(cents) ||

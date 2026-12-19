@@ -5,10 +5,12 @@ import { refreshShopping } from "@/features/cart/shopping-store";
 import { useRouter } from "@/components/motion/use-motion-router";
 
 export function RemoveSavedButton({
+  owner,
   productId,
   locale,
   productName,
 }: {
+  owner: string;
   productId: string;
   locale: "he" | "en";
   productName: string;
@@ -47,13 +49,23 @@ export function RemoveSavedButton({
         `/api/account/saved-products?productId=${encodeURIComponent(productId)}`,
         {
           method: "DELETE",
+          headers: { "X-Account-Owner": owner },
           signal: AbortSignal.any([
             controller.signal,
             AbortSignal.timeout(15000),
           ]),
         },
       );
-      if (!response.ok) throw new Error();
+      if (response.status === 409) {
+        setMessage(
+          he
+            ? "החשבון השתנה. רעננו את העמוד לפני הסרה."
+            : "The account changed. Reload this page before removing items.",
+        );
+        return;
+      }
+      if (!response.ok || (await response.json())?.ok !== true)
+        throw new Error();
       if (pending.current !== controller) return;
       restoreFocus.current = wasFocused;
       setMessage(he ? "המוצר הוסר מרשימת המשאלות." : "Removed from wishlist.");

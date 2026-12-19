@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAuthContext } from "@/lib/auth";
+import { readAuthContext } from "@/lib/auth";
 import { CommerceError, readBoundedBody } from "@/lib/commerce/http";
 import { hasSameOrigin } from "@/lib/request-origin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -56,9 +56,10 @@ export async function GET() {
 
   try {
     const client = await createServerSupabaseClient();
-    const actor = await getAuthContext(client);
-    if (!actor) return respond({ error: "shopping_unavailable" }, 503);
-    if (actor.status !== "active") return respond({ account: null });
+    const { kind, actor } = await readAuthContext(client);
+    if (kind === "unavailable")
+      return respond({ error: "shopping_unavailable" }, 503);
+    if (actor?.status !== "active") return respond({ account: null });
     const { data, error } = await client.rpc("customer_shopping", {
       p_owner: actor.user.id,
     });
@@ -93,9 +94,10 @@ export async function POST(request: Request) {
     if (!(await hasAuthCookie()))
       return respond({ error: "unauthorized" }, 401);
     const client = await createServerSupabaseClient();
-    const actor = await getAuthContext(client);
-    if (!actor) return respond({ error: "shopping_unavailable" }, 503);
-    if (actor.status !== "active" || actor.user.id !== parsed.data.owner) {
+    const { kind, actor } = await readAuthContext(client);
+    if (kind === "unavailable")
+      return respond({ error: "shopping_unavailable" }, 503);
+    if (actor?.status !== "active" || actor.user.id !== parsed.data.owner) {
       return respond({ error: "unauthorized" }, 401);
     }
 

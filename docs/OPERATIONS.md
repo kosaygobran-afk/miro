@@ -1,5 +1,23 @@
 # Operations Plan
 
+## Functional review rollout — 2026-12-19
+
+See the [functional review](FUNCTIONAL_REVIEW_2026-12-19.md) for coverage and open work. Rehearse all four new migrations on a restored staging database in filename order before deploying the matching routes.
+
+- `20261218010000_expense_transitions.sql` wraps the existing commerce writer. Submit, approval and void actions require the saved revision. Reconcile a lost payment response with the original payment key. A posted payment blocks voiding an expense.
+- Apply the service and supplier changes below next.
+- `20261219010000_storefront_rail_move.sql` installs the service-only rail move. The manager sends the displayed IDs in order and the zero-based index of the first item in the adjacent pair. The database checks the list under lock, normalizes positions and audits one move. A stale list returns a conflict. Reload before trying another move. The editor accepts a maximum of 1,000 entries in this request.
+
+For local checks, use `ENQUIRY_REVIEW=1 python3 scripts/verify-commerce-integration.py` for contact intake and `COMMERCE_FUNCTIONAL=1 python3 scripts/verify-commerce-integration.py` for the shorter bilingual commerce run. The latter checks 1440px Dark and 390px Medium while retaining the business actions. The default runner retains the broader layout matrix. Both modes use temporary PostgreSQL and loopback test services.
+
+## Services and supplier changes — 2026-12-18
+
+Release operations must apply `20261218020000_service_editor_writes.sql` and `20261218030000_supplier_removal.sql` before deploying the corresponding management routes. Both migrations add functions and leave existing data and the legacy slug-based service import intact. Run `npm run test:database` first. After rollout, use disposable staging records for these checks.
+
+- Create a service, then try its slug again. Expect a conflict and verify the original text remains. Clear one description, deactivate, reactivate and move the service. Reload both languages. Confirm the order persists and that an unrelated content section survives. The editor uses `save_managed_service` and `reorder_managed_services` with the signed-in manager's session. Reordering and its audit records commit together.
+- Toggle a supplier with a currency other than ILS and check that the currency stays unchanged. Delete an unused test supplier and one linked to a product, variant, serial unit or expense. The service-only `remove_managed_supplier` records an audit event and deactivates linked suppliers to preserve the original references. Only unused suppliers are deleted.
+- If a write loses its confirmation, reload the affected records and check the audit history before retrying. Release operations should confirm the new functions are visible to the API before investigating a failed save.
+
 ## Worker accounts and pricing — 2026-11-25
 
 A worker is a customer account with a separate catalog role. It uses the same account page, shopping selections and preview checkout as a customer. The former `/[locale]/worker` URL redirects to the account page. Workers have no management permissions and cannot see or update requests belonging to other customers, including requests historically assigned to them. Management retains historical assignments, can clear or reassign them to an active admin or CEO, and cannot create new worker assignments. Product editing → Pricing contains the existing worker role-specific fixed price; the selected variant's explicit price remains authoritative over the role price, and existing public percentage promotions apply to their eligible catalog audience. A worker-only percentage rule is not currently configured here; do not describe public promotions as worker-only.
@@ -123,11 +141,11 @@ Release operations applies the five settings migrations from `20261125050000` th
 
 ## Enquiry endpoint (/api/enquiries)
 
-- Public enquiry intake for the storefront contact form (`src/app/api/enquiries/route.ts`). Accepts localized POSTs with `name`, `email`, `phone`, `message`, optional `product`/`variant` context, plus a `company` honeypot field and a `startedAt` time trap.
-- Responses use the `{ ok: boolean, code?, message? }` envelope: `invalid_input` (400, with field `issues`), `unavailable` (403 non-same-origin or 503 misconfiguration), `rate_limited` (429). Honeypot/time-trap bot submissions receive a fake `{ ok: true }` and write nothing.
-- Rate limit: 5 POSTs per minute per client IP, enforced in memory per server instance. On multi-instance/serverless deployments this limiter is not global; add an edge-level limit (Vercel WAF / Supabase edge) if abuse appears.
-- Inserts land in `service_requests` with `status='new'` (a fail-closed DB trigger re-forces that status); they surface in the admin Requests page. DB-side length caps mirror the zod limits.
-- Manual verification: `curl -X POST http://127.0.0.1:3000/en/api/enquiries -H 'content-type: application/json' -H "origin: http://127.0.0.1:3000" -d '{"name":"Test","email":"t@example.com","phone":"+972500000000","message":"Hello there","startedAt":0}'` (expect `invalid_input` for the instant time trap; use a real form submission for a full happy path). Automated coverage: `npx playwright test tests/enquiry.spec.ts` (4 API-level tests run without browsers; the 2 browser tests need Playwright Chromium).
+- Public enquiry intake for the storefront contact form (`src/app/api/enquiries/route.ts`). Accepts localized POSTs with `name`, `email`, `phone`, `message`, optional `productId` and `variantId`, a `company` honeypot and an `elapsedMs` time check. Older pages may still send `startedAt`.
+- The contact form waits for a minimum page age of two seconds using a monotonic clock. Only a successful response with a nonempty `requestId` clears the draft. Honeypot and early submissions receive `{ ok: true }` without a reference and create no record. Validation returns 400, origin failures 403, throttling 429 and dependency failures 503.
+- The database checks five submissions per minute and 30 per hour for the trusted client IP. Local and self-hosted requests share the unknown bucket without a supported ingress.
+- The database records each accepted contact submission in `service_requests` with `status='new'` and a matching audit event. Managers can find it in Requests.
+- The isolated enquiry run above checks a real local insert and matching audit event, failure recovery, validation, throttling and bilingual browser behavior. The browser uses the unprefixed `/api/enquiries` route.
 - Privacy: enquiries store personal contact details; include them and their retention in the privacy review before launch (see LEGAL_CHECKLIST_IL.md).
 
 ## Local verification without credentials

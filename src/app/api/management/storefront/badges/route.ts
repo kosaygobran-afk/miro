@@ -1,31 +1,11 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
+import { badgeTypeSchema, badgeTypePatch } from "../_schemas";
 import {
   withManagementAuth,
   errorResponse,
   mapPostgresError,
 } from "@/app/api/management/_shared";
 import { revalidatePath } from "next/cache";
-
-const badgeTypeSchema = z.object({
-  id: z.string().uuid().optional(),
-  key: z
-    .string()
-    .min(1)
-    .max(50)
-    .regex(/^[a-z_]+$/),
-  label_he: z.string().min(1).max(40),
-  label_en: z.string().min(1).max(40),
-  shape: z.enum(["tag", "burst", "ticket", "ribbon", "hex"]).default("tag"),
-  tone: z.enum(["sale", "best", "new", "hot", "limited"]).default("sale"),
-  icon_name: z
-    .string()
-    .regex(/^[a-z_-]+$/)
-    .nullable()
-    .optional(),
-  sort_order: z.number().int().default(0),
-  is_active: z.boolean().default(true),
-});
 
 async function revalidateStorefront() {
   revalidatePath("/he");
@@ -92,10 +72,7 @@ export async function PATCH(request: Request) {
   if (!auth.ok) return auth.response;
 
   const body = await request.json().catch(() => null);
-  const parsed = badgeTypeSchema
-    .partial()
-    .extend({ id: z.string().uuid() })
-    .safeParse(body);
+  const parsed = badgeTypePatch.safeParse(body);
   if (!parsed.success) {
     return errorResponse("Invalid input", 400, parsed.error.flatten());
   }
