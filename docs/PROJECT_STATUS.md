@@ -1,5 +1,12 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Production release of 0.2.0 — 2026-12-19
+
+- Verified that GitHub branch `0.2.0` contained all three release commits through `c7387db`. Its Vercel deployment was a preview. Fast-forwarded `main` from `d2cceee` to the same commit and verified the [successful Vercel production deployment](https://vercel.com/kosaygobran-afks-projects/miro/8dNCvpDCjbQczA5sxinzZ9FCTyZE) through GitHub. The live recovery page served the updated client code.
+- The project CLI's `supabase migration list --linked` matched all 93 local SQL versions one for one. `supabase db push --linked --include-all --skip-vault --dry-run` reported zero pending. No additional database writes were needed.
+- On [the public site](https://miro-one-omega.vercel.app/en), `playwright test tests/smoke.spec.ts --project=chromium --workers=1` passed 13/13. Both signed-out POS routes led to the matching localized login. Health returned HTTP 200 with database connectivity. Commerce configuration and official issuance remained disabled.
+- The first CI run flagged Markdown table spacing in the POS report. Applied Prettier to that file and included this handoff in a documentation-only follow-up. Release operations still owns authenticated cashier checks. QA, privacy, provider and accountant approvals described below remain open. No customer or payment transaction was submitted during deployment verification.
+
 ## POS phone, tablet and desktop review — 2026-12-19
 
 - [Cashier findings and verification](POS_SYSTEM.md#cashier-review--2026-12-19) cover a single POS toolbar, corrected window restore, easier access to products in landscape, a mobile payment shortcut and keyboard positioning. The cashier can choose the second payment method, enter decimal commas or dots and see the exact cash shortage. Removing the last product clears its payment allocations. Pending sales reopen for reconciliation.
