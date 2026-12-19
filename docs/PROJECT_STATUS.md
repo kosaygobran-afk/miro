@@ -1,5 +1,17 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Remaining Supabase migrations applied — 2026-12-19
+
+- Applied the remaining 17 repository migrations to the linked MIRO Supabase project, in version order. The full ledger now records 93 migrations and a linked dry run reports zero pending.
+- The first rollback rehearsal found an older row-level catalog signal on `tax_rates`. Updated `20261125070000_public_storefront_vat_rate.sql` to replace it with the intended statement-level trigger in the same transaction. The second rehearsal and `npm run test:database` passed, including 93 migrations and 50 SQL test files.
+- Verified that the active production app uses the server-side rate limiter before applying the grant change. After `supabase db push --linked --include-all --skip-vault --yes`, the linked query confirmed the new trigger and the paused mock payment publication. The public health endpoint reported a healthy database and disabled official issuance. Release operations owns application deployment and authenticated smoke checks. Finance, legal and QA retain payment, privacy and accessibility acceptance.
+
+## Functional review migrations applied — 2026-12-19
+
+- Applied `20261218010000_expense_transitions.sql`, `20261218020000_service_editor_writes.sql`, `20261218030000_supplier_removal.sql` and `20261219010000_storefront_rail_move.sql` to the linked MIRO Supabase project for release `0.2.0`. The isolated migration directory contained the applied history and these four files.
+- Passed the scoped `supabase db push --linked --skip-vault --dry-run` and a linked DDL rehearsal that ended in rollback. The scoped `supabase db push --linked --skip-vault --yes` applied all four files. The postflight `supabase migration list --linked` recorded all four versions, and `supabase db query --linked` confirmed all five expected function signatures. Seventeen unrelated migrations remain pending.
+- Release operations owns deployment and end-to-end API verification of the matching app. The migration and verification queries wrote no application records. Finance and QA retain provider, privacy and accessibility acceptance.
+
 ## Website logic and backend review — 2026-12-19
 
 - [Functional review and rollout](FUNCTIONAL_REVIEW_2026-12-19.md) covers the release branch `0.2.0`. Kept the shopping recovery changes below and extended them to protect recent saves, explicit guest checkout and account changes across tabs. Fixed missing contact confirmations, logout and password reset retries, catalog pricing and visibility, merchandising edits, request filters, service and supplier operations, expenses, report paging, money entry and floating POS persistence.
