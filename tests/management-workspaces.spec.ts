@@ -545,6 +545,7 @@ test("request status tabs clear incompatible stale filtering and recover a lost 
 }) => {
   await signInAsFixtureAccount(page, baseURL!, "admin");
   let removed = false;
+  await page.clock.install();
   await page.route("**/api/management/requests?*", async (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("status") !== "closed") return route.continue();
@@ -568,8 +569,15 @@ test("request status tabs clear incompatible stale filtering and recover a lost 
   expect(new URL((await closed).url()).searchParams.has("stale")).toBe(false);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText("26 requests · 2 of 2")).toBeVisible();
+  const refresh = page.getByRole("button", { name: "Refresh queue" });
+  await expect(refresh).toBeEnabled();
+  // An unchanged query must not send the operator back to the first page.
+  await page.getByRole("searchbox", { name: "Search requests" }).fill(" ");
+  await page.clock.fastForward(500);
+  await expect(refresh).toBeEnabled();
+  await expect(page.getByText("26 requests · 2 of 2")).toBeVisible();
   removed = true;
-  await page.getByRole("button", { name: "Refresh queue" }).click();
+  await refresh.click();
   await expect(page.getByText("25 requests · 1 of 1")).toBeVisible();
   await expect(page.getByRole("table")).toContainText("Sender 3");
   await page.unrouteAll({ behavior: "wait" });

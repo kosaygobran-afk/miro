@@ -269,14 +269,16 @@ export function RequestsQueue({
 
   const [selected, setSelected] = useState<ServiceRequestRow | null>(null);
 
-  // Debounce the free-text search into the request params.
+  // A mount or whitespace-only edit must not reset a page selected meanwhile.
   useEffect(() => {
+    const nextQuery = searchInput.trim();
+    if (nextQuery === q) return;
     const handle = setTimeout(() => {
-      setQ(searchInput.trim());
+      setQ(nextQuery);
       setOffset(0);
     }, 400);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, q]);
 
   // A fetch key doubles as the loading signal: while the resolved key lags
   // the current one, the queue is (re)loading — no setState in the effect body.
@@ -426,6 +428,7 @@ export function RequestsQueue({
     setLocaleFilter("");
     setProductOption(null);
     setSearchInput("");
+    setQ("");
     setDateRange(null);
     setOffset(0);
   };

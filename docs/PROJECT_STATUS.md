@@ -1,5 +1,10 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Request queue pagination during release verification — 2026-12-19
+
+- The first production CI run lost the second request page. An initial 400 ms search timer could undo a recent page selection even when the normalized query was unchanged. The queue now schedules a reset only for changed searches. Clearing all filters clears the applied search immediately.
+- Extended the request status test to advance the browser clock after a whitespace-only edit. It reproduced the reset on the prior source. In an isolated Next.js app with synthetic accounts, `playwright test --config=playwright.recovery.config.ts tests/management-workspaces.spec.ts -g "request status tabs" --repeat-each=3` passed three times after the fix. `npm run typecheck`, scoped ESLint and Prettier passed. No new migration or change to customer data access. The production acceptance items below remain open.
+
 ## Production release of 0.2.0 — 2026-12-19
 
 - Verified that GitHub branch `0.2.0` contained all three release commits through `c7387db`. Its Vercel deployment was a preview. Fast-forwarded `main` from `d2cceee` to the same commit and verified the [successful Vercel production deployment](https://vercel.com/kosaygobran-afks-projects/miro/8dNCvpDCjbQczA5sxinzZ9FCTyZE) through GitHub. The live recovery page served the updated client code.
