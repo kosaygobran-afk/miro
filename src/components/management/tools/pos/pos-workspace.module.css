@@ -1,4 +1,5 @@
 .shell {
+  position: relative;
   --pos-accent: var(--primary);
   display: flex;
   flex-direction: column;
@@ -7,11 +8,11 @@
   min-width: 0;
   color: var(--foreground);
   background: var(--background);
-  container-type: inline-size;
+  container-type: size;
 }
 .shell button,
 .shell input {
-  font: inherit;
+  font-family: inherit;
 }
 .shell button {
   cursor: pointer;
@@ -28,7 +29,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
+  padding: 8px 12px;
+  user-select: none;
+  touch-action: none;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--surface);
   flex-shrink: 0;
@@ -101,7 +104,7 @@
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(290px, 0.85fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(315px, 0.92fr) minmax(0, 1.6fr);
   min-height: 0;
   overflow: hidden;
 }
@@ -125,7 +128,7 @@
   flex-direction: column;
 }
 .searchToolbar {
-  padding: 16px;
+  padding: 12px 16px;
   background: var(--surface);
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
@@ -157,11 +160,12 @@
   pointer-events: none;
   color: var(--muted-foreground);
 }
-.search input {
+.shell .search input {
   width: 100%;
   min-width: 0;
   height: 48px;
-  padding: 0 48px;
+  padding-inline: 42px !important;
+  font-size: 16px;
   border-radius: 13px;
   border: 1px solid var(--border-control);
   background: var(--surface-muted);
@@ -187,7 +191,7 @@
 .categories {
   display: flex;
   gap: 8px;
-  padding: 12px 16px;
+  padding: 8px 16px;
   overflow: auto;
   flex-shrink: 0;
   border-bottom: 1px solid var(--border-subtle);
@@ -252,7 +256,8 @@
   display: grid;
   place-items: center;
   position: relative;
-  aspect-ratio: 1.4;
+  aspect-ratio: 1.65;
+  max-height: 126px;
   width: 100%;
   background: var(--surface-muted);
   overflow: hidden;
@@ -329,7 +334,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 16px;
+  padding: 6px 14px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .cartHeader h3 {
@@ -398,7 +403,7 @@
   display: none;
   flex-shrink: 0;
   border-top: 1px solid var(--border-subtle);
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   background: var(--surface);
   align-items: center;
   gap: 12px;
@@ -435,6 +440,8 @@
   font-size: 13px;
   line-height: 1.5;
   flex-shrink: 0;
+  max-height: 18cqh;
+  overflow: auto;
 }
 .alerts p {
   margin: 0;
@@ -567,31 +574,37 @@
   .brand h2 {
     font-size: 14px;
   }
-  .brand small {
-    font-size: 10px;
-  }
   .brandIcon {
+    display: none;
     width: 36px;
     height: 36px;
     border-radius: 10px;
+  }
+  .sectionLabel,
+  .hint:first-of-type {
+    display: none;
   }
   .status span {
     display: none;
   }
   .searchToolbar {
-    padding: 12px;
+    padding: 9px 12px;
   }
   .categories {
-    padding: 10px 12px;
+    padding: 7px 12px;
   }
   .catalogScroll {
     padding: 12px;
   }
   .productGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(min(100%, max(135px, 30%)), 1fr)
+    );
     gap: 10px;
   }
   .productInfo {
+    gap: 3px;
     padding: 9px;
   }
   .productPrice {
@@ -620,8 +633,11 @@
   .status {
     display: none;
   }
-  .brand small {
+  .brand h2 > :first-child {
     display: none;
+  }
+  .brandIcon {
+    display: grid;
   }
   .productName {
     font-size: 12px;
@@ -655,4 +671,160 @@
 .brandIcon {
   background: var(--surface-muted);
   padding: 3px;
+}
+
+.hint:empty {
+  display: none;
+}
+.productPrice,
+.mobileTotal,
+.hubTile,
+.cartFooter {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.productInfo {
+  min-width: 0;
+  width: 100%;
+}
+.mobileBar button {
+  flex: 1 0 auto;
+}
+.mobileBar[data-view="cart"] button:not(.paymentJump) {
+  background: var(--surface-muted);
+  border-color: var(--border-control);
+  color: var(--foreground);
+}
+.shell .cartPane :is(input, select) {
+  font-size: 16px;
+  min-width: 0;
+  max-width: 100%;
+}
+.shell .cartPane button {
+  min-height: 44px;
+}
+.shell .cartPane button:has(> svg:only-child) {
+  min-width: 44px;
+}
+.shell .cartPane button[aria-pressed="true"] {
+  opacity: 1;
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+.cartPane {
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+}
+.cartFooter {
+  padding-top: 4px;
+}
+@container (max-width:440px) {
+  .brand {
+    --brand-width: 76px;
+    gap: 4px;
+  }
+  .topbar {
+    padding: 5px 8px;
+    gap: 4px;
+  }
+  .topActions {
+    gap: 4px;
+  }
+  .status {
+    padding: 0;
+  }
+  .hubStats {
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .hubStat {
+    flex: 1;
+    min-width: 0;
+    padding: 10px;
+    overflow-wrap: anywhere;
+  }
+  .hubStat strong {
+    font-size: 18px;
+  }
+  .hubTile {
+    min-height: 0;
+    padding: 12px;
+    gap: 10px;
+  }
+  .tileIcon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .tileIcon svg {
+    width: 23px;
+    height: 23px;
+  }
+}
+@container (max-height:520px) {
+  .topbar {
+    padding-block: 4px;
+  }
+  .catalog {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .catalogScroll {
+    flex: none;
+    overflow: visible;
+    padding: 8px;
+  }
+  .searchToolbar {
+    padding: 6px 9px;
+  }
+  .sectionLabel,
+  .hint:first-of-type {
+    display: none;
+  }
+  .categories {
+    padding: 6px 9px;
+  }
+  .productGrid {
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  }
+  .productImage {
+    max-height: 72px;
+  }
+  .productInfo {
+    padding: 7px;
+    gap: 2px;
+  }
+  .productPrice {
+    padding-top: 2px;
+  }
+  .mobileBar {
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  }
+  .mobileBar button {
+    min-height: 44px;
+  }
+}
+
+.mobileBar[data-view="cart"] {
+  gap: 8px;
+}
+.mobileBar[data-view="cart"] button {
+  padding-inline: 8px;
+  font-size: 14px;
+}
+@container (max-width:360px) {
+  .mobileBar[data-view="cart"] button svg {
+    display: none;
+  }
+}
+
+@container (max-height:420px) {
+  .cartPane:has(input:focus) .cartFooter {
+    padding-bottom: max(16px, 55cqh);
+  }
+  .cartPane input {
+    scroll-margin-block-start: 6px;
+  }
 }

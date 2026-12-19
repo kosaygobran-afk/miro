@@ -175,7 +175,13 @@ export function validatePaymentTotal(
   try {
     return (
       payments.length > 0 &&
-      payments.every((payment) => toAgorot(payment.amount) > 0) &&
+      payments.every(
+        (payment) =>
+          toAgorot(payment.amount) > 0 &&
+          (payment.method !== "cash" ||
+            payment.cashReceived === undefined ||
+            toAgorot(payment.cashReceived) >= toAgorot(payment.amount)),
+      ) &&
       sumAgorot(payments.map((payment) => toAgorot(payment.amount))) ===
         toAgorot(total)
     );

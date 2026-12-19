@@ -62,11 +62,11 @@ export function PosCustomerSheet({
       setSearchError("");
       try {
         const response = await fetch(
-          `/api/management/customers?q=${encodeURIComponent(searchQuery.trim())}&limit=20&activeOnly=true`,
+          `/api/management/users?q=${encodeURIComponent(searchQuery.trim())}&limit=20&status=active`,
           { cache: "no-store", signal: controller.signal },
         );
         const data = await response.json().catch(() => null);
-        if (!response.ok || !Array.isArray(data?.customers))
+        if (!response.ok || !Array.isArray(data?.users))
           throw new Error(
             typeof data?.error === "string"
               ? data.error
@@ -75,7 +75,7 @@ export function PosCustomerSheet({
                 : "Customer search failed",
           );
         if (controller.signal.aborted || request !== requestRef.current) return;
-        setAccounts(data.customers);
+        setAccounts(data.users);
       } catch (error) {
         if (controller.signal.aborted || request !== requestRef.current) return;
         setAccounts([]);
@@ -165,13 +165,17 @@ export function PosCustomerSheet({
               id={searchId}
               type="search"
               value={searchQuery}
-              maxLength={200}
-              onChange={(event) => setSearchQuery(event.target.value)}
+              maxLength={100}
+              onChange={(event) => {
+                setAccounts([]);
+                setLoading(true);
+                setSearchQuery(event.target.value);
+              }}
               placeholder={t({
                 he: "שם, אימייל או טלפון",
                 en: "Name, email or phone",
               })}
-              className="h-11 w-full rounded-xl border border-border-control bg-surface-muted ps-10 pe-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              className="h-11 w-full rounded-xl border border-border-control bg-surface-muted ps-10! pe-3 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               autoComplete="off"
             />
           </div>

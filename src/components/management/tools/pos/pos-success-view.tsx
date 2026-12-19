@@ -25,7 +25,7 @@ export function PosSuccessView({
   return (
     <div
       className={cn(
-        "fixed bottom-4 right-4 left-4 md:right-4 md:left-auto md:bottom-4 md:top-auto",
+        "absolute top-16 inset-x-3 mx-auto",
         "z-50 animate-slide-up",
         "max-w-md",
       )}

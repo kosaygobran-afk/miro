@@ -379,3 +379,13 @@ test("overdue manual-only partial sales resume while provider/unknown or pre-exp
     false,
   );
 });
+
+test("cash received must cover its own allocation in a split payment", () => {
+  const card = { ...payment(40.75), method: "credit_card" };
+  const valid = (cashReceived) =>
+    utils.validatePaymentTotal([{ ...payment(18.25), cashReceived }, card], 59);
+  assert.equal(valid(18.24), false);
+  assert.equal(valid(18.25), true);
+  assert.equal(valid(20), true);
+  assert.equal(valid(18.251), false);
+});

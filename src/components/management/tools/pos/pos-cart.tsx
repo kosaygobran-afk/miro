@@ -51,6 +51,12 @@ export function PosCart(props: PosCartProps) {
       (!locked &&
         totals.total > 0 &&
         validLines.length > 0 &&
+        validLines.every(
+          (line) =>
+            !line.variant ||
+            line.product?.tracking_mode === "none" ||
+            line.quantity <= line.variant.stock_qty,
+        ) &&
         validatePaymentTotal(payments, totals.total)));
   return (
     <div className={styles.cart}>
@@ -102,45 +108,49 @@ export function PosCart(props: PosCartProps) {
           onOpenSheet={props.onOpenCustomer}
           disabled={saving || locked}
         />
-        <PosPaymentPanel
-          locale={locale}
-          payments={payments}
-          onChange={props.onPaymentChange}
-          total={totals.total}
-          paid={totals.paid}
-          remaining={totals.remaining}
-          gatewayCapabilities={props.gatewayCapabilities}
-          disabled={saving || locked}
-        />
-        <button
-          type="button"
-          onClick={() => void props.onRecordSale()}
-          disabled={!canRecord}
-          className={styles.primaryButton}
-          aria-busy={saving}
-        >
-          <ClipboardCheck size={20} aria-hidden="true" />
-          {saving
-            ? he
-              ? "בודק ושומר…"
-              : "Checking & saving…"
-            : pendingIntentId
-              ? he
-                ? "בדיקה / השלמת מכירה ממתינה"
-                : "Check / finish pending sale"
-              : he
-                ? "השלמת המכירה"
-                : "Complete sale"}
-        </button>
-        {pendingIntentId && (
-          <button
-            type="button"
-            className={styles.more}
-            disabled={saving}
-            onClick={() => void props.onCancelPending()}
-          >
-            {he ? "ביטול מכירה שלא שולמה" : "Cancel unpaid sale"}
-          </button>
+        {(validLines.length > 0 || pendingIntentId) && (
+          <>
+            <PosPaymentPanel
+              locale={locale}
+              payments={payments}
+              onChange={props.onPaymentChange}
+              total={totals.total}
+              paid={totals.paid}
+              remaining={totals.remaining}
+              gatewayCapabilities={props.gatewayCapabilities}
+              disabled={saving || locked}
+            />
+            <button
+              type="button"
+              onClick={() => void props.onRecordSale()}
+              disabled={!canRecord}
+              className={styles.primaryButton}
+              aria-busy={saving}
+            >
+              <ClipboardCheck size={20} aria-hidden="true" />
+              {saving
+                ? he
+                  ? "בודק ושומר…"
+                  : "Checking & saving…"
+                : pendingIntentId
+                  ? he
+                    ? "בדיקה / השלמת מכירה ממתינה"
+                    : "Check / finish pending sale"
+                  : he
+                    ? "השלמת המכירה"
+                    : "Complete sale"}
+            </button>
+            {pendingIntentId && (
+              <button
+                type="button"
+                className={styles.more}
+                disabled={saving}
+                onClick={() => void props.onCancelPending()}
+              >
+                {he ? "ביטול מכירה שלא שולמה" : "Cancel unpaid sale"}
+              </button>
+            )}
+          </>
         )}
       </div>
       <ConfirmationDialog

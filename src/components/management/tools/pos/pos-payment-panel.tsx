@@ -1,18 +1,17 @@
 "use client";
 
-import { useId } from "react";
+import { useId, useState } from "react";
 import {
   Banknote,
   CreditCard,
   Smartphone,
   Landmark,
   Check,
-  Plus,
   Trash2,
   Coins,
 } from "lucide-react";
 import { cn, formatPrice, generateIdempotencyKey } from "./pos-utils";
-import { toAgorot, sumAgorot } from "@/lib/commerce/money";
+import { toAgorot, sumAgorot, parseMoneyInput } from "@/lib/commerce/money";
 import type { PosPayment, PosGatewayCapabilities } from "./pos-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -32,6 +31,49 @@ const PAYMENT_METHODS = [
   { id: "check", icon: Check, label: { he: "המחאה", en: "Check" } },
   { id: "other", icon: Coins, label: { he: "אחר", en: "Other" } },
 ] as const;
+
+// Keep the decimal separator and trailing zeroes while the cashier types.
+// Only representable agorot can enter the shared draft.
+function TenderAmount({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: number;
+  onChange: (amount: number) => void;
+  invalid?: boolean;
+}) {
+  const [edit, setEdit] = useState<{ text: string; amount: number } | null>(
+    null,
+  );
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      value={edit?.amount === value ? edit.text : String(value)}
+      aria-invalid={invalid || undefined}
+      onFocus={(event) => event.currentTarget.select()}
+      onBlur={() => setEdit(null)}
+      onChange={(event) => {
+        const text = event.target.value;
+        if (!/^\d*(?:[.,]\d{0,2})?$/.test(text)) return;
+        try {
+          const normalized = text
+            .replace(/^([.,])/, "0$1")
+            .replace(/[.,]$/, "");
+          const amount = normalized ? parseMoneyInput(normalized) / 100 : 0;
+          setEdit({ text, amount });
+          onChange(amount);
+        } catch {
+          // Retain the previous value for amounts outside the supported range.
+        }
+      }}
+      dir="ltr"
+      className="mt-1 h-11 w-full rounded-lg border border-border-control bg-surface-muted px-3 font-mono text-base text-foreground focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+    />
+  );
+}
 
 interface PosPaymentPanelProps {
   locale: Locale;
@@ -67,7 +109,12 @@ export function PosPaymentPanel({
         payment.id === id ? { ...payment, ...patch } : payment,
       ),
     );
-  const add = (method: PosPayment["method"]) => {
+  const emptyAllocation =
+    payments.length === 1 &&
+    payments[0].amount === 0 &&
+    !payments[0].reference &&
+    payments[0].cashReceived === undefined;
+  const add = (method: PosPayment["method"], split = false) => {
     if (disabled || payments.length >= 6) return;
     const payment: PosPayment = {
       id: generateIdempotencyKey(),
@@ -77,7 +124,7 @@ export function PosPaymentPanel({
       installments: 1,
       reference: "",
     };
-    if (payments.length === 1 && payments[0].amount === 0) onChange([payment]);
+    if (!split && emptyAllocation) onChange([payment]);
     else onChange([...payments, payment]);
   };
   const fill = (payment: PosPayment) => {
@@ -90,24 +137,14 @@ export function PosPaymentPanel({
       /* invalid draft remains visible for correction */
     }
   };
-  const changeMoney = (
-    payment: PosPayment,
-    field: "amount" | "cashReceived",
-    value: string,
-  ) => {
-    if (!/^\d*(?:\.\d{0,2})?$/.test(value)) return;
-    const amount = Number(value || 0);
-    try {
-      toAgorot(amount);
-      update(payment.id, { [field]: amount });
-    } catch {
-      /* Unsupported amounts never enter shared cart state. */
-    }
-  };
-
   return (
     <section className="space-y-3" aria-labelledby={headingId}>
-      <h3 id={headingId} className="text-sm font-semibold text-foreground">
+      <h3
+        data-pos-payment-heading
+        tabIndex={-1}
+        id={headingId}
+        className="text-sm font-semibold text-foreground"
+      >
         {t({ he: "תשלום", en: "Payment" })}
       </h3>
       <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface-muted p-3">
@@ -145,7 +182,9 @@ export function PosPaymentPanel({
         aria-describedby={helpId}
       >
         {PAYMENT_METHODS.map(({ id, icon: Icon, label }) => {
-          const selected = payments.some((payment) => payment.method === id);
+          const selected =
+            !emptyAllocation &&
+            payments.some((payment) => payment.method === id);
           return (
             <button
               key={id}
@@ -173,10 +212,7 @@ export function PosPaymentPanel({
           );
           const received = payment.cashReceived ?? payment.amount;
           const change =
-            Math.max(
-              0,
-              Math.round(received * 100) - Math.round(payment.amount * 100),
-            ) / 100;
+            Math.max(0, toAgorot(received) - toAgorot(payment.amount)) / 100;
           return (
             <fieldset
               key={payment.id}
@@ -249,19 +285,13 @@ export function PosPaymentPanel({
                 </label>
               )}
               <div className="flex flex-wrap items-end gap-2">
-                <label className="min-w-0 flex-1 text-xs text-muted-foreground">
+                <label className="min-w-0 flex-[1_1_8rem] text-xs text-muted-foreground">
                   {t({ he: "סכום לרישום", en: "Amount to record" })}
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min="0.01"
-                    step="0.01"
+                  <TenderAmount
                     value={payment.amount}
-                    onChange={(event) =>
-                      changeMoney(payment, "amount", event.target.value)
+                    onChange={(amount) =>
+                      update(payment.id, { amount: amount })
                     }
-                    dir="ltr"
-                    className="mt-1 h-11 w-full rounded-lg border border-border-control bg-surface-muted px-3 font-mono text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                   />
                 </label>
                 {remaining > 0 && (
@@ -281,19 +311,25 @@ export function PosPaymentPanel({
                       he: "מזומן שהתקבל (לחישוב עודף)",
                       en: "Cash received (for change)",
                     })}
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={payment.amount}
-                      step="0.01"
+                    <TenderAmount
                       value={received}
-                      onChange={(event) =>
-                        changeMoney(payment, "cashReceived", event.target.value)
+                      onChange={(amount) =>
+                        update(payment.id, { cashReceived: amount })
                       }
-                      dir="ltr"
-                      className="mt-1 h-11 w-full rounded-lg border border-border-control bg-surface-muted px-3 font-mono text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      invalid={received < payment.amount}
                     />
                   </label>
+                  {received < payment.amount && (
+                    <p role="alert" className="text-sm text-error-text">
+                      {t({ he: "חסר במזומן", en: "Cash short by" })}{" "}
+                      <bdi dir="ltr">
+                        {formatPrice(
+                          (toAgorot(payment.amount) - toAgorot(received)) / 100,
+                          locale,
+                        )}
+                      </bdi>
+                    </p>
+                  )}
                   <p className="flex justify-between gap-2 text-sm">
                     <span>{t({ he: "עודף", en: "Change" })}</span>
                     <b dir="ltr">{formatPrice(change, locale)}</b>
@@ -335,15 +371,29 @@ export function PosPaymentPanel({
         })}
       </div>
       {payments.length < 6 && (
-        <button
-          type="button"
-          onClick={() => add("cash")}
-          disabled={disabled}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border-control text-sm text-foreground hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:opacity-50"
-        >
-          <Plus size={18} aria-hidden="true" />
+        <label className="block text-sm font-medium">
           {t({ he: "פיצול לתשלום נוסף", en: "Split with another payment" })}
-        </button>
+          <select
+            value=""
+            disabled={disabled || paid === 0}
+            onChange={(event) => {
+              const method = PAYMENT_METHODS.find(
+                (item) => item.id === event.target.value,
+              );
+              if (method) add(method.id, true);
+            }}
+            className="mt-1 h-11 w-full rounded-xl border border-border-control bg-surface px-3 text-foreground"
+          >
+            <option value="" disabled>
+              {t({ he: "בחירת אמצעי תשלום", en: "Choose another method" })}
+            </option>
+            {PAYMENT_METHODS.map(({ id, label }) => (
+              <option key={id} value={id}>
+                {label[locale]}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
     </section>
   );

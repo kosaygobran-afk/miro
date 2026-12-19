@@ -9,8 +9,6 @@ export function PosOrderSummary({
   subtotal,
   discounts,
   total,
-  paid,
-  remaining,
   vat,
 }: PosTotals & { locale: Locale }) {
   const he = locale === "he";
@@ -51,33 +49,7 @@ export function PosOrderSummary({
         >
           {formatPrice(total, locale)}
         </dd>
-        <dt className="border-t border-border-subtle pt-2 text-muted-foreground">
-          {he ? "תשלומים שהוקצו" : "Allocated payments"}
-        </dt>
-        <dd
-          dir="ltr"
-          className="border-t border-border-subtle pt-2 text-end tabular-nums"
-        >
-          {formatPrice(paid, locale)}
-        </dd>
-        <dt className="font-semibold">
-          {paid > total
-            ? he
-              ? "הקצאת יתר"
-              : "Overallocated"
-            : he
-              ? "יתרה להקצאה"
-              : "Balance to allocate"}
-        </dt>
-        <dd dir="ltr" className="text-end font-semibold tabular-nums">
-          {formatPrice(paid > total ? paid - total : remaining, locale)}
-        </dd>
       </dl>
-      <p className="mt-2 text-xs text-muted-foreground">
-        {he
-          ? "הקצאת תשלום אינה אישור חיוב. מצב המכירה יאומת בסיום."
-          : "A payment allocation does not confirm a charge. Sale status is verified when completed."}
-      </p>
     </section>
   );
 }

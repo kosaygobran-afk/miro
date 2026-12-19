@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LayoutGrid, Maximize, Minimize, Wifi, WifiOff } from "lucide-react";
+import { usePosViewport } from "../pos-viewport-context";
 import { BrandArtwork, BrandMark } from "@/components/brand/brand-artwork";
 import type { Locale } from "@/lib/i18n";
 import styles from "./pos-workspace.module.css";
@@ -23,6 +24,7 @@ export function PosTopbar({
   onHome,
   homeActive,
 }: PosTopbarProps) {
+  const { windowControls, onDragStart } = usePosViewport();
   const he = locale === "he";
   const [online, setOnline] = useState<boolean | null>(null);
   useEffect(() => {
@@ -49,7 +51,7 @@ export function PosTopbar({
           ? "אין חיבור — טיוטה בלבד"
           : "Offline — draft only";
   return (
-    <header className={styles.topbar}>
+    <header className={styles.topbar} onPointerDown={onDragStart}>
       <div className={styles.brand}>
         <span className={styles.brandIcon}>
           <BrandMark />
@@ -59,7 +61,6 @@ export function PosTopbar({
             <BrandArtwork locale={locale} compact />{" "}
             <span>{he ? "קופה" : "POS"}</span>
           </h2>
-          <small>{he ? "סביבת המכירה שלך" : "Your sales workspace"}</small>
         </div>
       </div>
       <div className={styles.topActions}>
@@ -116,6 +117,7 @@ export function PosTopbar({
             <Maximize size={19} aria-hidden="true" />
           )}
         </button>
+        {windowControls}
       </div>
     </header>
   );

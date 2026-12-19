@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -76,7 +76,12 @@ export function PosShell(props: PosShellProps) {
   } = usePosViewport();
   const { closeTool } = useManagementTools();
   const [homeActive, setHomeActive] = useState(false);
-  const [mobileView, setMobileView] = useState<"catalog" | "cart">("catalog");
+  const [selectedView, setMobileView] = useState<"catalog" | "cart" | null>(
+    null,
+  );
+  const mobileView =
+    selectedView ?? (props.pendingIntentId ? "cart" : "catalog");
+  const cartPane = useRef<HTMLElement>(null);
   const [customerOpen, setCustomerOpen] = useState(false);
   const totals = computePosTotals(cartLines, payments, props.vatRate);
   const errors = [
@@ -236,6 +241,7 @@ export function PosShell(props: PosShellProps) {
         <>
           <div className={styles.workspace} data-mobile-view={mobileView}>
             <section
+              ref={cartPane}
               className={styles.cartPane}
               aria-label={he ? "העגלה והתשלום" : "Cart and payment"}
             >
@@ -271,7 +277,7 @@ export function PosShell(props: PosShellProps) {
               />
             </section>
           </div>
-          <div className={styles.mobileBar}>
+          <div className={styles.mobileBar} data-view={mobileView}>
             <div className={styles.mobileTotal}>
               <small>{he ? "סה״כ לטיוטה" : "Draft total"}</small>
               <span dir="ltr">{formatPrice(totals.total, locale)}</span>
@@ -279,9 +285,7 @@ export function PosShell(props: PosShellProps) {
             <button
               type="button"
               onClick={() =>
-                setMobileView((value) =>
-                  value === "catalog" ? "cart" : "catalog",
-                )
+                setMobileView(mobileView === "catalog" ? "cart" : "catalog")
               }
               aria-label={
                 mobileView === "catalog"
@@ -306,6 +310,22 @@ export function PosShell(props: PosShellProps) {
                   ? "מוצרים"
                   : "Products"}
             </button>
+            {mobileView === "cart" && totals.itemCount > 0 && (
+              <button
+                type="button"
+                className={styles.paymentJump}
+                onClick={() => {
+                  const heading = cartPane.current?.querySelector<HTMLElement>(
+                    "[data-pos-payment-heading]",
+                  );
+                  heading?.focus({ preventScroll: true });
+                  heading?.scrollIntoView({ block: "start" });
+                }}
+              >
+                <CreditCard size={18} aria-hidden="true" />
+                {he ? "תשלום" : "Payment"}
+              </button>
+            )}
           </div>
         </>
       )}

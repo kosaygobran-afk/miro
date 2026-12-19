@@ -125,10 +125,7 @@ try {
         }),
       );
       page.on("dialog", (dialog) => dialog.accept());
-      // Customer search is a browser fixture; guest snapshot persists through the real sale API.
-      await context.route("**/api/management/customers?**", (route) =>
-        route.fulfill({ json: { customers: [], total: 0 } }),
-      );
+      let firstVisit = true;
       for (const locale of process.env.POS_FAST ? ["en"] : ["en", "he"])
         for (const theme of process.env.POS_FAST
           ? ["dark"]
@@ -149,7 +146,9 @@ try {
               "data-motion-ready",
               "true",
             );
-            if (!(await shell.isVisible()))
+            // Later visits restore the open window on the next animation frame.
+            // Trying to reopen it races the window covering the launcher.
+            if (firstVisit) {
               await page
                 .getByRole("button", {
                   name: locale === "he" ? "פתיחת קופה" : "Open POS",
@@ -157,6 +156,8 @@ try {
                 })
                 .last()
                 .click();
+              firstVisit = false;
+            }
             await shell
               .waitFor({ state: "visible", timeout: 10000 })
               .catch(async (error) => {
@@ -473,6 +474,22 @@ try {
           exact: true,
         }),
       });
+      const lookup = customer.getByLabel("Find an existing customer");
+      await lookup.fill("fixture-inactive@local.test");
+      await expect(customer.getByText("No customers found")).toBeVisible();
+      await lookup.fill("fixture-admin@local.test");
+      await customer
+        .getByRole("button", { name: /fixture-admin@local.test/ })
+        .click();
+      await expect(
+        cart.getByText("Fixture Admin", { exact: true }),
+      ).toBeVisible();
+      await cart
+        .getByRole("button", { name: "Remove customer", exact: true })
+        .click();
+      await cart
+        .getByRole("button", { name: "Select customer", exact: true })
+        .click();
       await customer.getByLabel("Name", { exact: true }).fill("Named walk-in");
       await customer
         .getByRole("button", { name: "Use these details", exact: true })
@@ -506,6 +523,68 @@ try {
       report.flows.push({
         engine,
         flow: "search-category-pagination-barcode-variant-customer-fullscreen-keyboard",
+        passed: true,
+      });
+      stage = "Window controls";
+      await shell
+        .getByRole("button", { name: "Maximize POS", exact: true })
+        .click();
+      await shell
+        .getByRole("button", { name: "Restore POS", exact: true })
+        .click();
+      await expect(
+        shell.getByRole("button", { name: "Maximize POS", exact: true }),
+      ).toBeVisible();
+      stage = "Landscape and portrait tender edits";
+      await page.setViewportSize({ width: 844, height: 390 });
+      await shell.getByRole("button", { name: /Test access reader/ }).click();
+      await page.setViewportSize({ width: 390, height: 730 });
+      await shell
+        .getByRole("button", { name: "Open cart and payment" })
+        .click();
+      await shell.getByRole("button", { name: "Payment", exact: true }).click();
+      await expect(
+        cart.getByRole("heading", { name: "Payment", exact: true }),
+      ).toBeInViewport();
+      const amountInput = cart.getByLabel("Amount to record", { exact: true });
+      await amountInput.focus();
+      await amountInput.pressSequentially("18,25");
+      await expect(amountInput).toHaveValue("18,25");
+      await cart
+        .getByLabel("Split with another payment")
+        .selectOption("credit_card");
+      await expect(amountInput.nth(1)).toHaveValue("40.75");
+      const completeSale = cart.getByRole("button", {
+        name: "Complete sale",
+        exact: true,
+      });
+      await expect(completeSale).toBeEnabled();
+      const receivedInput = cart.getByLabel("Cash received (for change)", {
+        exact: true,
+      });
+      await receivedInput.fill("18.24");
+      await expect(completeSale).toBeDisabled();
+      await expect(cart.getByText(/Cash short by/)).toContainText("0.01");
+      await receivedInput.fill("20");
+      await expect(completeSale).toBeEnabled();
+      await cart
+        .getByRole("button", { name: /Remove item: Test access reader/ })
+        .click();
+      await shell.getByRole("button", { name: "Back to products" }).click();
+      await shell.getByRole("button", { name: /Test access reader/ }).click();
+      await shell
+        .getByRole("button", { name: "Open cart and payment" })
+        .click();
+      await expect(amountInput).toHaveCount(1);
+      await expect(amountInput).toHaveValue("0");
+      await expect(completeSale).toBeDisabled();
+      await cart
+        .getByRole("button", { name: /Remove item: Test access reader/ })
+        .click();
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      report.flows.push({
+        engine,
+        flow: "landscape selection, mixed tender decimals, cash shortage and last item removal",
         passed: true,
       });
       if (engine === "chromium") {
@@ -803,7 +882,9 @@ try {
         await page.goto(`${base}/he/admin/pos?__qa_theme=light`, {
           waitUntil: "domcontentloaded",
         });
-        await expect(shell).toBeVisible();
+        await expect(
+          shell.getByRole("button", { name: /מצלמת אבטחה לבדיקה/ }),
+        ).toBeVisible();
         const width = await shell.evaluate((e) => [
           e.clientWidth,
           e.scrollWidth,

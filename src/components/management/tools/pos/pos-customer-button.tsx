@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "./pos-utils";
-import { UserRound, UserPlus, Search } from "lucide-react";
+import { UserRound, UserPlus, X } from "lucide-react";
 import type { PosCustomer } from "./pos-types";
 import type { Locale } from "@/lib/i18n";
 
@@ -61,7 +61,7 @@ export function PosCustomerButton({
           )}
           aria-label={t({ he: "הסר לקוח", en: "Remove customer" })}
         >
-          <UserRound className="h-4 w-4" aria-hidden="true" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
     );
@@ -84,11 +84,10 @@ export function PosCustomerButton({
       <UserPlus className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
       <span className="text-sm font-medium text-muted-foreground">
         {t({
-          he: "לקוח מזדמן — לחץ לבחירת לקוח",
-          en: "Walk-in customer — click to select customer",
+          he: "בחירת לקוח",
+          en: "Select customer",
         })}
       </span>
-      <Search className="h-4 w-4 text-muted-foreground/50" aria-hidden="true" />
     </button>
   );
 }

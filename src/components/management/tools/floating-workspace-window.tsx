@@ -233,29 +233,59 @@ export function FloatingWorkspaceWindow({
   }, [viewportMode, exitViewportMode, onMinimize]);
 
   useEffect(() => {
-    if (!viewportMode) return undefined;
+    if (
+      !open ||
+      minimized ||
+      !(viewportMode || (viewportModeEnabled && isSheet))
+    )
+      return undefined;
     const viewport = window.visualViewport;
     const element = windowRef.current;
+    let focusFrame = 0;
     const syncViewport = () => {
       const height = viewport?.height ?? window.innerHeight;
       const top = viewport?.offsetTop ?? 0;
       element?.style.setProperty("--pos-viewport-height", `${height}px`);
       element?.style.setProperty("--pos-viewport-top", `${top}px`);
     };
-    syncViewport();
-    viewport?.addEventListener("resize", syncViewport);
+    const resizeViewport = () => {
+      syncViewport();
+      cancelAnimationFrame(focusFrame);
+      // After rotation iPhone Safari can report the whole landscape viewport
+      // including the keyboard. Align the active field near the top there.
+      focusFrame = requestAnimationFrame(() => {
+        const field = document.activeElement;
+        if (
+          field instanceof HTMLElement &&
+          element?.contains(field) &&
+          field.matches("input, select, textarea") &&
+          field.getClientRects().length
+        ) {
+          field.scrollIntoView({
+            block:
+              (viewport?.height ?? window.innerHeight) < 420
+                ? "start"
+                : "center",
+            inline: "nearest",
+          });
+        }
+      });
+    };
+    resizeViewport();
+    viewport?.addEventListener("resize", resizeViewport);
     viewport?.addEventListener("scroll", syncViewport);
-    window.addEventListener("resize", syncViewport);
-    window.addEventListener("orientationchange", syncViewport);
+    window.addEventListener("resize", resizeViewport);
+    window.addEventListener("orientationchange", resizeViewport);
     return () => {
-      viewport?.removeEventListener("resize", syncViewport);
+      cancelAnimationFrame(focusFrame);
+      viewport?.removeEventListener("resize", resizeViewport);
       viewport?.removeEventListener("scroll", syncViewport);
-      window.removeEventListener("resize", syncViewport);
-      window.removeEventListener("orientationchange", syncViewport);
+      window.removeEventListener("resize", resizeViewport);
+      window.removeEventListener("orientationchange", resizeViewport);
       element?.style.removeProperty("--pos-viewport-height");
       element?.style.removeProperty("--pos-viewport-top");
     };
-  }, [viewportMode]);
+  }, [viewportMode, viewportModeEnabled, open, minimized, isSheet]);
 
   useEffect(() => {
     if (!viewportMode) return undefined;
@@ -341,12 +371,16 @@ export function FloatingWorkspaceWindow({
   // Track the mobile sheet breakpoint.
   useEffect(() => {
     if (typeof window === "undefined") return undefined;
-    const media = window.matchMedia(SHEET_MEDIA_QUERY);
+    const media = window.matchMedia(
+      viewportModeEnabled
+        ? SHEET_MEDIA_QUERY + ", (pointer: coarse) and (max-width: 1024px)"
+        : SHEET_MEDIA_QUERY,
+    );
     const onChange = () => setIsSheet(media.matches);
     onChange();
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
-  }, []);
+  }, [viewportModeEnabled]);
 
   const clampPosition = (
     x: number,
@@ -468,7 +502,8 @@ export function FloatingWorkspaceWindow({
   ]);
 
   const onDragPointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (isSheet || event.button !== 0 || mode === "maximized") return;
+    if (viewportMode || isSheet || event.button !== 0 || mode === "maximized")
+      return;
     const target = event.target as HTMLElement;
     if (
       target.closest(
@@ -529,7 +564,8 @@ export function FloatingWorkspaceWindow({
   };
 
   const onResizePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (isSheet || event.button !== 0 || mode === "maximized") return;
+    if (viewportMode || isSheet || event.button !== 0 || mode === "maximized")
+      return;
     const handle = getResizeHandle(event.target as HTMLElement);
     if (!handle) return;
     const el = windowRef.current;
@@ -622,38 +658,170 @@ export function FloatingWorkspaceWindow({
 
   if (!open) return null;
 
-  const inlineStyle: React.CSSProperties = isSheet
-    ? { zIndex }
-    : mode === "maximized"
-      ? {
-          zIndex,
-          inset: "1rem",
-          width: "auto",
-          height: "auto",
-        }
-      : presentation === "workspace"
+  const inlineStyle: React.CSSProperties =
+    isSheet || (minimized && viewportModeEnabled)
+      ? { zIndex }
+      : mode === "maximized"
         ? {
             zIndex,
-            left: position.x !== null ? position.x : undefined,
-            top: position.y !== null ? position.y : undefined,
-            width: size.width,
-            height: size.height,
-            // Workspace mode: no max-width/max-height constraints, allow full viewport usage
-            maxWidth: "none",
-            maxHeight: "none",
+            inset: "1rem",
+            width: "auto",
+            height: "auto",
           }
-        : {
-            zIndex,
-            left: position.x !== null ? position.x : undefined,
-            top: position.y !== null ? position.y : undefined,
-            width: size.width,
-            height: size.height,
-          };
+        : presentation === "workspace"
+          ? {
+              zIndex,
+              left: position.x !== null ? position.x : undefined,
+              top: position.y !== null ? position.y : undefined,
+              width: size.width,
+              height: size.height,
+              // Workspace mode: no max-width/max-height constraints, allow full viewport usage
+              maxWidth: "none",
+              maxHeight: "none",
+            }
+          : {
+              zIndex,
+              left: position.x !== null ? position.x : undefined,
+              top: position.y !== null ? position.y : undefined,
+              width: size.width,
+              height: size.height,
+            };
 
+  const windowControls = (
+    <div className={styles.windowControls}>
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-label={minimized ? labels.restore : labels.minimize}
+        onClick={minimized ? onRestore : minimizeFromActiveWindow}
+      >
+        {minimized ? (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 5h14v14H5z"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 12h14"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
+      </button>
+      {(!viewportModeEnabled || (!isSheet && !viewportMode)) && (
+        <button
+          type="button"
+          className={styles.iconButton}
+          aria-label={mode === "maximized" ? labels.restore : labels.maximize}
+          onClick={onMaximize}
+        >
+          {mode === "maximized" ? (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M9 9H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M15 15h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : (
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 9h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M9 5h4a2 2 0 0 1 2 2v4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M15 15H9"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M9 19H5a2 2 0 0 1-2-2v-4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+        </button>
+      )}
+      <button
+        type="button"
+        className={styles.iconButton}
+        aria-label={labels.close}
+        onClick={onClose}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M6 6l12 12M18 6L6 18"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
+    </div>
+  );
   const windowContent = (
     <div
       ref={windowRef}
-      className={`${styles.window}${isSheet ? ` ${styles.sheet}` : ""}${minimized ? ` ${styles.minimized}` : ""}${mode === "maximized" ? ` ${styles.maximized}` : ""}${viewportMode ? ` ${styles.viewportMode}` : ""}`}
+      className={`${styles.window}${isSheet ? ` ${styles.sheet}` : ""}${minimized ? ` ${styles.minimized}` : ""}${mode === "maximized" && !isSheet ? ` ${styles.maximized}` : ""}${viewportMode ? ` ${styles.viewportMode}` : ""}`}
       data-workspace-window-z={zIndex}
       data-workspace-window-id={title}
       data-workspace-presentation={presentation}
@@ -669,166 +837,21 @@ export function FloatingWorkspaceWindow({
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
     >
-      <header
-        className={styles.titleBar}
-        aria-label={labels.drag}
-        onPointerDown={onDragPointerDown}
-        onPointerMove={onDragPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-      >
-        <span className={styles.title} dir="auto">
-          {title}
-        </span>
-        <div className={styles.windowControls}>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={minimized ? labels.restore : labels.minimize}
-            onClick={minimized ? onRestore : minimizeFromActiveWindow}
-          >
-            {minimized ? (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 5h14v14H5z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 12h14"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-          </button>
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={mode === "maximized" ? labels.restore : labels.maximize}
-            onClick={mode === "maximized" ? onRestore : onMaximize}
-          >
-            {mode === "maximized" ? (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M9 9H5a2 2 0 0 0-2 2v4a2 2 0 0 0 2 2h4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M15 15h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2h-4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M5 9h14"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M9 5h4a2 2 0 0 1 2 2v4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M15 15H9"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                />
-                <path
-                  d="M9 19H5a2 2 0 0 1-2-2v-4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-          </button>
-          {viewportModeEnabled ? (
-            <button
-              type="button"
-              className={styles.iconButton}
-              aria-label={
-                viewportMode ? labelsForLocale.exit : labelsForLocale.enter
-              }
-              title={
-                viewportMode && !nativeFullscreen
-                  ? labelsForLocale.fallback
-                  : undefined
-              }
-              onClick={() => {
-                setFullscreenError(false);
-                if (viewportMode) void exitViewportMode();
-                else void enterViewportMode();
-              }}
-            >
-              <span aria-hidden="true">{viewportMode ? "⤢" : "⛶"}</span>
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className={styles.iconButton}
-            aria-label={labels.close}
-            onClick={onClose}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M6 6l12 12M18 6L6 18"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-      </header>
+      {(!viewportModeEnabled || minimized) && (
+        <header
+          className={styles.titleBar}
+          aria-label={labels.drag}
+          onPointerDown={onDragPointerDown}
+          onPointerMove={onDragPointerMove}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+        >
+          <span className={styles.title} dir="auto">
+            {title}
+          </span>
+          {windowControls}
+        </header>
+      )}
       {viewportMode && !nativeFullscreen ? (
         <span className={styles.viewportStatus} role="status">
           {labelsForLocale.fallback}
@@ -843,6 +866,8 @@ export function FloatingWorkspaceWindow({
         <div className={styles.content}>
           <PosViewportContext.Provider
             value={{
+              windowControls: viewportModeEnabled ? windowControls : undefined,
+              onDragStart: viewportMode ? undefined : onDragPointerDown,
               enabled: viewportModeEnabled,
               isActive: viewportMode,
               isNativeFullscreen: nativeFullscreen,

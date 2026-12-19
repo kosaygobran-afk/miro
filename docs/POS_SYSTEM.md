@@ -1,6 +1,18 @@
 # MIRO POS: implementation and operating contract
 
-Updated 2026-10-17. This supersedes the earlier redesign's placeholder layout and verification claims. The POS is a protected cashier workspace; payment-provider and official-document activation still require the business readiness described in `commerce/`.
+Updated 2026-12-19. The POS is a protected cashier workspace. Payment-provider and official-document activation still require the business readiness described in `commerce/`.
+
+## Cashier review — 2026-12-19
+
+| Area | What changed and what was checked |
+| --- | --- |
+| Phone and tablet | The header combines the menu, connectivity and window controls. Touch devices up to 1024px wide use the available screen. Narrow carts have a direct Payment shortcut and a way back to products. On short screens filters scroll away so the cashier can reach the products. |
+| Safari | On the iPhone 17 simulator running iOS 26.2, Safari hid the amount behind the keyboard after rotation. The POS now repositions the focused field. In the English light theme at `/en/admin/pos`, the cashier tapped a product, opened the cart, increased quantity, entered 118 and rotated to landscape with the keyboard open. The field remained visible and retained 118. The test ended in portrait. Hebrew layout was also checked at `/he/admin/pos`. |
+| Sale math | Two ₪59 items showed ₪118 including ₪18 VAT at the fixture rate. A ₪59 test split accepted ₪18.25 in cash using a decimal comma and assigned ₪40.75 to the selected second method. Entering ₪18.24 cash blocked completion and displayed the ₪0.01 shortage. Removing the last item cleared both payment allocations. |
+| Customer selection | The active-account directory replaces the limited email search. Entering a new search clears the old choices. The browser tests select an active fixture account, exclude a suspended account, and switch back to a named walk-in. |
+| Recovery | A simulated lost response after recording cash left one order, one payment, one stock movement and one document queue entry. Stock went from 20 to 19. A pending sale opens in the cart on narrow screens so the cashier can check its status. |
+
+Tablet checks used touch-enabled WebKit at 768 × 1024, 820 × 1180 and 1024 × 768. Local screenshots are under the ignored `test-results/ios-simulator/pos/` directory. The `native3` captures show the final iPhone run. These checks used synthetic data. QA still owns physical device, assistive technology, scanner and receipt printer acceptance.
 
 ## Interface and component ownership
 
@@ -54,7 +66,7 @@ POS_REVIEW=1 COMMERCE_OUTPUT_DIR=/tmp/miro-pos-review python3 scripts/verify-com
 python3 scripts/verify-commerce-integration.py
 ```
 
-The POS runner creates a disposable PostgreSQL database, applies actual migrations, exposes a bounded synthetic Supabase HTTP bridge and runs actual Next routes with synthetic authenticated actors. It never loads linked environment files, charges a real provider or changes owner inventory. The browser matrix covers Chromium/Firefox/WebKit, Hebrew/English, dark/medium/light and 320/390/768/1440px. Customer lookup is an explicitly intercepted empty fixture; named guest details and the sale traverse the actual API/database. Cash/change, a lost successful tender response, one order/payment/stock/outbox effect, variant/customer dialogs, keyboard, fullscreen and axe are observed, not inferred from source strings. Separate SQL multi-session tests cover concurrent reservations and replay.
+The POS runner creates a disposable PostgreSQL database, applies actual migrations, exposes a bounded synthetic Supabase HTTP bridge and runs actual Next routes with synthetic authenticated actors. It never loads linked environment files, charges a real provider or changes owner inventory. The browser matrix covers Chromium/Firefox/WebKit, Hebrew/English, dark/medium/light and 320/390/768/1440/1920px. Directory lookup, named guest details and the cash sale traverse the local API and database. The runner checks cash and change, lost-response recovery, duplicate effects, variant and customer dialogs, keyboard navigation, fullscreen and axe results. Separate SQL multi-session tests cover concurrent reservations and replay.
 
 Scoped new layout styles honor reduced motion and logical RTL properties. Native-screen-reader, physical iPhone/Android, real scanner and thermal printing review remain manual. Browser/network availability is not server health.
 

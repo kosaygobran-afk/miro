@@ -21,6 +21,7 @@ const allowedRpcs = new Set([
   "commerce_start_attempt",
   "commerce_cancel_intent",
   "commerce_pos_available_stock",
+  "management_user_directory",
 ]);
 
 const enquiryReview = process.env.ENQUIRY_REVIEW === "1";
@@ -186,6 +187,20 @@ function callRpc(name, args, actor, privileged) {
   let expression;
   if (name === "check_rate_limit") {
     expression = `to_json(public.check_rate_limit(${textLiteral(args.p_key)},${fixtureArgument(args.p_limit, "integer")},${fixtureArgument(args.p_window, "interval")}));`;
+  } else if (name === "management_user_directory") {
+    const parameters = [
+      "p_query",
+      "p_role",
+      "p_status",
+      "p_limit",
+      "p_offset",
+    ].map((key) =>
+      fixtureArgument(
+        args[key],
+        key === "p_limit" || key === "p_offset" ? "integer" : "text",
+      ),
+    );
+    expression = `public.management_user_directory(${parameters.join(",")});`;
   } else if (name === "create_service_request") {
     const parameters = [
       "p_name",

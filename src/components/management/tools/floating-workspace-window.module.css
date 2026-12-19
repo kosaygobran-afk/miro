@@ -195,12 +195,21 @@
   padding: 0;
 }
 
-.window.sheet[data-workspace-presentation="workspace"] {
-  height: 100dvh;
+.window.sheet[data-workspace-presentation="workspace"]:not(.minimized) {
+  inset-block-start: var(--pos-viewport-top, 0px);
+  inset-block-end: auto;
+  height: var(--pos-viewport-height, 100dvh);
   max-height: 100dvh;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  padding-block-start: env(safe-area-inset-top, 0px);
   border-radius: 0;
 }
 
+.window[data-workspace-presentation="workspace"] .windowControls .iconButton {
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: 12px;
+}
 .window[data-workspace-presentation="workspace"]:not(.sheet):not(
     .viewportMode
   ) {
@@ -308,4 +317,14 @@
 .window.minimized .content,
 .window.minimized .resizeHandle {
   display: none;
+}
+
+.window.minimized[data-workspace-presentation="workspace"] {
+  inset: auto;
+  inset-inline-end: 12px;
+  inset-block-end: max(12px, env(safe-area-inset-bottom));
+  min-height: 0;
+  height: auto !important;
+  width: min(22rem, calc(100vw - 24px)) !important;
+  border-radius: var(--radius-lg);
 }

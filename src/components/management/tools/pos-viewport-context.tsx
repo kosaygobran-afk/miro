@@ -1,8 +1,15 @@
 "use client";
 
-import { createContext, useContext } from "react";
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  type PointerEventHandler,
+} from "react";
 
 export interface PosViewportContextValue {
+  windowControls?: ReactNode;
+  onDragStart?: PointerEventHandler<HTMLElement>;
   enabled: boolean;
   isActive: boolean;
   isNativeFullscreen: boolean;

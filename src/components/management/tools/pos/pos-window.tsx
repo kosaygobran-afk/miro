@@ -408,15 +408,24 @@ export function PosWindow({
         }));
         return;
       }
+      const limit =
+        product.tracking_mode === "none"
+          ? 10000
+          : Math.min(10000, variant.stock_qty);
+      const existing = lines.find((line) => line.variantId === variant.id);
+      if (existing && existing.quantity >= limit) {
+        setFormErrors((previous) => ({
+          ...previous,
+          items:
+            locale === "he"
+              ? "הגעתם לכמות המרבית לפריט הזה."
+              : "This item is already at its quantity limit.",
+        }));
+        return;
+      }
       setLines((previous) => {
         const matched = previous.find((line) => line.variantId === variant.id);
-        if (
-          matched &&
-          (matched.quantity >= 10000 ||
-            (product.tracking_mode !== "none" &&
-              matched.quantity >= variant.stock_qty))
-        )
-          return previous;
+        if (matched && matched.quantity >= limit) return previous;
         if (matched) {
           const updated = previous.map((line) =>
             line.variantId === variant.id
@@ -451,17 +460,18 @@ export function PosWindow({
       setFormErrors((previous) => ({ ...previous, items: "" }));
       setSuccessMessage(null);
     },
-    [mutationAllowed, locale],
+    [mutationAllowed, locale, lines],
   );
   const handleRemoveLine = useCallback(
     (key: string) => {
       if (!mutationAllowed) return;
-      setLines((previous) => {
-        const remaining = previous.filter((line) => line.key !== key);
-        return remaining.length ? remaining : [emptyLine()];
-      });
+      const remaining = lines.filter((line) => line.key !== key);
+      setLines(remaining.length ? remaining : [emptyLine()]);
+      if (!remaining.length) setPayments([emptyPayment()]);
+      setFormErrors({});
+      setSaveError("");
     },
-    [mutationAllowed],
+    [mutationAllowed, lines],
   );
   const handleClearCart = () => {
     if (!mutationAllowed) return;

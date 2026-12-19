@@ -162,6 +162,7 @@ export function PosCatalog({
           <input
             type="search"
             id="pos-product-search"
+            enterKeyHint="search"
             autoComplete="off"
             value={searchQuery}
             onChange={(event) => {
@@ -170,7 +171,7 @@ export function PosCatalog({
             }}
             onKeyDown={onKeyDown}
             placeholder={
-              he ? "שם מוצר, מק״ט או ברקוד…" : "Product name, SKU or barcode…"
+              he ? "שם מוצר, מק״ט או ברקוד…" : "Name, SKU or barcode…"
             }
             disabled={saving}
             aria-describedby="pos-scan-hint"
