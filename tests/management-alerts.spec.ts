@@ -153,6 +153,7 @@ test("the CEO inbox tracks unresolved requests through the drawer and queue", as
   page,
   baseURL,
 }) => {
+  await page.clock.install();
   await signInAsFixtureAccount(page, baseURL!, "ceo");
   const countRead = page.waitForResponse((response) =>
     response.url().endsWith(counts),
@@ -170,9 +171,15 @@ test("the CEO inbox tracks unresolved requests through the drawer and queue", as
   await expect(
     imagePanel.getByText("Checked 1 of 1 image sources"),
   ).toBeVisible();
+  // Move to the inbox before the closing drawer's next animation frame.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await page.keyboard.press("Escape");
-
-  await messages.press("Enter");
+  await expect(imagePanel).toBeHidden();
+  await messages.focus();
+  await page.clock.runFor(50);
+  await expect(messages).toBeFocused();
+  await page.clock.resume();
+  await page.keyboard.press("Enter");
   const inbox = page.getByRole("dialog", { name: "Customer messages" });
   await expect(inbox.getByRole("listitem")).toHaveCount(3);
   await expect(inbox.getByRole("listitem").first()).toContainText(

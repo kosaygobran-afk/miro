@@ -1,5 +1,11 @@
 > **Continuation handoff:** see [WORK_HANDOFF_2026-11-30.md](WORK_HANDOFF_2026-11-30.md) for the committed checkpoint, verification baseline and next work.
 
+## Keyboard focus during release verification — 2026-12-20
+
+- The browser job for `b88d1e3` passed the pagination regression but failed opening Customer messages immediately after closing Image alerts. The drawer restored focus on the next animation frame even if the operator had moved to another button by then. The shared management overlay now respects that new selection while preserving focus return when the old control is hidden or inactive.
+- The CEO inbox test now controls the browser clock, moves focus before the scheduled frame, checks that focus stays on the inbox, then presses Enter. This reproduced the failure on the previous source. The updated test, standard bell focus return and Hebrew mobile inbox checks passed against the local recovery fixture. Scoped ESLint, `npm run typecheck` and `npm run format:check` passed. No migration or change to customer data access. QA retains native screen-reader and hardware acceptance.
+- The isolated `playwright test --config=playwright.recovery.config.ts` run passed all 90 cases. `npm run test:unit` passed all 575 tests. `npm run scan:secrets` and `git diff --check` passed.
+
 ## Request queue pagination during release verification — 2026-12-19
 
 - The first production CI run lost the second request page. An initial 400 ms search timer could undo a recent page selection even when the normalized query was unchanged. The queue now schedules a reset only for changed searches. Clearing all filters clears the applied search immediately.

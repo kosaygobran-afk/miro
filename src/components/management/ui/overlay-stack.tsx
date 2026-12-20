@@ -298,6 +298,14 @@ export function useOverlayA11y({
       // component itself unmounts rather than rendering open=false.
       if (restoreOnCloseRef.current && trigger) {
         requestAnimationFrame(() => {
+          // A keyboard user may already have moved to another control.
+          const active = document.activeElement;
+          if (
+            active &&
+            active !== document.body &&
+            !active.closest("[hidden], [inert]")
+          )
+            return;
           if (trigger.isConnected && !trigger.closest("[inert]"))
             trigger.focus({ preventScroll: true });
         });
