@@ -1,7 +1,8 @@
 "use client";
 
 import {
-  SearchField,
+  Toolbar,
+  IconAction,
   OverflowText,
   PageHeader,
   Dialog,
@@ -12,18 +13,17 @@ import { ReportChoices } from "./ui/reporting-workspace";
 import { Pager } from "./pager";
 import { useDebouncedValue } from "./use-debounced-value";
 import { CollectionSummary } from "./ui/collection-summary";
-import Link from "@/components/motion/motion-link";
 
-import { useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect, useCallback, useRef } from "react";
 import { ScrollRegion } from "@/components/management/ui/scroll-region";
 import {
-  Filter,
   Package,
   AlertTriangle,
   XCircle,
   Minus,
   History,
   RefreshCw,
+  ChevronDown,
   ChevronUp,
   Loader2,
   Truck,
@@ -247,6 +247,7 @@ export function InventoryManager({
     "success",
   );
   const [busyVariant, setBusyVariant] = useState<string | null>(null);
+  const historyTrigger = useRef<HTMLButtonElement | null>(null);
   const [historyOpen, setHistoryOpen] = useState<string | null>(null);
   const [historyData, setHistoryData] = useState<
     Record<string, StockMovement[]>
@@ -365,7 +366,16 @@ export function InventoryManager({
     setHistoryOpen(null);
   };
 
-  const fetchHistory = async (variantId: string) => {
+  const fetchHistory = async (
+    variantId: string,
+    trigger: HTMLButtonElement,
+  ) => {
+    if (historyLoading) return;
+    historyTrigger.current = trigger;
+    if (historyOpen === variantId) {
+      setHistoryOpen(null);
+      return;
+    }
     if (historyData[variantId]) {
       setHistoryOpen(variantId);
       return;
@@ -377,17 +387,16 @@ export function InventoryManager({
         { cache: "no-store" },
       );
       const data = await response.json();
-      if (response.ok) {
-        setHistoryData((prev) => ({
-          ...prev,
-          [variantId]: data.movements ?? [],
-        }));
-        setHistoryOpening((prev) => ({
-          ...prev,
-          [variantId]: data.openingBalance ?? null,
-        }));
-        setHistoryOpen(variantId);
-      }
+      if (!response.ok) throw new Error("history_unavailable");
+      setHistoryData((prev) => ({
+        ...prev,
+        [variantId]: data.movements ?? [],
+      }));
+      setHistoryOpening((prev) => ({
+        ...prev,
+        [variantId]: data.openingBalance ?? null,
+      }));
+      setHistoryOpen(variantId);
     } catch {
       showToast(
         he ? "לא ניתן לטעון היסטוריה" : "Failed to load history",
@@ -398,7 +407,10 @@ export function InventoryManager({
     }
   };
 
-  const closeHistory = () => setHistoryOpen(null);
+  const closeHistory = () => {
+    setHistoryOpen(null);
+    historyTrigger.current?.focus();
+  };
 
   const handleReceive = async (variant: Variant) => {
     setReceiveModal({ variant, quantity: "", unitCost: "", reference: "" });
@@ -548,26 +560,143 @@ export function InventoryManager({
     }
   };
 
+  function renderHistory(variant: Variant) {
+    return (
+      <div
+        className="inventory-manager__history-panel"
+        role="region"
+        aria-label={he ? "היסטוריית תנועות" : "Movement history"}
+      >
+        <div className="inventory-manager__history-header">
+          <h3>{he ? "היסטוריית תנועות" : "Movement History"}</h3>
+          <button
+            className="miro-button miro-button-secondary text-xs"
+            onClick={closeHistory}
+          >
+            {he ? "סגור" : "Close"}
+          </button>
+        </div>
+        {historyOpening[variant.id] ? (
+          <p className="inventory-manager__history-empty">
+            {he ? "יתרת פתיחה מיובאת" : "Imported opening balance"}:{" "}
+            {historyOpening[variant.id]?.quantity} ·{" "}
+            {formatDate(historyOpening[variant.id]!.captured_at, locale)}.{" "}
+            {he
+              ? "זהו צילום מצב ללא רישום של עובד שביצע תנועה."
+              : "This snapshot does not record an employee stock movement."}
+          </p>
+        ) : null}
+        {historyLoading === variant.id ? (
+          <div className="inventory-manager__history-loading">
+            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+            <span>{he ? "טוען היסטוריה…" : "Loading history…"}</span>
+          </div>
+        ) : historyData[variant.id].length === 0 ? (
+          <p className="inventory-manager__history-empty">
+            {he
+              ? "אין תנועות מלאי לווריאנט זה"
+              : "No stock movements for this variant"}
+          </p>
+        ) : (
+          <div className="inventory-manager__history-list">
+            {historyData[variant.id].map((movement) => (
+              <div
+                key={movement.id}
+                className="inventory-manager__history-item"
+              >
+                <div className="inventory-manager__history-main">
+                  <span className="inventory-manager__history-date">
+                    {formatDate(movement.created_at, locale)}
+                  </span>
+                  <span className="inventory-manager__history-type">
+                    {getMovementLabel(movement.type, locale)}
+                  </span>
+                  <span
+                    className={`inventory-manager__history-delta ${movement.delta > 0 ? "inventory-manager__history-delta--positive" : "inventory-manager__history-delta--negative"}`}
+                  >
+                    {movement.delta > 0 ? "+" : ""}
+                    {movement.delta}
+                  </span>
+                </div>
+                <div className="inventory-manager__history-details">
+                  {movement.reference && (
+                    <span className="inventory-manager__history-ref">
+                      {he ? "אסמכתא" : "Ref"}: {movement.reference}
+                    </span>
+                  )}
+                  {movement.note && (
+                    <span className="inventory-manager__history-note">
+                      {he ? "הערה" : "Note"}: {movement.note}
+                    </span>
+                  )}
+                  <span className="inventory-manager__history-resulting">
+                    {he ? "מלאי נוכחי" : "Current stock"}:{" "}
+                    {movement.resulting_qty}
+                  </span>
+                  {movement.unit_cost !== null && (
+                    <span className="inventory-manager__history-cost">
+                      {he ? "עלות יחידה" : "Unit cost"}:{" "}
+                      {formatCurrency(movement.unit_cost, locale)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const columns = he
+    ? [
+        "מוצר וצבע",
+        "מק״ט וברקוד",
+        "מלאי",
+        "סף נמוך",
+        "הזמנה מחדש",
+        "ספק",
+        "פעולות",
+      ]
+    : [
+        "Product and color",
+        "SKU and barcode",
+        "Stock",
+        "Low threshold",
+        "Reorder",
+        "Supplier",
+        "Actions",
+      ];
+  const widths = ["19%", "16%", "11%", "9%", "12%", "13%", "20%"];
+
   return (
-    <div className="inventory-manager space-y-6">
+    <div className="inventory-manager mgmt-page-stack">
       <PageHeader
-        title={he ? "המלאי, בשליטה" : "Inventory, under control"}
+        title={he ? "מלאי" : "Inventory"}
         subtitle={
           he
-            ? "מלאי זמין, חידוש אספקה ותנועות — תמונה ברורה לכל וריאנט."
-            : "Available stock, replenishment and movements. A clear picture for every variant."
+            ? "בדיקת מלאי זמין, חידוש אספקה ותנועות לכל וריאנט."
+            : "Check stock, reorder levels and movements by variant."
         }
         actions={
-          <Link
-            href={`/${locale}/admin/suppliers`}
+          <button
             className="mgmt-button mgmt-button--secondary"
+            onClick={() => {
+              fetchVariants();
+              fetchReplenishment();
+            }}
+            disabled={loading}
           >
-            <Truck size={17} aria-hidden="true" />
-            {he ? "ספקים" : "Suppliers"}
-          </Link>
+            <RefreshCw
+              className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
+            <span>{he ? "רענן" : "Refresh"}</span>
+          </button>
         }
       />
       <CollectionSummary
+        kind="inventory"
         items={[
           {
             label: he ? "וריאנטים בסינון" : "Variants in this filter",
@@ -597,19 +726,6 @@ export function InventoryManager({
           },
         ]}
       />
-      <ReportChoices
-        label={he ? "מצב מלאי" : "Stock status"}
-        value={stockFilter}
-        onChange={(value) => {
-          setStockFilter(value);
-          setVisibleOffset(0);
-        }}
-        options={[
-          { value: "all", label: he ? "כל המלאי" : "All stock" },
-          { value: "low", label: he ? "מלאי נמוך" : "Low stock" },
-          { value: "out_of_stock", label: he ? "אזלו" : "Out of stock" },
-        ]}
-      />
       {message && (
         <div
           className={`inventory-manager__toast ${messageType === "success" ? "inventory-manager__toast--success" : "inventory-manager__toast--error"}`}
@@ -620,30 +736,27 @@ export function InventoryManager({
         </div>
       )}
 
-      {/* Replenishment Summary Card */}
       {replenishment.length > 0 && (
-        <div className="inventory-manager__replenishment miro-card">
-          <div className="inventory-manager__replenishment-header">
-            <h2 className="inventory-manager__replenishment-title">
-              <Package
-                className="h-5 w-5 inline-block align-middle ms-2"
-                aria-hidden="true"
-              />
-              {he ? "סיכום חידוש מלאי" : "Replenishment Summary"}
-            </h2>
-            <p className="inventory-manager__replenishment-subtitle">
+        <details className="inventory-manager__replenishment miro-card">
+          <summary className="inventory-manager__replenishment-header">
+            <span className="inventory-manager__replenishment-title">
+              <Package size={18} aria-hidden="true" />
+              {he ? "השלמת מלאי" : "Replenishment"}
+            </span>
+            <span className="inventory-manager__replenishment-subtitle">
               {he
-                ? `${replenishment.length} וריאנטים מתחת לנקודת הזמנה חוזרת`
-                : `${replenishment.length} variants below reorder point`}
-            </p>
-          </div>
+                ? `וריאנטים בנקודת ההזמנה או מתחתיה · ${replenishment.length}`
+                : `At or below reorder point · ${replenishment.length}`}
+            </span>
+            <ChevronDown size={18} aria-hidden="true" />
+          </summary>
           <div
             className="inventory-manager__replenishment-list"
             tabIndex={0}
             role="region"
             aria-label={he ? "רשימת השלמת מלאי" : "Replenishment list"}
           >
-            {replenishment.slice(0, 10).map((item) => (
+            {replenishment.map((item) => (
               <div
                 key={item.id}
                 className="inventory-manager__replenishment-item"
@@ -663,7 +776,8 @@ export function InventoryManager({
                     <strong>{item.stock_qty}</strong>
                   </span>
                   <span className="inventory-manager__replenishment-threshold">
-                    {he ? "סף" : "Threshold"}: {item.low_stock_threshold}
+                    {he ? "נקודת הזמנה" : "Reorder point"}:{" "}
+                    {item.reorder_point ?? item.low_stock_threshold}
                   </span>
                   <span className="inventory-manager__replenishment-recommended">
                     {he ? "מומלץ להזמין" : "Recommended"}:{" "}
@@ -672,75 +786,38 @@ export function InventoryManager({
                 </div>
               </div>
             ))}
-            {replenishment.length > 10 && (
-              <p className="inventory-manager__replenishment-more">
-                {he
-                  ? `ועוד ${replenishment.length - 10} פריטים...`
-                  : `And ${replenishment.length - 10} more...`}
-              </p>
-            )}
           </div>
-        </div>
+        </details>
       )}
 
-      {/* Main Table */}
-      <div className="miro-card">
-        <div className="inventory-manager__header">
-          <div className="inventory-manager__header-left">
-            <h2 className="text-xl font-black">
-              <Package
-                className="h-6 w-6 inline-block align-middle ms-2"
-                aria-hidden="true"
-              />
-              {he ? "ניהול מלאי וריאנטים" : "Variant Inventory Management"}
-            </h2>
-          </div>
-          <div className="inventory-manager__header-right">
-            <SearchField
-              className="mgmt-inventory-search"
-              value={search}
-              onValueChange={(value) => {
-                setSearch(value);
-                setVisibleOffset(0);
-              }}
-              label={he ? "חיפוש מלאי" : "Search inventory"}
-              placeholder={
-                he
-                  ? "חיפוש SKU, ברקוד, שם מוצר…"
-                  : "Search SKU, barcode or product name…"
-              }
-              clearLabel={he ? "ניקוי חיפוש" : "Clear search"}
-            />
-
-            <label className="inventory-manager__filter-toggle">
-              <input
-                type="checkbox"
-                checked={lowStockFilter}
-                onChange={(e) => {
-                  setStockFilter(e.target.checked ? "low" : "all");
-                  setVisibleOffset(0);
-                }}
-              />
-              <Filter className="h-4 w-4" aria-hidden="true" />
-              <span>{he ? "מלאי נמוך בלבד" : "Low stock only"}</span>
-            </label>
-            <button
-              className="mgmt-button mgmt-button--secondary"
-              onClick={() => {
-                fetchVariants();
-                fetchReplenishment();
-              }}
-              disabled={loading}
-            >
-              <RefreshCw
-                className={`h-4 w-4 ${loading ? "animate-spin" : ""}`}
-                aria-hidden="true"
-              />
-              <span>{he ? "רענן" : "Refresh"}</span>
-            </button>
-          </div>
-        </div>
-
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={search}
+          onSearchChange={(value) => {
+            setSearch(value);
+            setVisibleOffset(0);
+          }}
+          searchLabel={he ? "חיפוש מלאי" : "Search inventory"}
+          searchPlaceholder={
+            he
+              ? "חיפוש SKU, ברקוד, שם מוצר…"
+              : "Search SKU, barcode or product name…"
+          }
+        >
+          <ReportChoices
+            label={he ? "מצב מלאי" : "Stock status"}
+            value={stockFilter}
+            onChange={(value) => {
+              setStockFilter(value);
+              setVisibleOffset(0);
+            }}
+            options={[
+              { value: "all", label: he ? "כל המלאי" : "All stock" },
+              { value: "low", label: he ? "מלאי נמוך" : "Low stock" },
+              { value: "out_of_stock", label: he ? "אזלו" : "Out of stock" },
+            ]}
+          />
+        </Toolbar>
         {error && (
           <div className="inventory-manager__error" role="alert">
             <AlertCircle className="h-5 w-5" aria-hidden="true" />
@@ -757,46 +834,9 @@ export function InventoryManager({
         {loading ? (
           <TableSkeleton
             mobileCards
-            columnWidths={[
-              "20%",
-              "12%",
-              "13%",
-              "8%",
-              "6%",
-              "7%",
-              "7%",
-              "7%",
-              "9%",
-              "11%",
-            ]}
-            columns={
-              he
-                ? [
-                    "מוצר",
-                    "SKU",
-                    "ברקוד",
-                    "צבע",
-                    "מלאי",
-                    "סף נמוך",
-                    "נקודת הזמנה",
-                    "כמות הזמנה",
-                    "ספק",
-                    "פעולות",
-                  ]
-                : [
-                    "Product",
-                    "SKU",
-                    "Barcode",
-                    "Color",
-                    "Stock",
-                    "Low threshold",
-                    "Reorder point",
-                    "Reorder qty",
-                    "Supplier",
-                    "Actions",
-                  ]
-            }
-            minWidth="90rem"
+            columnWidths={widths}
+            columns={columns}
+            minWidth="60rem"
             label={he ? "טוען מלאי…" : "Loading inventory…"}
           />
         ) : (
@@ -816,25 +856,25 @@ export function InventoryManager({
                     ? "טבלת ניהול מלאי וריאנטים"
                     : "Variant inventory management table"}
                 </caption>
+                <colgroup>
+                  {widths.map((width, index) => (
+                    <col key={columns[index]} style={{ width }} />
+                  ))}
+                </colgroup>
                 <thead>
                   <tr>
-                    <th scope="col">{he ? "מוצר" : "Product"}</th>
-                    <th scope="col">{he ? "SKU" : "SKU"}</th>
-                    <th scope="col">{he ? "ברקוד" : "Barcode"}</th>
-                    <th scope="col">{he ? "צבע" : "Color"}</th>
-                    <th scope="col">{he ? "מלאי" : "Stock"}</th>
-                    <th scope="col">{he ? "סף נמוך" : "Low Threshold"}</th>
-                    <th scope="col">{he ? "נקודת הזמנה" : "Reorder Pt"}</th>
-                    <th scope="col">{he ? "כמות הזמנה" : "Reorder Qty"}</th>
-                    <th scope="col">{he ? "ספק" : "Supplier"}</th>
-                    <th scope="col">{he ? "פעולות" : "Actions"}</th>
+                    {columns.map((label) => (
+                      <th scope="col" key={label}>
+                        {label}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody className="motion-content-reveal">
                   {variants.length === 0 ? (
                     <tr>
                       <td
-                        colSpan={10}
+                        colSpan={columns.length}
                         className="inventory-manager__empty-cell"
                       >
                         {he ? "אין וריאנטים תואמים" : "No matching variants"}
@@ -842,122 +882,138 @@ export function InventoryManager({
                     </tr>
                   ) : (
                     visibleVariants.map((variant) => (
-                      <tr key={variant.id}>
-                        <td>
-                          <div className="inventory-manager__product-cell">
-                            <p className="font-medium">
-                              {he
-                                ? variant.products?.name_he
-                                : variant.products?.name_en}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
+                      <Fragment key={variant.id}>
+                        <tr>
+                          <td>
+                            <div className="inventory-manager__product-cell">
+                              <p className="font-medium">
+                                {he
+                                  ? variant.products?.name_he
+                                  : variant.products?.name_en}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                <OverflowText
+                                  text={variant.products?.slug ?? "—"}
+                                  dir="ltr"
+                                />
+                              </p>
+                              {(variant.color_hex ||
+                                variant.color_en ||
+                                variant.color_he) && (
+                                <span className="inventory-manager__variant">
+                                  {variant.color_hex && (
+                                    <span
+                                      className="inventory-manager__color-swatch"
+                                      style={{
+                                        backgroundColor: variant.color_hex,
+                                      }}
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  {he ? variant.color_he : variant.color_en}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="inventory-manager__codes">
+                              <OverflowText text={variant.sku} dir="ltr" />
                               <OverflowText
-                                text={variant.products?.slug ?? "—"}
+                                text={variant.barcode || "—"}
                                 dir="ltr"
                               />
-                            </p>
-                          </div>
-                        </td>
-                        <td>
-                          <code className="font-mono text-sm">
-                            {variant.sku}
-                          </code>
-                        </td>
-                        <td>
-                          <code className="font-mono text-sm">
-                            {variant.barcode || "—"}
-                          </code>
-                        </td>
-                        <td>
-                          <div className="flex items-center gap-2">
-                            {variant.color_hex && (
-                              <span
-                                className="inventory-manager__color-swatch"
-                                style={
-                                  {
-                                    backgroundColor: variant.color_hex,
-                                  } as React.CSSProperties
-                                }
-                                aria-label={
-                                  he
-                                    ? (variant.color_he ?? "")
-                                    : (variant.color_en ?? "")
-                                }
-                              />
-                            )}
-                            <span>
-                              {he ? variant.color_he : variant.color_en}
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`inventory-manager__stock ${variant.stock_qty === 0 ? "inventory-manager__stock--zero" : variant.stock_qty <= variant.low_stock_threshold ? "inventory-manager__stock--low" : ""}`}
+                            >
+                              {variant.stock_qty}
                             </span>
-                          </div>
-                        </td>
-                        <td>
-                          <span
-                            className={`inventory-manager__stock ${variant.stock_qty === 0 ? "inventory-manager__stock--zero" : variant.stock_qty <= variant.low_stock_threshold ? "inventory-manager__stock--low" : ""}`}
-                          >
-                            {variant.stock_qty}
-                          </span>
-                          {variant.product_stock_qty !== undefined ? (
-                            <small className="block text-muted-foreground">
-                              {he
-                                ? "סה״כ מוצר זמין:"
-                                : "Available product total:"}{" "}
-                              {variant.product_stock_qty}
-                            </small>
-                          ) : null}
-                        </td>
-                        <td>{variant.low_stock_threshold}</td>
-                        <td>{variant.reorder_point ?? "—"}</td>
-                        <td>{variant.reorder_qty ?? "—"}</td>
-                        <td>{variant.suppliers?.company_name || "—"}</td>
-                        <td>
-                          <div className="inventory-manager__actions">
-                            <button
-                              className="miro-button miro-button-secondary text-xs"
-                              onClick={() => handleReceive(variant)}
-                              disabled={busyVariant === variant.id}
-                            >
-                              <Truck className="h-3 w-3" aria-hidden="true" />
-                              {he ? "קבלה" : "Receive"}
-                            </button>
-                            <button
-                              className="miro-button miro-button-secondary text-xs"
-                              onClick={() => handleAdjust(variant)}
-                              disabled={busyVariant === variant.id}
-                            >
-                              <Edit3 className="h-3 w-3" aria-hidden="true" />
-                              {he ? "התאמה" : "Adjust"}
-                            </button>
-                            <button
-                              className="miro-button miro-button-secondary text-xs"
-                              onClick={() => handleOut(variant)}
-                              disabled={busyVariant === variant.id}
-                            >
-                              <Minus className="h-3 w-3" aria-hidden="true" />
-                              {he ? "הוצאה" : "Out"}
-                            </button>
-                            <button
-                              className="miro-button miro-button-secondary text-xs"
-                              onClick={() => fetchHistory(variant.id)}
-                              disabled={historyLoading === variant.id}
-                            >
-                              {historyOpen === variant.id ? (
-                                <ChevronUp
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                <History
-                                  className="h-3 w-3"
-                                  aria-hidden="true"
-                                />
-                              )}
-                              <span className="hidden sm:inline">
-                                {he ? "היסטוריה" : "History"}
+                            {variant.product_stock_qty !== undefined ? (
+                              <small className="block text-muted-foreground">
+                                {he
+                                  ? "סה״כ מוצר זמין:"
+                                  : "Available product total:"}{" "}
+                                {variant.product_stock_qty}
+                              </small>
+                            ) : null}
+                          </td>
+                          <td>{variant.low_stock_threshold}</td>
+                          <td>
+                            <div className="inventory-manager__reorder">
+                              <span>
+                                {he ? "נקודה" : "Point"}{" "}
+                                <bdi>{variant.reorder_point ?? "—"}</bdi>
                               </span>
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+                              <span>
+                                {he ? "כמות" : "Qty"}{" "}
+                                <bdi>{variant.reorder_qty ?? "—"}</bdi>
+                              </span>
+                            </div>
+                          </td>
+                          <td>
+                            <OverflowText
+                              text={variant.suppliers?.company_name || "—"}
+                            />
+                          </td>
+                          <td>
+                            <div
+                              className="inventory-manager__actions"
+                              role="group"
+                              aria-label={variant.sku}
+                            >
+                              <IconAction
+                                label={he ? "קבלה" : "Receive"}
+                                disabled={busyVariant === variant.id}
+                                onClick={() => handleReceive(variant)}
+                              >
+                                <Truck aria-hidden />
+                              </IconAction>
+                              <IconAction
+                                label={he ? "התאמה" : "Adjust"}
+                                disabled={busyVariant === variant.id}
+                                onClick={() => handleAdjust(variant)}
+                              >
+                                <Edit3 aria-hidden />
+                              </IconAction>
+                              <IconAction
+                                label={he ? "הוצאה" : "Out"}
+                                disabled={busyVariant === variant.id}
+                                onClick={() => handleOut(variant)}
+                              >
+                                <Minus aria-hidden />
+                              </IconAction>
+                              <IconAction
+                                label={he ? "היסטוריה" : "History"}
+                                aria-expanded={historyOpen === variant.id}
+                                onClick={(e) =>
+                                  void fetchHistory(variant.id, e.currentTarget)
+                                }
+                                disabled={historyLoading !== null}
+                              >
+                                {historyLoading === variant.id ? (
+                                  <Loader2
+                                    className="animate-spin"
+                                    aria-hidden
+                                  />
+                                ) : historyOpen === variant.id ? (
+                                  <ChevronUp aria-hidden />
+                                ) : (
+                                  <History aria-hidden />
+                                )}
+                              </IconAction>
+                            </div>
+                          </td>
+                        </tr>
+                        {historyOpen === variant.id && (
+                          <tr>
+                            <td colSpan={columns.length}>
+                              {renderHistory(variant)}
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     ))
                   )}
                 </tbody>
@@ -1104,8 +1160,11 @@ export function InventoryManager({
                     </button>
                     <button
                       className="miro-button miro-button-secondary text-sm"
-                      onClick={() => fetchHistory(variant.id)}
-                      disabled={historyLoading === variant.id}
+                      aria-expanded={historyOpen === variant.id}
+                      onClick={(e) =>
+                        void fetchHistory(variant.id, e.currentTarget)
+                      }
+                      disabled={historyLoading !== null}
                     >
                       {historyOpen === variant.id ? (
                         <ChevronUp className="h-4 w-4" aria-hidden="true" />
@@ -1116,100 +1175,7 @@ export function InventoryManager({
                     </button>
                   </div>
 
-                  {/* Inline History Panel */}
-                  {historyOpen === variant.id && historyData[variant.id] && (
-                    <div className="inventory-manager__history-panel">
-                      <div className="inventory-manager__history-header">
-                        <h4>{he ? "היסטוריית תנועות" : "Movement History"}</h4>
-                        <button
-                          className="miro-button miro-button-secondary text-xs"
-                          onClick={closeHistory}
-                        >
-                          {he ? "סגור" : "Close"}
-                        </button>
-                      </div>
-                      {historyOpening[variant.id] ? (
-                        <p className="inventory-manager__history-empty">
-                          {he
-                            ? "יתרת פתיחה מיובאת"
-                            : "Imported opening balance"}
-                          : {historyOpening[variant.id]?.quantity} ·{" "}
-                          {formatDate(
-                            historyOpening[variant.id]!.captured_at,
-                            locale,
-                          )}
-                          .{" "}
-                          {he
-                            ? "זהו צילום מצב ללא רישום של עובד שביצע תנועה."
-                            : "This is a snapshot, not an employee stock movement."}
-                        </p>
-                      ) : null}
-                      {historyLoading === variant.id ? (
-                        <div className="inventory-manager__history-loading">
-                          <Loader2
-                            className="h-5 w-5 animate-spin"
-                            aria-hidden="true"
-                          />
-                          <span>
-                            {he ? "טוען היסטוריה…" : "Loading history…"}
-                          </span>
-                        </div>
-                      ) : historyData[variant.id].length === 0 ? (
-                        <p className="inventory-manager__history-empty">
-                          {he
-                            ? "אין תנועות מלאי לווריאנט זה"
-                            : "No stock movements for this variant"}
-                        </p>
-                      ) : (
-                        <div className="inventory-manager__history-list">
-                          {historyData[variant.id].map((movement) => (
-                            <div
-                              key={movement.id}
-                              className="inventory-manager__history-item"
-                            >
-                              <div className="inventory-manager__history-main">
-                                <span className="inventory-manager__history-date">
-                                  {formatDate(movement.created_at, locale)}
-                                </span>
-                                <span className="inventory-manager__history-type">
-                                  {getMovementLabel(movement.type, locale)}
-                                </span>
-                                <span
-                                  className={`inventory-manager__history-delta ${movement.delta > 0 ? "inventory-manager__history-delta--positive" : "inventory-manager__history-delta--negative"}`}
-                                >
-                                  {movement.delta > 0 ? "+" : ""}
-                                  {movement.delta}
-                                </span>
-                              </div>
-                              <div className="inventory-manager__history-details">
-                                {movement.reference && (
-                                  <span className="inventory-manager__history-ref">
-                                    {he ? "אסמכתא" : "Ref"}:{" "}
-                                    {movement.reference}
-                                  </span>
-                                )}
-                                {movement.note && (
-                                  <span className="inventory-manager__history-note">
-                                    {he ? "הערה" : "Note"}: {movement.note}
-                                  </span>
-                                )}
-                                <span className="inventory-manager__history-resulting">
-                                  {he ? "מלאי נוכחי" : "Current stock"}:{" "}
-                                  {movement.resulting_qty}
-                                </span>
-                                {movement.unit_cost !== null && (
-                                  <span className="inventory-manager__history-cost">
-                                    {he ? "עלות יחידה" : "Unit cost"}:{" "}
-                                    {formatCurrency(movement.unit_cost, locale)}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  {historyOpen === variant.id && renderHistory(variant)}
                 </div>
               ))}
             </div>

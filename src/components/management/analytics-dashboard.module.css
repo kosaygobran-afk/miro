@@ -252,3 +252,66 @@
 :global(html[data-appearance-version="2"]) .activityCard {
   gap: 1.4rem;
 }
+
+:global(html[data-appearance-version="2"]) .root {
+  .scope {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 1rem;
+  }
+  .cardField {
+    gap: 0.7rem;
+    padding: var(--report-pad);
+    border-radius: 1rem;
+  }
+  .sectionTitle {
+    justify-content: start;
+    text-align: start;
+    font-weight: 700;
+    font-size: 1.05rem;
+  }
+  .cardField .note {
+    text-align: start;
+    line-height: 1.5;
+  }
+  .activitySummary {
+    text-align: start;
+    padding-block: 0.5rem;
+    gap: 0.55rem;
+  }
+  .activitySummary > div {
+    gap: 0;
+  }
+  .activitySummary span {
+    font-size: 0.8rem;
+  }
+  .rankingList {
+    gap: 0.6rem;
+  }
+  .rankingItem {
+    align-items: baseline;
+    padding: 0;
+  }
+  .rankingFill {
+    background: var(--secondary-accent);
+  }
+  .cardField:last-child .rankingFill {
+    background: var(--accent-text);
+  }
+  .rankingTrack {
+    block-size: 0.3rem;
+    background: var(--border-subtle);
+  }
+}
+@container dashboard (min-width: 56rem) {
+  :global(html[data-appearance-version="2"]) .root .withChart {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    .activityCard {
+      grid-column: 1;
+      grid-row: 1/3;
+      align-self: start;
+    }
+  }
+}

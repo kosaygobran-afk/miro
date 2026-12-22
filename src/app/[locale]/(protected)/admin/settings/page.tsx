@@ -4,6 +4,7 @@ import { SettingsPanel } from "@/components/management/settings-panel";
 import { CeoSettings } from "@/components/management/ceo-settings";
 import { privateMetadata } from "@/components/auth/private-closed-page";
 import { SettingsDirectory } from "@/components/management/settings-directory";
+import styles from "@/components/management/settings-directory.module.css";
 import { PageHeader } from "@/components/management/ui/page-header";
 
 export const generateMetadata = privateMetadata("admin", "settings");
@@ -29,9 +30,13 @@ export default async function SettingsPage({
             : "Find controls for the website, storefront, business and user accounts."
         }
       />
-      <SettingsDirectory locale={safeLocale} isCeo={isCeo} />
-      <SettingsPanel locale={safeLocale} isCeo={isCeo} />
-      {isCeo && <CeoSettings locale={safeLocale} />}
+      <div className={styles.workspace}>
+        <SettingsDirectory locale={safeLocale} isCeo={isCeo} />
+        <div className={styles.sections}>
+          <SettingsPanel locale={safeLocale} isCeo={isCeo} />
+          {isCeo && <CeoSettings locale={safeLocale} />}
+        </div>
+      </div>
     </div>
   );
 }

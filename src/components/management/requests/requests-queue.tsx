@@ -470,7 +470,7 @@ export function RequestsQueue({
           </button>
         }
       />
-      <div className={report.metrics}>
+      <div className="mgmt-page-summary">
         <MetricCard
           icon={<Inbox size={20} />}
           label={he ? "פניות התואמות לסינון" : "Matching requests"}
@@ -496,39 +496,232 @@ export function RequestsQueue({
           value={loading ? "—" : overdue}
         />
       </div>
-      <div className={report.toolbar}>
-        <ReportChoices
-          label={he ? "תצוגת פניות" : "Queue view"}
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "table", label: he ? "טבלה" : "Table" },
-            { value: "board", label: he ? "לוח עבודה" : "Work board" },
-          ]}
-        />
-        <div className={styles.quickActions}>
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--ghost"
-            aria-pressed={assigned === selfId}
-            onClick={() =>
-              setFilter(() => setAssigned(assigned === selfId ? "any" : selfId))
-            }
-          >
-            {he ? "הפניות שלי" : "Assigned to me"}
-          </button>
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--secondary"
-            onClick={() => setFiltersOpen(true)}
-          >
-            <SlidersHorizontal size={17} aria-hidden="true" />
-            {he ? "סינון מתקדם" : "Advanced filters"}
-            {advancedCount ? (
-              <span className={styles.filterCount}>{advancedCount}</span>
+      <div className="mgmt-records">
+        <div className="mgmt-records__bar">
+          <ReportChoices
+            label={he ? "תצוגת פניות" : "Queue view"}
+            value={view}
+            onChange={setView}
+            options={[
+              { value: "table", label: he ? "טבלה" : "Table" },
+              { value: "board", label: he ? "לוח עבודה" : "Work board" },
+            ]}
+          />
+          <div className={styles.quickActions}>
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--ghost"
+              aria-pressed={assigned === selfId}
+              onClick={() =>
+                setFilter(() =>
+                  setAssigned(assigned === selfId ? "any" : selfId),
+                )
+              }
+            >
+              {he ? "הפניות שלי" : "Assigned to me"}
+            </button>
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--secondary"
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersHorizontal size={17} aria-hidden="true" />
+              {he ? "סינון מתקדם" : "Advanced filters"}
+              {advancedCount ? (
+                <span className={styles.filterCount}>{advancedCount}</span>
+              ) : null}
+            </button>
+            {advancedCount || statusTab !== "all" || searchInput ? (
+              <button
+                type="button"
+                className="mgmt-button mgmt-button--ghost"
+                onClick={resetFilters}
+              >
+                {he ? "נקה סינון" : "Reset filters"}
+              </button>
             ) : null}
-          </button>
-          {advancedCount || statusTab !== "all" || searchInput ? (
+          </div>
+        </div>
+
+        <Toolbar
+          searchValue={searchInput}
+          onSearchChange={setSearchInput}
+          searchPlaceholder={t(copy.searchPlaceholder)}
+          searchLabel={t(copy.searchLabel)}
+        >
+          <div className={styles.filtersRow}>
+            <div
+              className={styles.statusTabs}
+              role="group"
+              aria-label={t(copy.statusFilterLabel)}
+            >
+              <button
+                type="button"
+                className={styles.statusTab}
+                aria-pressed={statusTab === "all"}
+                onClick={() => selectStatus("all")}
+              >
+                {t(copy.statusAll)}
+              </button>
+              <button
+                type="button"
+                className={styles.statusTab}
+                aria-pressed={statusTab === "open"}
+                onClick={() => selectStatus("open")}
+              >
+                {he ? "פתוחות" : "Open"}
+              </button>
+              {REQUEST_STATUSES.map((status) => (
+                <button
+                  key={status}
+                  type="button"
+                  className={styles.statusTab}
+                  aria-pressed={statusTab === status}
+                  onClick={() => selectStatus(status)}
+                >
+                  {statusLabel(status)}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Toolbar>
+
+        <Drawer
+          open={filtersOpen}
+          onClose={() => setFiltersOpen(false)}
+          title={he ? "סינון פניות" : "Filter requests"}
+          side="end"
+          className={report.drawer}
+          closeLabel={he ? "סגירה" : "Close"}
+        >
+          <div className={styles.drawerFilters}>
+            <p className={report.muted}>
+              {he
+                ? "בחר את הפניות שחשובות לעבודה שלך. הסינון חל על כל התוצאות."
+                : "Focus on the requests that matter. Filters apply across all results."}
+            </p>
+            <label className="flex items-center gap-3 min-h-11">
+              <input
+                type="checkbox"
+                checked={staleOnly}
+                onChange={(event) =>
+                  setFilter(() => {
+                    if (event.target.checked) setStatusTab("new");
+                    setStaleOnly(event.target.checked);
+                  })
+                }
+              />
+              {he
+                ? "פניות חדשות הממתינות מעל 48 שעות"
+                : "New requests waiting over 48 hours"}
+            </label>
+            <div className={styles.selectWrap}>
+              <label className={styles.selectLabel} htmlFor="rq-assignee">
+                {t(copy.assigneeLabel)}
+              </label>
+              <select
+                id="rq-assignee"
+                className={styles.select}
+                value={assigned}
+                onChange={(event) =>
+                  setFilter(() => setAssigned(event.target.value))
+                }
+              >
+                <option value="any">{t(copy.assigneeAny)}</option>
+                <option value="unassigned">{t(copy.assigneeUnassigned)}</option>
+                {staff.map((member) => (
+                  <option key={member.id} value={member.id}>
+                    {member.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={styles.selectWrap}>
+              <label className={styles.selectLabel} htmlFor="rq-source">
+                {t(copy.sourceLabel)}
+              </label>
+              <select
+                id="rq-source"
+                className={styles.select}
+                value={source}
+                onChange={(event) =>
+                  setFilter(() => setSource(event.target.value))
+                }
+              >
+                <option value="">{t(copy.sourceAny)}</option>
+                {knownSources.map((entry) => (
+                  <option key={entry} value={entry}>
+                    {entry}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={styles.selectWrap}>
+              <label className={styles.selectLabel} htmlFor="rq-locale">
+                {t(copy.localeLabel)}
+              </label>
+              <select
+                id="rq-locale"
+                className={styles.select}
+                value={localeFilter}
+                onChange={(event) =>
+                  setFilter(() => setLocaleFilter(event.target.value))
+                }
+              >
+                <option value="">{t(copy.localeAny)}</option>
+                <option value="he">עברית</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+
+            <ProductFilter
+              locale={locale}
+              value={productOption}
+              onChange={(option) => setFilter(() => setProductOption(option))}
+            />
+
+            <button
+              type="button"
+              className={styles.toggleButton}
+              aria-pressed={dateRange !== null}
+              onClick={() =>
+                setFilter(() =>
+                  setDateRange((prev) =>
+                    prev
+                      ? null
+                      : { preset: "last7", ...resolveDateRange("last7") },
+                  ),
+                )
+              }
+            >
+              {t(copy.dateFilterToggle)}
+            </button>
+            {dateRange ? (
+              <div className={styles.dateFilterPanel}>
+                <DateRangePicker
+                  value={dateRange}
+                  onChange={(next) => setFilter(() => setDateRange(next))}
+                  labels={dateRangeLabels(locale)}
+                />
+                <button
+                  type="button"
+                  className={styles.toggleButton}
+                  onClick={() => setFilter(() => setDateRange(null))}
+                >
+                  {t(copy.dateFilterClear)}
+                </button>
+              </div>
+            ) : null}
+
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--primary"
+              onClick={() => setFiltersOpen(false)}
+            >
+              {he ? "הצג תוצאות" : "Show results"}
+            </button>
             <button
               type="button"
               className="mgmt-button mgmt-button--ghost"
@@ -536,480 +729,297 @@ export function RequestsQueue({
             >
               {he ? "נקה סינון" : "Reset filters"}
             </button>
-          ) : null}
-        </div>
-      </div>
-
-      <Toolbar
-        searchValue={searchInput}
-        onSearchChange={setSearchInput}
-        searchPlaceholder={t(copy.searchPlaceholder)}
-        searchLabel={t(copy.searchLabel)}
-      >
-        <div className={styles.filtersRow}>
-          <div
-            className={styles.statusTabs}
-            role="group"
-            aria-label={t(copy.statusFilterLabel)}
-          >
-            <button
-              type="button"
-              className={styles.statusTab}
-              aria-pressed={statusTab === "all"}
-              onClick={() => selectStatus("all")}
-            >
-              {t(copy.statusAll)}
-            </button>
-            <button
-              type="button"
-              className={styles.statusTab}
-              aria-pressed={statusTab === "open"}
-              onClick={() => selectStatus("open")}
-            >
-              {he ? "פתוחות" : "Open"}
-            </button>
-            {REQUEST_STATUSES.map((status) => (
-              <button
-                key={status}
-                type="button"
-                className={styles.statusTab}
-                aria-pressed={statusTab === status}
-                onClick={() => selectStatus(status)}
-              >
-                {statusLabel(status)}
-              </button>
-            ))}
           </div>
-        </div>
-      </Toolbar>
+        </Drawer>
 
-      <Drawer
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        title={he ? "סינון פניות" : "Filter requests"}
-        side="end"
-        className={report.drawer}
-        closeLabel={he ? "סגירה" : "Close"}
-      >
-        <div className={styles.drawerFilters}>
-          <p className={report.muted}>
-            {he
-              ? "בחר את הפניות שחשובות לעבודה שלך. הסינון חל על כל התוצאות."
-              : "Focus on the requests that matter. Filters apply across all results."}
-          </p>
-          <label className="flex items-center gap-3 min-h-11">
-            <input
-              type="checkbox"
-              checked={staleOnly}
-              onChange={(event) =>
-                setFilter(() => {
-                  if (event.target.checked) setStatusTab("new");
-                  setStaleOnly(event.target.checked);
-                })
-              }
-            />
-            {he
-              ? "פניות חדשות הממתינות מעל 48 שעות"
-              : "New requests waiting over 48 hours"}
-          </label>
-          <div className={styles.selectWrap}>
-            <label className={styles.selectLabel} htmlFor="rq-assignee">
-              {t(copy.assigneeLabel)}
-            </label>
-            <select
-              id="rq-assignee"
-              className={styles.select}
-              value={assigned}
-              onChange={(event) =>
-                setFilter(() => setAssigned(event.target.value))
-              }
-            >
-              <option value="any">{t(copy.assigneeAny)}</option>
-              <option value="unassigned">{t(copy.assigneeUnassigned)}</option>
-              {staff.map((member) => (
-                <option key={member.id} value={member.id}>
-                  {member.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        {staffError ? <Notice tone="warning">{staffError}</Notice> : null}
 
-          <div className={styles.selectWrap}>
-            <label className={styles.selectLabel} htmlFor="rq-source">
-              {t(copy.sourceLabel)}
-            </label>
-            <select
-              id="rq-source"
-              className={styles.select}
-              value={source}
-              onChange={(event) =>
-                setFilter(() => setSource(event.target.value))
-              }
-            >
-              <option value="">{t(copy.sourceAny)}</option>
-              {knownSources.map((entry) => (
-                <option key={entry} value={entry}>
-                  {entry}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className={styles.selectWrap}>
-            <label className={styles.selectLabel} htmlFor="rq-locale">
-              {t(copy.localeLabel)}
-            </label>
-            <select
-              id="rq-locale"
-              className={styles.select}
-              value={localeFilter}
-              onChange={(event) =>
-                setFilter(() => setLocaleFilter(event.target.value))
-              }
-            >
-              <option value="">{t(copy.localeAny)}</option>
-              <option value="he">עברית</option>
-              <option value="en">English</option>
-            </select>
-          </div>
-
-          <ProductFilter
-            locale={locale}
-            value={productOption}
-            onChange={(option) => setFilter(() => setProductOption(option))}
+        {error ? (
+          <ErrorState
+            title={copy.errorTitle[locale]}
+            description={error === copy.errorTitle[locale] ? undefined : error}
+            onRetry={() => setReloadKey((key) => key + 1)}
+            retryLabel={t(copy.errorRetry)}
           />
-
-          <button
-            type="button"
-            className={styles.toggleButton}
-            aria-pressed={dateRange !== null}
-            onClick={() =>
-              setFilter(() =>
-                setDateRange((prev) =>
-                  prev
-                    ? null
-                    : { preset: "last7", ...resolveDateRange("last7") },
-                ),
-              )
-            }
-          >
-            {t(copy.dateFilterToggle)}
-          </button>
-          {dateRange ? (
-            <div className={styles.dateFilterPanel}>
-              <DateRangePicker
-                value={dateRange}
-                onChange={(next) => setFilter(() => setDateRange(next))}
-                labels={dateRangeLabels(locale)}
-              />
-              <button
-                type="button"
-                className={styles.toggleButton}
-                onClick={() => setFilter(() => setDateRange(null))}
-              >
-                {t(copy.dateFilterClear)}
-              </button>
-            </div>
-          ) : null}
-
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--primary"
-            onClick={() => setFiltersOpen(false)}
-          >
-            {he ? "הצג תוצאות" : "Show results"}
-          </button>
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--ghost"
-            onClick={resetFilters}
-          >
-            {he ? "נקה סינון" : "Reset filters"}
-          </button>
-        </div>
-      </Drawer>
-
-      {staffError ? <Notice tone="warning">{staffError}</Notice> : null}
-
-      {error ? (
-        <ErrorState
-          title={copy.errorTitle[locale]}
-          description={error === copy.errorTitle[locale] ? undefined : error}
-          onRetry={() => setReloadKey((key) => key + 1)}
-          retryLabel={t(copy.errorRetry)}
-        />
-      ) : showSkeleton ? (
-        <TableSkeleton
-          columns={[
-            t(copy.colContact),
-            t(copy.colProduct),
-            t(copy.colReceived),
-            t(copy.colStatus),
-            t(copy.colAssignee),
-            he ? "פעולות" : "Actions",
-          ]}
-          rows={6}
-        />
-      ) : (
-        <>
-          <div aria-busy={loading}>
-            {view === "board" && rows.length > 0 ? (
-              <>
-                <p className={report.muted}>
-                  {he
-                    ? "הלוח מציג את העמוד הנוכחי. עבור בין עמודים כדי לראות פניות נוספות."
-                    : "The board shows the current page. Use pagination to see more requests."}
-                </p>
-                <div className={styles.board}>
-                  {REQUEST_STATUSES.map((status) => (
-                    <section
-                      key={status}
-                      className={styles.boardColumn}
-                      data-status={status}
-                      aria-label={statusLabel(status)}
-                    >
-                      <h2 className={styles.boardTitle}>
-                        <span>{statusLabel(status)}</span>
-                        <span>
-                          {rows.filter((row) => row.status === status).length}
-                        </span>
-                      </h2>
-                      {rows
-                        .filter((row) => row.status === status)
-                        .map((row) => (
-                          <button
-                            key={row.id}
-                            type="button"
-                            className={styles.requestCard}
-                            onClick={() => setSelected(row)}
-                          >
-                            <OverflowText
-                              text={row.customer.name}
-                              focusable={false}
-                            />
-                            <span className={styles.productMeta}>
+        ) : showSkeleton ? (
+          <TableSkeleton
+            columns={[
+              t(copy.colContact),
+              t(copy.colProduct),
+              t(copy.colReceived),
+              t(copy.colStatus),
+              t(copy.colAssignee),
+              he ? "פעולות" : "Actions",
+            ]}
+            rows={6}
+          />
+        ) : (
+          <>
+            <div aria-busy={loading}>
+              {view === "board" && rows.length > 0 ? (
+                <>
+                  <p className={report.muted}>
+                    {he
+                      ? "הלוח מציג את העמוד הנוכחי. עבור בין עמודים כדי לראות פניות נוספות."
+                      : "The board shows the current page. Use pagination to see more requests."}
+                  </p>
+                  <div className={styles.board}>
+                    {REQUEST_STATUSES.map((status) => (
+                      <section
+                        key={status}
+                        className={styles.boardColumn}
+                        data-status={status}
+                        aria-label={statusLabel(status)}
+                      >
+                        <h2 className={styles.boardTitle}>
+                          <span>{statusLabel(status)}</span>
+                          <span>
+                            {rows.filter((row) => row.status === status).length}
+                          </span>
+                        </h2>
+                        {rows
+                          .filter((row) => row.status === status)
+                          .map((row) => (
+                            <button
+                              key={row.id}
+                              type="button"
+                              className={styles.requestCard}
+                              onClick={() => setSelected(row)}
+                            >
                               <OverflowText
-                                text={
-                                  row.product
-                                    ? he
-                                      ? row.product.name_he
-                                      : row.product.name_en
-                                    : t(copy.noProduct)
-                                }
+                                text={row.customer.name}
                                 focusable={false}
                               />
-                            </span>
-                            <span className={styles.cardMessage}>
-                              {row.message}
-                            </span>
-                            <span className={styles.cardFooter}>
-                              <time dateTime={row.created_at}>
-                                {new Date(row.created_at).toLocaleDateString(
-                                  he ? "he-IL" : "en-IL",
-                                  {
-                                    timeZone: "Asia/Jerusalem",
-                                    month: "short",
-                                    day: "numeric",
-                                  },
-                                )}
-                              </time>
-                              <span>
-                                {row.assignedTo
-                                  ? row.assignedTo.displayName || selfName
-                                  : t(copy.unassignedShort)}
-                              </span>
-                            </span>
-                          </button>
-                        ))}
-                      {!rows.some((row) => row.status === status) ? (
-                        <p className={report.muted}>
-                          {he
-                            ? "אין פניות בעמוד זה"
-                            : "No requests on this page"}
-                        </p>
-                      ) : null}
-                    </section>
-                  ))}
-                </div>
-              </>
-            ) : (
-              <DataTable
-                tableClassName={styles.queueTable}
-                caption={t(copy.tableCaption)}
-                minWidth="56rem"
-                isEmpty={rows.length === 0}
-                emptyState={
-                  <EmptyState
-                    icon={<Inbox size={22} aria-hidden="true" />}
-                    title={t(copy.emptyTitle)}
-                    description={t(copy.emptyDescription)}
-                  />
-                }
-                head={
-                  <tr>
-                    <th scope="col">{t(copy.colContact)}</th>
-                    <th scope="col">{t(copy.colProduct)}</th>
-                    <th scope="col">{t(copy.colReceived)}</th>
-                    <th scope="col">{t(copy.colStatus)}</th>
-                    <th scope="col">{t(copy.colAssignee)}</th>
-                    <th scope="col">
-                      <span className="sr-only">{t(copy.colOpen)}</span>
-                    </th>
-                  </tr>
-                }
-              >
-                {rows.map((row) => {
-                  const received = formatReceived(row.created_at, locale);
-                  const ageMs =
-                    loadedAt === null
-                      ? 0
-                      : loadedAt - new Date(row.created_at).getTime();
-                  const stale =
-                    row.status === "new" &&
-                    loadedAt !== null &&
-                    ageMs >= STALE_AFTER_HOURS * 3_600_000;
-                  const productName = row.product
-                    ? he
-                      ? row.product.name_he
-                      : row.product.name_en
-                    : null;
-                  return (
-                    <tr key={row.id}>
-                      <td>
-                        <div className={styles.contactCell}>
-                          <span className={styles.contactName} dir="auto">
-                            <OverflowText text={row.customer.name} />
-                          </span>
-                          <span className={styles.contactLinks}>
-                            {row.customer.phone ? (
-                              <a href={`tel:${row.customer.phone}`} dir="ltr">
+                              <span className={styles.productMeta}>
                                 <OverflowText
-                                  text={row.customer.phone}
+                                  text={
+                                    row.product
+                                      ? he
+                                        ? row.product.name_he
+                                        : row.product.name_en
+                                      : t(copy.noProduct)
+                                  }
+                                  focusable={false}
+                                />
+                              </span>
+                              <span className={styles.cardMessage}>
+                                {row.message}
+                              </span>
+                              <span className={styles.cardFooter}>
+                                <time dateTime={row.created_at}>
+                                  {new Date(row.created_at).toLocaleDateString(
+                                    he ? "he-IL" : "en-IL",
+                                    {
+                                      timeZone: "Asia/Jerusalem",
+                                      month: "short",
+                                      day: "numeric",
+                                    },
+                                  )}
+                                </time>
+                                <span>
+                                  {row.assignedTo
+                                    ? row.assignedTo.displayName || selfName
+                                    : t(copy.unassignedShort)}
+                                </span>
+                              </span>
+                            </button>
+                          ))}
+                        {!rows.some((row) => row.status === status) ? (
+                          <p className={report.muted}>
+                            {he
+                              ? "אין פניות בעמוד זה"
+                              : "No requests on this page"}
+                          </p>
+                        ) : null}
+                      </section>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <DataTable
+                  tableClassName={styles.queueTable}
+                  captionHidden
+                  caption={t(copy.tableCaption)}
+                  minWidth="56rem"
+                  isEmpty={rows.length === 0}
+                  emptyState={
+                    <EmptyState
+                      icon={<Inbox size={22} aria-hidden="true" />}
+                      title={t(copy.emptyTitle)}
+                      description={t(copy.emptyDescription)}
+                    />
+                  }
+                  head={
+                    <tr>
+                      <th scope="col">{t(copy.colContact)}</th>
+                      <th scope="col">{t(copy.colProduct)}</th>
+                      <th scope="col">{t(copy.colReceived)}</th>
+                      <th scope="col">{t(copy.colStatus)}</th>
+                      <th scope="col">{t(copy.colAssignee)}</th>
+                      <th scope="col">
+                        <span className="sr-only">{t(copy.colOpen)}</span>
+                      </th>
+                    </tr>
+                  }
+                >
+                  {rows.map((row) => {
+                    const received = formatReceived(row.created_at, locale);
+                    const ageMs =
+                      loadedAt === null
+                        ? 0
+                        : loadedAt - new Date(row.created_at).getTime();
+                    const stale =
+                      row.status === "new" &&
+                      loadedAt !== null &&
+                      ageMs >= STALE_AFTER_HOURS * 3_600_000;
+                    const productName = row.product
+                      ? he
+                        ? row.product.name_he
+                        : row.product.name_en
+                      : null;
+                    return (
+                      <tr key={row.id}>
+                        <td>
+                          <div className={styles.contactCell}>
+                            <span className={styles.contactName} dir="auto">
+                              <OverflowText text={row.customer.name} />
+                            </span>
+                            <span className={styles.contactLinks}>
+                              {row.customer.phone ? (
+                                <a href={`tel:${row.customer.phone}`} dir="ltr">
+                                  <OverflowText
+                                    text={row.customer.phone}
+                                    dir="ltr"
+                                    focusable={false}
+                                  />
+                                </a>
+                              ) : null}
+                              <a
+                                href={`mailto:${row.customer.email}`}
+                                dir="ltr"
+                              >
+                                <OverflowText
+                                  text={row.customer.email}
                                   dir="ltr"
                                   focusable={false}
                                 />
                               </a>
-                            ) : null}
-                            <a href={`mailto:${row.customer.email}`} dir="ltr">
-                              <OverflowText
-                                text={row.customer.email}
-                                dir="ltr"
-                                focusable={false}
-                              />
-                            </a>
-                            {row.customer.phone ? (
-                              <a
-                                href={whatsappHref(row.customer.phone)}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {t(copy.whatsappAction)}
-                              </a>
-                            ) : null}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {productName ? (
-                          <>
-                            <OverflowText text={productName} />
-                            {row.variant ? (
-                              <>
-                                {" "}
-                                <span className={styles.productMeta} dir="ltr">
-                                  <OverflowText
-                                    text={row.variant.sku}
+                              {row.customer.phone ? (
+                                <a
+                                  href={whatsappHref(row.customer.phone)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {t(copy.whatsappAction)}
+                                </a>
+                              ) : null}
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          {productName ? (
+                            <>
+                              <OverflowText text={productName} />
+                              {row.variant ? (
+                                <>
+                                  {" "}
+                                  <span
+                                    className={styles.productMeta}
                                     dir="ltr"
-                                  />
-                                </span>
-                              </>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className={styles.productMeta}>
-                            {t(copy.noProduct)}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <time dateTime={received.dateTime} dir="ltr">
-                          {received.text}
-                        </time>
-                        {stale ? (
-                          <span className={styles.ageBadge}>
-                            {ageText(ageMs, locale)}
-                          </span>
-                        ) : null}
-                      </td>
-                      <td>
-                        <StatusBadge status={row.status}>
-                          {statusLabel(row.status)}
-                        </StatusBadge>
-                      </td>
-                      <td>
-                        {row.assignedTo ? (
-                          <span dir="auto">
-                            <OverflowText
-                              text={
-                                (row.assignedTo.id === selfId
-                                  ? selfName || row.assignedTo.displayName
-                                  : row.assignedTo.displayName) ??
-                                t(copy.assigneeUnassigned)
-                              }
-                            />
-                          </span>
-                        ) : (
-                          <span className={styles.productMeta}>
-                            {t(copy.unassignedShort)}
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <IconAction
-                          className={styles.rowChevron}
-                          label={t(copy.openDetails)}
-                          onClick={() => setSelected(row)}
-                        >
-                          <ChevronLeft size={16} aria-hidden="true" />
-                        </IconAction>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </DataTable>
-            )}
-          </div>
-
-          {totalCount > 0 ? (
-            <div className={styles.pagination}>
-              <p className={styles.paginationInfo} aria-live="polite">
-                {`${totalCount} ${t(copy.resultsCount)} · ${page} ${t(copy.paginationOf)} ${pages}`}
-              </p>
-              <div className={styles.paginationButtons}>
-                <button
-                  type="button"
-                  className="mgmt-button mgmt-button--ghost"
-                  disabled={loading || offset === 0}
-                  onClick={() =>
-                    setOffset((prev) => Math.max(0, prev - PAGE_SIZE))
-                  }
-                >
-                  {t(copy.prevPage)}
-                </button>
-                <button
-                  type="button"
-                  className="mgmt-button mgmt-button--ghost"
-                  disabled={loading || offset + PAGE_SIZE >= totalCount}
-                  onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
-                >
-                  {t(copy.nextPage)}
-                </button>
-              </div>
+                                  >
+                                    <OverflowText
+                                      text={row.variant.sku}
+                                      dir="ltr"
+                                    />
+                                  </span>
+                                </>
+                              ) : null}
+                            </>
+                          ) : (
+                            <span className={styles.productMeta}>
+                              {t(copy.noProduct)}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <time dateTime={received.dateTime} dir="ltr">
+                            {received.text}
+                          </time>
+                          {stale ? (
+                            <span className={styles.ageBadge}>
+                              {ageText(ageMs, locale)}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td>
+                          <StatusBadge status={row.status}>
+                            {statusLabel(row.status)}
+                          </StatusBadge>
+                        </td>
+                        <td>
+                          {row.assignedTo ? (
+                            <span dir="auto">
+                              <OverflowText
+                                text={
+                                  (row.assignedTo.id === selfId
+                                    ? selfName || row.assignedTo.displayName
+                                    : row.assignedTo.displayName) ??
+                                  t(copy.assigneeUnassigned)
+                                }
+                              />
+                            </span>
+                          ) : (
+                            <span className={styles.productMeta}>
+                              {t(copy.unassignedShort)}
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <IconAction
+                            className={styles.rowChevron}
+                            label={t(copy.openDetails)}
+                            onClick={() => setSelected(row)}
+                          >
+                            <ChevronLeft size={16} aria-hidden="true" />
+                          </IconAction>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </DataTable>
+              )}
             </div>
-          ) : null}
-        </>
-      )}
 
+            {totalCount > 0 ? (
+              <div className={styles.pagination}>
+                <p className={styles.paginationInfo} aria-live="polite">
+                  {`${totalCount} ${t(copy.resultsCount)} · ${page} ${t(copy.paginationOf)} ${pages}`}
+                </p>
+                <div className={styles.paginationButtons}>
+                  <button
+                    type="button"
+                    className="mgmt-button mgmt-button--ghost"
+                    disabled={loading || offset === 0}
+                    onClick={() =>
+                      setOffset((prev) => Math.max(0, prev - PAGE_SIZE))
+                    }
+                  >
+                    {t(copy.prevPage)}
+                  </button>
+                  <button
+                    type="button"
+                    className="mgmt-button mgmt-button--ghost"
+                    disabled={loading || offset + PAGE_SIZE >= totalCount}
+                    onClick={() => setOffset((prev) => prev + PAGE_SIZE)}
+                  >
+                    {t(copy.nextPage)}
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
       <RequestDrawer
         key={selected?.id}
         open={selected !== null}

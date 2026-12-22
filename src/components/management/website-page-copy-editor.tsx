@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { FileText, RotateCcw, Save } from "lucide-react";
+import { FileText, RotateCcw, Save, Languages } from "lucide-react";
 import {
   defaultWebsitePageCopy,
   websitePageCopySchema,
@@ -13,6 +13,8 @@ import {
 } from "@/lib/website-page-copy";
 import type { Locale } from "@/lib/i18n";
 import { ErrorState, FormField, FormSection, FormSkeleton, Notice } from "./ui";
+
+import styles from "./website-page-copy-editor.module.css";
 
 const endpoint = "/api/management/settings/page-copy";
 const pageLabels = {
@@ -179,7 +181,7 @@ export function WebsitePageCopyEditor({
       ) : !saved ? (
         <FormSkeleton />
       ) : (
-        <form onSubmit={publish} className="min-w-0 space-y-5">
+        <form onSubmit={publish} className={styles.editor}>
           {!canEdit ? (
             <Notice>
               {he
@@ -187,29 +189,96 @@ export function WebsitePageCopyEditor({
                 : "The CEO can publish page text."}
             </Notice>
           ) : null}
-          <FormField label={he ? "אזור באתר" : "Website section"}>
-            {(control) => (
-              <select
-                {...control}
-                className="mgmt-select"
-                value={page}
-                disabled={submitting}
-                onChange={(event) =>
-                  setPage(event.target.value as WebsitePageKey)
-                }
-              >
-                {websitePageKeys.map((key) => (
-                  <option key={key} value={key}>
-                    {pageLabels[key][locale]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-          <div className="grid min-w-0 gap-5 lg:grid-cols-2">
+          <div className={styles.toolbar}>
+            <FormField label={he ? "אזור באתר" : "Website section"}>
+              {(control) => (
+                <select
+                  {...control}
+                  className="mgmt-select"
+                  value={page}
+                  disabled={submitting}
+                  onChange={(event) =>
+                    setPage(event.target.value as WebsitePageKey)
+                  }
+                >
+                  {websitePageKeys.map((key) => (
+                    <option key={key} value={key}>
+                      {pageLabels[key][locale]}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
+            {canEdit ? (
+              <div className={styles.actions}>
+                <button
+                  type="button"
+                  className="mgmt-button"
+                  disabled={!draft[page] || submitting}
+                  onClick={() => {
+                    setDraft((current) => {
+                      const next = { ...current };
+                      delete next[page];
+                      return next;
+                    });
+                    setMessage(null);
+                  }}
+                >
+                  <RotateCcw size={16} aria-hidden="true" />
+                  {he
+                    ? "ברירת מחדל לעמוד בטיוטה"
+                    : "Use default page text in draft"}
+                </button>
+                <button
+                  type="button"
+                  className="mgmt-button"
+                  disabled={submitting || (!dirty && !needsReload)}
+                  onClick={
+                    needsReload
+                      ? reload
+                      : () => {
+                          setDraft(saved.copy);
+                          setMessage(null);
+                        }
+                  }
+                >
+                  {needsReload
+                    ? he
+                      ? "טעינת טקסט שמור"
+                      : "Reload saved text"
+                    : he
+                      ? "ביטול שינויים"
+                      : "Discard changes"}
+                </button>
+                <button
+                  type="submit"
+                  className="mgmt-button mgmt-button--primary"
+                  disabled={!dirty || submitting || needsReload}
+                >
+                  <Save size={16} aria-hidden="true" />
+                  {submitting
+                    ? he
+                      ? "מפרסם…"
+                      : "Publishing…"
+                    : he
+                      ? "פרסום טקסט"
+                      : "Publish page text"}
+                </button>
+              </div>
+            ) : null}
+          </div>
+          {changedPages.length > 0 ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {he ? "שינויים בטיוטה בעמודים" : "Unpublished changes on"}{" "}
+              {changedPages.map((key) => pageLabels[key][locale]).join(", ")}
+            </p>
+          ) : null}
+          {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
+          <div className={styles.columns}>
             {([locale, he ? "en" : "he"] as const).map((language) => (
-              <fieldset key={language} className="min-w-0 space-y-4">
-                <legend className="font-semibold">
+              <fieldset key={language} className={styles.language}>
+                <legend>
+                  <Languages size={16} aria-hidden="true" />{" "}
                   {language === "he"
                     ? he
                       ? "עברית"
@@ -218,6 +287,20 @@ export function WebsitePageCopyEditor({
                       ? "אנגלית"
                       : "English"}
                 </legend>
+                <div className={styles.sample}>
+                  <small>{he ? "תצוגה מקדימה" : "Text preview"}</small>
+                  <div lang={language} dir={language === "he" ? "rtl" : "ltr"}>
+                    <span>{pageText[language].eyebrow}</span>
+                    <strong>
+                      {pageText[language].title}{" "}
+                      <em>{pageText[language].accent}</em>
+                      {pageText[language].closing && (
+                        <> {pageText[language].closing}</>
+                      )}
+                    </strong>
+                    <p>{pageText[language].description}</p>
+                  </div>
+                </div>
                 {fields
                   .filter((field) => field !== "closing" || page === "home")
                   .map((field) => (
@@ -271,70 +354,6 @@ export function WebsitePageCopyEditor({
               </fieldset>
             ))}
           </div>
-          {changedPages.length > 0 ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {he ? "שינויים בטיוטה בעמודים" : "Unpublished changes on"}{" "}
-              {changedPages.map((key) => pageLabels[key][locale]).join(", ")}
-            </p>
-          ) : null}
-          {message ? <Notice tone={message.tone}>{message.text}</Notice> : null}
-          {canEdit ? (
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="submit"
-                className="mgmt-button mgmt-button--primary"
-                disabled={!dirty || submitting || needsReload}
-              >
-                <Save size={16} aria-hidden="true" />
-                {submitting
-                  ? he
-                    ? "מפרסם…"
-                    : "Publishing…"
-                  : he
-                    ? "פרסום טקסט"
-                    : "Publish page text"}
-              </button>
-              <button
-                type="button"
-                className="mgmt-button"
-                disabled={!draft[page] || submitting}
-                onClick={() => {
-                  setDraft((current) => {
-                    const next = { ...current };
-                    delete next[page];
-                    return next;
-                  });
-                  setMessage(null);
-                }}
-              >
-                <RotateCcw size={16} aria-hidden="true" />
-                {he
-                  ? "ברירת מחדל לעמוד בטיוטה"
-                  : "Use default page text in draft"}
-              </button>
-              <button
-                type="button"
-                className="mgmt-button"
-                disabled={submitting || (!dirty && !needsReload)}
-                onClick={
-                  needsReload
-                    ? reload
-                    : () => {
-                        setDraft(saved.copy);
-                        setMessage(null);
-                      }
-                }
-              >
-                {needsReload
-                  ? he
-                    ? "טעינת טקסט שמור"
-                    : "Reload saved text"
-                  : he
-                    ? "ביטול שינויים"
-                    : "Discard changes"}
-              </button>
-            </div>
-          ) : null}
         </form>
       )}
     </FormSection>

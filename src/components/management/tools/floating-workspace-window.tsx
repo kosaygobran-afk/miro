@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -57,11 +58,34 @@ interface FloatingWorkspaceWindowProps {
 
 const SHEET_MEDIA_QUERY = "(max-width: 767px)";
 const VIEWPORT_MARGIN = 8;
-const MIN_VISIBLE = 96;
 const MIN_WIDTH = 320;
 const MIN_HEIGHT = 240;
 
-type ResizeHandle = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw";
+const handles = {
+  n: styles.resizeN,
+  ne: styles.resizeNE,
+  e: styles.resizeE,
+  se: styles.resizeSE,
+  s: styles.resizeS,
+  sw: styles.resizeSW,
+  w: styles.resizeW,
+  nw: styles.resizeNW,
+};
+type ResizeHandle = keyof typeof handles;
+
+function resizeLimits(element: HTMLElement) {
+  const css = getComputedStyle(element);
+  return {
+    width: Math.min(
+      parseFloat(css.maxWidth) || Infinity,
+      window.innerWidth - 2 * VIEWPORT_MARGIN,
+    ),
+    height: Math.min(
+      parseFloat(css.maxHeight) || Infinity,
+      window.innerHeight - 2 * VIEWPORT_MARGIN,
+    ),
+  };
+}
 
 /**
  * Non-modal floating workspace window for management tools.
@@ -111,6 +135,7 @@ export function FloatingWorkspaceWindow({
     startY: number;
     startWidth: number;
     startHeight: number;
+    limits: ReturnType<typeof resizeLimits>;
     lastWidth: number;
     lastHeight: number;
     lastX: number;
@@ -390,15 +415,11 @@ export function FloatingWorkspaceWindow({
   ) => {
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const maxX = viewportWidth - Math.min(width, MIN_VISIBLE) - VIEWPORT_MARGIN;
-    const minX = Math.min(VIEWPORT_MARGIN, viewportWidth - MIN_VISIBLE - width);
-    const maxY = viewportHeight - Math.min(height, 56) - VIEWPORT_MARGIN;
+    const maxX = viewportWidth - width - VIEWPORT_MARGIN;
+    const maxY = viewportHeight - height - VIEWPORT_MARGIN;
     return {
-      x: Math.min(
-        Math.max(x, Math.min(minX, VIEWPORT_MARGIN)),
-        Math.max(maxX, VIEWPORT_MARGIN),
-      ),
-      y: Math.min(Math.max(y, VIEWPORT_MARGIN), maxY),
+      x: Math.max(VIEWPORT_MARGIN, Math.min(x, maxX)),
+      y: Math.max(VIEWPORT_MARGIN, Math.min(y, maxY)),
     };
   };
 
@@ -507,7 +528,7 @@ export function FloatingWorkspaceWindow({
     const target = event.target as HTMLElement;
     if (
       target.closest(
-        "button, a, input, textarea, select, [data-no-drag], .resize-handle",
+        "button, a, input, textarea, select, [data-no-drag], [data-handle]",
       )
     ) {
       return;
@@ -543,8 +564,8 @@ export function FloatingWorkspaceWindow({
     drag.lastY = next.y;
     el.style.left = `${next.x}px`;
     el.style.top = `${next.y}px`;
-    el.style.insetInlineStart = "auto";
-    el.style.insetBlockEnd = "auto";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
   };
 
   const endDrag = (event: ReactPointerEvent<HTMLElement>) => {
@@ -556,18 +577,69 @@ export function FloatingWorkspaceWindow({
     }
   };
 
-  // Resize handlers
-  const getResizeHandle = (target: HTMLElement): ResizeHandle | null => {
-    const handle = target.closest(".resize-handle");
-    if (!handle) return null;
-    return handle.getAttribute("data-handle") as ResizeHandle | null;
+  // Two focusable edges expose the same width and height as pointer resizing.
+  // Actual bounds can differ from saved dimensions after a viewport change.
+  const resizable =
+    open && !minimized && !isSheet && !viewportMode && mode === "floating";
+  const [dimensions, setDimensions] = useState({ ...size, limits: size });
+  useEffect(() => {
+    const element = windowRef.current;
+    if (!element || !resizable) return;
+    const measure = () =>
+      setDimensions({
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+        limits: resizeLimits(element),
+      });
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [resizable]);
+
+  const resizeWithKey = (
+    event: ReactKeyboardEvent<HTMLElement>,
+    axis: "width" | "height",
+  ) => {
+    const element = windowRef.current;
+    if (!element || !resizable) return;
+    const horizontal = axis === "width";
+    const min = horizontal ? MIN_WIDTH : MIN_HEIGHT;
+    const max = Math.max(min, resizeLimits(element)[axis]);
+    const rect = element.getBoundingClientRect();
+    const step = event.shiftKey ? 64 : 16;
+    const next =
+      event.key === "Home"
+        ? min
+        : event.key === "End"
+          ? max
+          : event.key === (horizontal ? "ArrowLeft" : "ArrowUp")
+            ? rect[axis] - step
+            : event.key === (horizontal ? "ArrowRight" : "ArrowDown")
+              ? rect[axis] + step
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const bounds = {
+      width: rect.width,
+      height: rect.height,
+      [axis]: Math.min(max, Math.max(min, next)),
+    };
+    onActivate();
+    onSizeChange(bounds);
+    onPositionChange(
+      clampPosition(rect.left, rect.top, bounds.width, bounds.height),
+    );
   };
 
   const onResizePointerDown = (event: ReactPointerEvent<HTMLElement>) => {
-    if (viewportMode || isSheet || event.button !== 0 || mode === "maximized")
-      return;
-    const handle = getResizeHandle(event.target as HTMLElement);
-    if (!handle) return;
+    if (!resizable || event.button !== 0) return;
+    const handle = event.currentTarget.dataset.handle as ResizeHandle;
+    if (!Object.hasOwn(handles, handle)) return;
     const el = windowRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
@@ -580,6 +652,7 @@ export function FloatingWorkspaceWindow({
       startY: rect.top,
       startWidth: rect.width,
       startHeight: rect.height,
+      limits: resizeLimits(el),
       lastWidth: rect.width,
       lastHeight: rect.height,
       lastX: rect.left,
@@ -610,21 +683,21 @@ export function FloatingWorkspaceWindow({
       newWidth = Math.max(MIN_WIDTH, resize.startWidth + dx);
     }
     if (resize.handle.includes("w")) {
-      const proposedWidth = Math.max(MIN_WIDTH, resize.startWidth - dx);
-      const diff = resize.startWidth - proposedWidth;
-      newWidth = proposedWidth;
-      newX = resize.startX + diff;
+      newWidth = Math.max(MIN_WIDTH, resize.startWidth - dx);
     }
     if (resize.handle.includes("s")) {
       newHeight = Math.max(MIN_HEIGHT, resize.startHeight + dy);
     }
     if (resize.handle.includes("n")) {
-      const proposedHeight = Math.max(MIN_HEIGHT, resize.startHeight - dy);
-      const diff = resize.startHeight - proposedHeight;
-      newHeight = proposedHeight;
-      newY = resize.startY + diff;
+      newHeight = Math.max(MIN_HEIGHT, resize.startHeight - dy);
     }
 
+    newWidth = Math.min(newWidth, resize.limits.width);
+    newHeight = Math.min(newHeight, resize.limits.height);
+    if (resize.handle.includes("w"))
+      newX = resize.startX + resize.startWidth - newWidth;
+    if (resize.handle.includes("n"))
+      newY = resize.startY + resize.startHeight - newHeight;
     // Clamp position to viewport
     const clamped = clampPosition(newX, newY, newWidth, newHeight);
     newX = clamped.x;
@@ -639,8 +712,8 @@ export function FloatingWorkspaceWindow({
     el.style.top = `${newY}px`;
     el.style.width = `${newWidth}px`;
     el.style.height = `${newHeight}px`;
-    el.style.insetInlineStart = "auto";
-    el.style.insetBlockEnd = "auto";
+    el.style.right = "auto";
+    el.style.bottom = "auto";
   };
 
   const endResize = (event: ReactPointerEvent<HTMLElement>) => {
@@ -668,24 +741,15 @@ export function FloatingWorkspaceWindow({
             width: "auto",
             height: "auto",
           }
-        : presentation === "workspace"
-          ? {
-              zIndex,
-              left: position.x !== null ? position.x : undefined,
-              top: position.y !== null ? position.y : undefined,
-              width: size.width,
-              height: size.height,
-              // Workspace mode: no max-width/max-height constraints, allow full viewport usage
-              maxWidth: "none",
-              maxHeight: "none",
-            }
-          : {
-              zIndex,
-              left: position.x !== null ? position.x : undefined,
-              top: position.y !== null ? position.y : undefined,
-              width: size.width,
-              height: size.height,
-            };
+        : {
+            zIndex,
+            right: position.x !== null ? "auto" : undefined,
+            bottom: position.y !== null ? "auto" : undefined,
+            left: position.x !== null ? position.x : undefined,
+            top: position.y !== null ? position.y : undefined,
+            width: size.width,
+            height: size.height,
+          };
 
   const windowControls = (
     <div className={styles.windowControls}>
@@ -880,82 +944,50 @@ export function FloatingWorkspaceWindow({
           </PosViewportContext.Provider>
         </div>
       )}
-      {!minimized && mode !== "maximized" && !isSheet && (
-        <>
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeN}`}
-            data-handle="n"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeNE}`}
-            data-handle="ne"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeE}`}
-            data-handle="e"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeSE}`}
-            data-handle="se"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeS}`}
-            data-handle="s"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeSW}`}
-            data-handle="sw"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeW}`}
-            data-handle="w"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-          <div
-            className={`${styles.resizeHandle} ${styles.resizeNW}`}
-            data-handle="nw"
-            onPointerDown={onResizePointerDown}
-            onPointerMove={onResizePointerMove}
-            onPointerUp={endResize}
-            onPointerCancel={endResize}
-            aria-label={labels.resize}
-          />
-        </>
-      )}
+      {resizable &&
+        (Object.keys(handles) as ResizeHandle[]).map((handle) => {
+          const axis =
+            handle === "e" ? "width" : handle === "s" ? "height" : null;
+          const name =
+            axis === "width"
+              ? localeIsHebrew
+                ? "רוחב החלון"
+                : "Window width"
+              : localeIsHebrew
+                ? "גובה החלון"
+                : "Window height";
+          return (
+            <div
+              key={handle}
+              className={`${styles.resizeHandle} ${handles[handle]}`}
+              data-handle={handle}
+              title={labels.resize}
+              onPointerDown={onResizePointerDown}
+              onPointerMove={onResizePointerMove}
+              onPointerUp={endResize}
+              onPointerCancel={endResize}
+              {...(axis
+                ? {
+                    role: "separator",
+                    tabIndex: 0,
+                    "aria-label": name,
+                    "aria-orientation":
+                      axis === "width"
+                        ? ("vertical" as const)
+                        : ("horizontal" as const),
+                    "aria-valuemin": axis === "width" ? MIN_WIDTH : MIN_HEIGHT,
+                    "aria-valuemax": Math.max(
+                      dimensions[axis],
+                      Math.round(dimensions.limits[axis]),
+                    ),
+                    "aria-valuenow": dimensions[axis],
+                    onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) =>
+                      resizeWithKey(event, axis),
+                  }
+                : { "aria-hidden": true })}
+            />
+          );
+        })}
     </div>
   );
 

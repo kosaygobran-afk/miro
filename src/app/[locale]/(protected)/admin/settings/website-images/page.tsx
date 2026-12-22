@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { Building2, Images, Palette, SlidersHorizontal } from "lucide-react";
+import styles from "@/components/management/website-gallery-settings.module.css";
 import { requireRole } from "@/lib/auth";
 import { privateMetadata } from "@/components/auth/private-closed-page";
 import { WebsiteGalleryEditor } from "@/components/management/website-gallery-settings";
@@ -49,7 +50,7 @@ export default async function WebsiteImagesPage({
   ];
 
   return (
-    <div className="min-w-0 space-y-8">
+    <div className="mgmt-page-stack">
       <PageHeader
         title={he ? "תמונות האתר" : "Website images"}
         subtitle={
@@ -70,15 +71,25 @@ export default async function WebsiteImagesPage({
         ]}
       />
       <nav
-        className="mgmt-section-switcher"
+        className={styles.navigation}
         aria-label={he ? "אזורי תמונות" : "Image settings sections"}
       >
-        <Link href="#page-website-images">
+        <a href="#page-website-images">
+          <Images size={17} aria-hidden="true" />
           {he ? "בית ושירותים" : "Home and Services"}
-        </Link>
-        <Link href="#store-website-images">
+        </a>
+        <a href="#store-website-images">
+          <Palette size={17} aria-hidden="true" />
           {he ? "עיצוב החנות" : "Store design"}
-        </Link>
+        </a>
+        <a href="#store-brand-logos">
+          <Building2 size={17} aria-hidden="true" />
+          {he ? "סמלי חברות" : "Company logos"}
+        </a>
+        <a href="#store-rail-motion">
+          <SlidersHorizontal size={17} aria-hidden="true" />
+          {he ? "תנועת פסים" : "Rail motion"}
+        </a>
       </nav>
       <div id="page-website-images" className="scroll-mt-32" tabIndex={-1}>
         {services === null ? (
@@ -98,7 +109,7 @@ export default async function WebsiteImagesPage({
           />
         )}
       </div>
-      <div id="store-website-images" className="scroll-mt-32">
+      <div id="store-website-images" className="scroll-mt-32" tabIndex={-1}>
         <StoreDesign locale={locale} isCeo={isCeo} />
       </div>
     </div>

@@ -1,7 +1,7 @@
 .workspace {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.25rem;
+  gap: var(--mgmt-stack-gap, 1.25rem);
   min-inline-size: 0;
   padding-block-end: max(1rem, env(safe-area-inset-bottom, 0px));
   container-type: inline-size;
@@ -109,9 +109,8 @@
 
 .identity,
 .fields,
+.company,
 .pair,
-.triple,
-.address,
 .defaults,
 .summary,
 .readOnly {
@@ -123,8 +122,7 @@
 }
 
 .identity,
-.footer,
-.fields .groupTitle {
+.footer {
   border-block-start: 1px solid var(--border-subtle);
   padding-block-start: 1.1rem;
 }
@@ -154,10 +152,7 @@
 }
 
 .defaults {
-  padding: 1rem 1.15rem 0.55rem;
-  background: var(--surface-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  padding: 0.25rem 0 0;
   gap: 0.75rem;
 }
 
@@ -167,9 +162,15 @@
 
 .summary {
   gap: 0.125rem;
-  padding-inline-start: 0.85rem;
-  margin-block: 0.25rem;
-  border-inline-start: 3px solid var(--primary);
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-block-start: 3px solid var(--miro-gold);
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--miro-gold) 9%, var(--surface)),
+    var(--surface-muted)
+  );
   line-height: 1.55;
 }
 
@@ -277,20 +278,23 @@
 }
 
 @container (min-width: 34rem) {
+  .fields,
   .pair {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .triple {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .address {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 0.85fr);
+  .fields {
+    gap: 1.25rem;
   }
 }
 
 @container (min-width: 54rem) {
   .identity {
-    grid-template-columns: minmax(0, 2fr) minmax(16.75rem, 1fr);
+    grid-template-columns: minmax(0, 2.25fr) minmax(16rem, 1fr);
+    gap: 1.75rem;
+  }
+  .defaults {
+    padding-inline-start: 1.25rem;
+    border-inline-start: 1px solid var(--border-subtle);
   }
   .metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -325,7 +329,6 @@
   }
   .defaults {
     grid-template-columns: minmax(0, 1fr);
-    padding-inline: 0.875rem;
   }
   /* Match the ID specificity of the shared portal and console field rules. */
   :global(:root[data-appearance-version] #main-content)
@@ -342,4 +345,27 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
     gap: 0.85rem;
   }
+}
+
+@container (min-width:62rem) {
+  .fields {
+    gap: 2rem;
+  }
+  .company {
+    gap: 0.8rem;
+  }
+}
+@container (min-width:34rem) and (max-width:62rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width:53.99rem) {
+  .defaults {
+    border-block-start: 1px solid var(--border-subtle);
+    padding-block-start: 1rem;
+  }
+}
+.workspace > section {
+  border-radius: 1rem;
 }

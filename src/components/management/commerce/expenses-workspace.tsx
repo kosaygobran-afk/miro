@@ -1,7 +1,19 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { Plus, Save, Send, Ban, Check, X, CreditCard } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  Plus,
+  Save,
+  Send,
+  Ban,
+  Check,
+  X,
+  CreditCard,
+  ReceiptText,
+  FilePenLine,
+  SlidersHorizontal,
+  Paperclip,
+} from "lucide-react";
 import { parseMoneyInput } from "@/lib/commerce/money";
 import { ConfirmationDialog, FormField, FormSection } from "../ui";
 import {
@@ -166,6 +178,12 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
     selected && typeof selected.revision === "number" ? selected.revision : 0;
   const canEditSelected =
     canManage && (!selectedId || currentStatus === "draft");
+
+  const editor = useRef<HTMLSpanElement>(null);
+  function focusEditor() {
+    editor.current?.focus({ preventScroll: true });
+    editor.current?.scrollIntoView({ block: "start" });
+  }
 
   const reset = () => {
     setSelected(null);
@@ -612,8 +630,34 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
         locale={locale}
       >
         <div className={styles.stack}>
-          <SectionCard title={he ? "סינון הוצאות" : "Filter expenses"}>
-            <form className={styles.toolbar} onSubmit={search}>
+          <SectionCard
+            icon={ReceiptText}
+            title={he ? "רשומות הוצאות" : "Expense records"}
+            description={
+              he
+                ? `מוצגות ${rows.length} מתוך ${payload?.total_count ?? rows.length} רשומות זמינות.`
+                : `Showing ${rows.length} of ${payload?.total_count ?? rows.length} available records.`
+            }
+            actions={
+              canManage ? (
+                <ActionButton
+                  label={he ? "הוצאה חדשה" : "New expense"}
+                  kind="primary"
+                  icon={<Plus size={16} aria-hidden="true" />}
+                  onClick={() => {
+                    reset();
+                    focusEditor();
+                  }}
+                  disabled={saving || fileBusy}
+                />
+              ) : null
+            }
+          >
+            <form
+              aria-label={he ? "סינון הוצאות" : "Filter expenses"}
+              className={styles.filters}
+              onSubmit={search}
+            >
               <FormField
                 label={he ? "חיפוש" : "Search"}
                 className={styles.toolbarField}
@@ -719,33 +763,13 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
               </FormField>
               <button
                 type="submit"
-                className="mgmt-button mgmt-button--primary"
+                className="mgmt-button mgmt-button--secondary"
                 disabled={loading}
               >
+                <SlidersHorizontal size={16} aria-hidden />
                 {he ? "החלת סינון" : "Apply filters"}
               </button>
             </form>
-          </SectionCard>
-
-          <SectionCard
-            title={he ? "רשומות הוצאות" : "Expense records"}
-            description={
-              he
-                ? `מוצגות ${rows.length} מתוך ${payload?.total_count ?? rows.length} רשומות זמינות.`
-                : `Showing ${rows.length} of ${payload?.total_count ?? rows.length} available records.`
-            }
-            actions={
-              canManage ? (
-                <ActionButton
-                  label={he ? "הוצאה חדשה" : "New expense"}
-                  kind="primary"
-                  icon={<Plus size={16} aria-hidden="true" />}
-                  onClick={reset}
-                  disabled={saving || fileBusy}
-                />
-              ) : null
-            }
-          >
             <RecordTable
               columns={columns}
               rows={rows}
@@ -755,21 +779,42 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   ? "לא נמצאו הוצאות בטווח ובמסננים הנוכחיים."
                   : "No expenses match the current filters."
               }
-              onSelect={saving || fileBusy ? undefined : edit}
+              selectedId={selectedId}
+              onSelect={
+                saving || fileBusy
+                  ? undefined
+                  : (row) => {
+                      edit(row);
+                      focusEditor();
+                    }
+              }
             />
             {renderPager(locale, () => setConfirm(null), fileBusy)}
           </SectionCard>
 
           {canManage ? (
             <SectionCard
+              icon={FilePenLine}
+              className={styles.expenseDraft}
               title={
-                draft.id
-                  ? he
-                    ? "עריכת טיוטת הוצאה"
-                    : "Edit expense draft"
-                  : he
-                    ? "טיוטת הוצאה חדשה"
-                    : "New expense draft"
+                <span ref={editor} tabIndex={-1} className={styles.draftTitle}>
+                  {draft.id
+                    ? canEditSelected
+                      ? he
+                        ? "עריכת טיוטת הוצאה"
+                        : "Edit expense draft"
+                      : he
+                        ? "פרטי הוצאה"
+                        : "Expense details"
+                    : he
+                      ? "טיוטת הוצאה חדשה"
+                      : "New expense draft"}
+                </span>
+              }
+              actions={
+                draft.id && currentStatus ? (
+                  <StatusText value={currentStatus} locale={locale} />
+                ) : null
               }
               description={
                 he
@@ -790,186 +835,119 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                 </p>
               ) : null}
               <div className={styles.stack}>
-                <fieldset
-                  disabled={!canEditSelected || saving}
-                  className={styles.fieldset}
-                >
-                  <FormSection
-                    title={he ? "פרטי ספק ומסמך" : "Supplier and document"}
+                <div className={styles.draftGrid}>
+                  <fieldset
+                    disabled={!canEditSelected || saving}
+                    className={styles.fieldset}
                   >
-                    <div className={styles.grid3}>
-                      <FormField
-                        label={he ? "שם ספק" : "Supplier name"}
-                        required
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            value={draft.supplierName}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                supplierName: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField
-                        label={
-                          he
-                            ? "מספר עוסק / ח.פ. (אם קיים)"
-                            : "Business number (if available)"
-                        }
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            dir="ltr"
-                            value={draft.supplierNumber}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                supplierNumber: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField
-                        label={
-                          he
-                            ? "אסמכתת ספק (אם קיימת)"
-                            : "Supplier reference (if any)"
-                        }
-                        description={
-                          he
-                            ? "אין להמציא מספר אסמכתה."
-                            : "Do not invent a document reference."
-                        }
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            value={draft.reference}
-                            onChange={(e) =>
-                              setDraft({ ...draft, reference: e.target.value })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField label={he ? "תאריך מסמך" : "Document date"}>
-                        {(props) => (
-                          <input
-                            {...props}
-                            type="date"
-                            className={styles.fieldInput}
-                            value={draft.documentDate}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                documentDate: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField
-                        label={he ? "תאריך הוצאה" : "Expense date"}
-                        required
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            type="date"
-                            className={styles.fieldInput}
-                            value={draft.expenseDate}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                expenseDate: e.target.value,
-                              })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField
-                        label={he ? "קטגוריה חשבונאית" : "Accounting category"}
-                        required
-                      >
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            value={draft.category}
-                            onChange={(e) =>
-                              setDraft({ ...draft, category: e.target.value })
-                            }
-                          />
-                        )}
-                      </FormField>
-                      <FormField label={he ? "ניכוי מס" : "Deductibility"}>
-                        {(props) => (
-                          <select
-                            {...props}
-                            className={styles.fieldSelect}
-                            value={draft.deductibility}
-                            onChange={(e) =>
-                              setDraft({
-                                ...draft,
-                                deductibility: e.target
-                                  .value as ExpenseDraft["deductibility"],
-                              })
-                            }
-                          >
-                            <option value="pending">
-                              {he
-                                ? "ממתין להחלטת רו״ח"
-                                : "Pending accountant review"}
-                            </option>
-                            <option value="allowed">
-                              {he ? "מותר" : "Allowed"}
-                            </option>
-                            <option value="partial">
-                              {he ? "חלקי" : "Partial"}
-                            </option>
-                            <option value="disallowed">
-                              {he ? "לא מותר" : "Disallowed"}
-                            </option>
-                          </select>
-                        )}
-                      </FormField>
-                      <FormField label={he ? "הערות" : "Notes"}>
-                        {(props) => (
-                          <input
-                            {...props}
-                            className={styles.fieldInput}
-                            value={draft.notes}
-                            onChange={(e) =>
-                              setDraft({ ...draft, notes: e.target.value })
-                            }
-                          />
-                        )}
-                      </FormField>
-                    </div>
-                  </FormSection>
-                  <FormSection
-                    title={he ? "פריטי הוצאה" : "Expense items"}
-                    description={
-                      he
-                        ? "מספרים מוזנים בשקלים; הסכום הכולל מחושב מסכומי הנטו והמע״מ ללא עיגול ביניים."
-                        : "Enter shekel amounts; gross is derived from net plus VAT using agorot."
-                    }
-                  >
-                    {draft.items.map((item, index) => (
-                      <div key={index} className={styles.grid4}>
+                    <FormSection
+                      title={he ? "פרטי ספק ומסמך" : "Supplier and document"}
+                    >
+                      <div className={styles.grid3}>
+                        <FormField
+                          label={he ? "שם ספק" : "Supplier name"}
+                          required
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              value={draft.supplierName}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  supplierName: e.target.value,
+                                })
+                              }
+                            />
+                          )}
+                        </FormField>
                         <FormField
                           label={
-                            (he ? "תיאור פריט" : "Item description") +
-                            (item.quantity !== 1 ? ` × ${item.quantity}` : "")
+                            he
+                              ? "מספר עוסק / ח.פ. (אם קיים)"
+                              : "Business number (if available)"
+                          }
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              dir="ltr"
+                              value={draft.supplierNumber}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  supplierNumber: e.target.value,
+                                })
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={
+                            he
+                              ? "אסמכתת ספק (אם קיימת)"
+                              : "Supplier reference (if any)"
+                          }
+                          description={
+                            he
+                              ? "אין להמציא מספר אסמכתה."
+                              : "Do not invent a document reference."
+                          }
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              value={draft.reference}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  reference: e.target.value,
+                                })
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField label={he ? "תאריך מסמך" : "Document date"}>
+                          {(props) => (
+                            <input
+                              {...props}
+                              type="date"
+                              className={styles.fieldInput}
+                              value={draft.documentDate}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  documentDate: e.target.value,
+                                })
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={he ? "תאריך הוצאה" : "Expense date"}
+                          required
+                        >
+                          {(props) => (
+                            <input
+                              {...props}
+                              type="date"
+                              className={styles.fieldInput}
+                              value={draft.expenseDate}
+                              onChange={(e) =>
+                                setDraft({
+                                  ...draft,
+                                  expenseDate: e.target.value,
+                                })
+                              }
+                            />
+                          )}
+                        </FormField>
+                        <FormField
+                          label={
+                            he ? "קטגוריה חשבונאית" : "Accounting category"
                           }
                           required
                         >
@@ -977,123 +955,205 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                             <input
                               {...props}
                               className={styles.fieldInput}
-                              value={item.description}
+                              value={draft.category}
                               onChange={(e) =>
-                                changeItem(index, "description", e.target.value)
+                                setDraft({ ...draft, category: e.target.value })
                               }
                             />
                           )}
                         </FormField>
-                        <FormField
-                          label={he ? "נטו (₪)" : "Net (ILS)"}
-                          required
-                        >
+                        <FormField label={he ? "ניכוי מס" : "Deductibility"}>
                           {(props) => (
-                            <input
+                            <select
                               {...props}
-                              className={styles.fieldInput}
-                              inputMode="decimal"
-                              dir="ltr"
-                              value={item.net}
+                              className={styles.fieldSelect}
+                              value={draft.deductibility}
                               onChange={(e) =>
-                                changeItem(index, "net", e.target.value)
+                                setDraft({
+                                  ...draft,
+                                  deductibility: e.target
+                                    .value as ExpenseDraft["deductibility"],
+                                })
                               }
-                            />
-                          )}
-                        </FormField>
-                        <FormField
-                          label={he ? "מע״מ (₪)" : "VAT (ILS)"}
-                          required
-                        >
-                          {(props) => (
-                            <input
-                              {...props}
-                              className={styles.fieldInput}
-                              inputMode="decimal"
-                              dir="ltr"
-                              value={item.vat}
-                              onChange={(e) =>
-                                changeItem(index, "vat", e.target.value)
-                              }
-                            />
-                          )}
-                        </FormField>
-                        <FormField
-                          label={he ? "ברוטו (מחושב)" : "Gross (calculated)"}
-                        >
-                          {(props) => (
-                            <output
-                              id={props.id}
-                              className={styles.fieldInput}
-                              dir="ltr"
                             >
-                              {lines[index] === null
-                                ? "—"
-                                : moneyLabel(lines[index].gross_agorot, locale)}
-                            </output>
+                              <option value="pending">
+                                {he
+                                  ? "ממתין להחלטת רו״ח"
+                                  : "Pending accountant review"}
+                              </option>
+                              <option value="allowed">
+                                {he ? "מותר" : "Allowed"}
+                              </option>
+                              <option value="partial">
+                                {he ? "חלקי" : "Partial"}
+                              </option>
+                              <option value="disallowed">
+                                {he ? "לא מותר" : "Disallowed"}
+                              </option>
+                            </select>
+                          )}
+                        </FormField>
+                        <FormField label={he ? "הערות" : "Notes"}>
+                          {(props) => (
+                            <input
+                              {...props}
+                              className={styles.fieldInput}
+                              value={draft.notes}
+                              onChange={(e) =>
+                                setDraft({ ...draft, notes: e.target.value })
+                              }
+                            />
                           )}
                         </FormField>
                       </div>
-                    ))}
-                  </FormSection>
-                </fieldset>
-                <FormSection
-                  title={he ? "אסמכתאות פרטיות" : "Private attachments"}
-                  description={
-                    he
-                      ? "PDF או תמונת JPEG/PNG בלבד, עד 5MB. הקובץ נשמר במאגר פרטי וזמין רק לאחר בדיקת הרשאה."
-                      : "PDF or JPEG/PNG image, up to 5 MB. Files stay private and are available only after authorization."
-                  }
-                >
-                  <div className={styles.stack}>
-                    {selectedId ? (
-                      <AttachmentList
-                        locale={locale}
-                        expenseId={selectedId}
-                        rows={
-                          Array.isArray(selected?.attachments)
-                            ? selected.attachments.filter(
-                                (v): v is CommerceRow =>
-                                  typeof v === "object" && v !== null,
-                              )
-                            : []
-                        }
-                      />
-                    ) : (
-                      <p className={styles.subtle}>
-                        {he
-                          ? "שמרו את הטיוטה כדי לצרף קובץ."
-                          : "Save the draft before attaching a file."}
-                      </p>
-                    )}
-                    <FormField label={he ? "בחירת קובץ" : "Choose file"}>
-                      {(props) => (
-                        <input
-                          {...props}
-                          type="file"
-                          className={styles.fieldInput}
-                          accept="application/pdf,image/jpeg,image/png"
-                          disabled={
-                            !selectedId ||
-                            !canEditSelected ||
-                            fileBusy ||
-                            saving
+                    </FormSection>
+                    <FormSection
+                      title={he ? "פריטי הוצאה" : "Expense items"}
+                      description={
+                        he
+                          ? "מספרים מוזנים בשקלים; הסכום הכולל מחושב מסכומי הנטו והמע״מ ללא עיגול ביניים."
+                          : "Enter shekel amounts; gross is derived from net plus VAT using agorot."
+                      }
+                    >
+                      {draft.items.map((item, index) => (
+                        <div key={index} className={styles.grid4}>
+                          <FormField
+                            label={
+                              (he ? "תיאור פריט" : "Item description") +
+                              (item.quantity !== 1 ? ` × ${item.quantity}` : "")
+                            }
+                            required
+                          >
+                            {(props) => (
+                              <input
+                                {...props}
+                                className={styles.fieldInput}
+                                value={item.description}
+                                onChange={(e) =>
+                                  changeItem(
+                                    index,
+                                    "description",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            )}
+                          </FormField>
+                          <FormField
+                            label={he ? "נטו (₪)" : "Net (ILS)"}
+                            required
+                          >
+                            {(props) => (
+                              <input
+                                {...props}
+                                className={styles.fieldInput}
+                                inputMode="decimal"
+                                dir="ltr"
+                                value={item.net}
+                                onChange={(e) =>
+                                  changeItem(index, "net", e.target.value)
+                                }
+                              />
+                            )}
+                          </FormField>
+                          <FormField
+                            label={he ? "מע״מ (₪)" : "VAT (ILS)"}
+                            required
+                          >
+                            {(props) => (
+                              <input
+                                {...props}
+                                className={styles.fieldInput}
+                                inputMode="decimal"
+                                dir="ltr"
+                                value={item.vat}
+                                onChange={(e) =>
+                                  changeItem(index, "vat", e.target.value)
+                                }
+                              />
+                            )}
+                          </FormField>
+                          <FormField
+                            label={he ? "ברוטו (מחושב)" : "Gross (calculated)"}
+                          >
+                            {(props) => (
+                              <output
+                                id={props.id}
+                                className={styles.fieldInput}
+                                dir="ltr"
+                              >
+                                {lines[index] === null
+                                  ? "—"
+                                  : moneyLabel(
+                                      lines[index].gross_agorot,
+                                      locale,
+                                    )}
+                              </output>
+                            )}
+                          </FormField>
+                        </div>
+                      ))}
+                    </FormSection>
+                  </fieldset>
+                  <FormSection
+                    icon={<Paperclip size={17} aria-hidden />}
+                    title={he ? "אסמכתאות פרטיות" : "Private attachments"}
+                    description={
+                      he
+                        ? "PDF או תמונת JPEG/PNG בלבד, עד 5MB. הקובץ נשמר במאגר פרטי וזמין רק לאחר בדיקת הרשאה."
+                        : "PDF or JPEG/PNG image, up to 5 MB. Files stay private and are available only after authorization."
+                    }
+                  >
+                    <div className={styles.stack}>
+                      {selectedId ? (
+                        <AttachmentList
+                          locale={locale}
+                          expenseId={selectedId}
+                          rows={
+                            Array.isArray(selected?.attachments)
+                              ? selected.attachments.filter(
+                                  (v): v is CommerceRow =>
+                                    typeof v === "object" && v !== null,
+                                )
+                              : []
                           }
-                          onChange={(e) => {
-                            const file = e.target.files?.[0];
-                            if (file) void uploadFile(file);
-                            e.currentTarget.value = "";
-                          }}
                         />
+                      ) : (
+                        <p className={styles.subtle}>
+                          {he
+                            ? "שמרו את הטיוטה כדי לצרף קובץ."
+                            : "Save the draft before attaching a file."}
+                        </p>
                       )}
-                    </FormField>
-                    {fileBusy ? (
-                      <span role="status" className={styles.subtle}>
-                        {he ? "מעלה קובץ…" : "Uploading file…"}
-                      </span>
-                    ) : null}
-                  </div>
-                </FormSection>
+                      <FormField label={he ? "בחירת קובץ" : "Choose file"}>
+                        {(props) => (
+                          <input
+                            {...props}
+                            type="file"
+                            className={styles.fieldInput}
+                            accept="application/pdf,image/jpeg,image/png"
+                            disabled={
+                              !selectedId ||
+                              !canEditSelected ||
+                              fileBusy ||
+                              saving
+                            }
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) void uploadFile(file);
+                              e.currentTarget.value = "";
+                            }}
+                          />
+                        )}
+                      </FormField>
+                      {fileBusy ? (
+                        <span role="status" className={styles.subtle}>
+                          {he ? "מעלה קובץ…" : "Uploading file…"}
+                        </span>
+                      ) : null}
+                    </div>
+                  </FormSection>
+                </div>
                 <div className={styles.actionRow}>
                   <ActionButton
                     label={he ? "שמירת טיוטה" : "Save draft"}
@@ -1169,7 +1229,10 @@ export function ExpensesWorkspace({ locale }: { locale: "he" | "en" }) {
                   {draft.id ? (
                     <ActionButton
                       label={he ? "הוצאה חדשה" : "New draft"}
-                      onClick={reset}
+                      onClick={() => {
+                        reset();
+                        focusEditor();
+                      }}
                       disabled={saving || fileBusy}
                       icon={<Plus size={16} aria-hidden="true" />}
                     />

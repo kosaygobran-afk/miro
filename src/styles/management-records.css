@@ -1,0 +1,464 @@
+/* Collections share a single work area. The boundary surrounds the filters,
+   table and pagination, so nested components can keep their native scrolling. */
+.mgmt-records {
+  min-inline-size: 0;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--mgmt-radius-card);
+}
+.mgmt-records__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--mgmt-panel-padding);
+}
+.mgmt-records__notice {
+  padding: 0.25rem var(--mgmt-panel-padding) 0.75rem;
+}
+.mgmt-account-identity {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.65rem;
+  max-inline-size: 16rem;
+  text-align: start;
+  font-weight: 620;
+}
+.mgmt-account-identity > span {
+  display: grid;
+  place-items: center;
+  inline-size: 2.2rem;
+  block-size: 2.2rem;
+  border-radius: 50%;
+  color: var(--accent-text);
+  background: var(--miro-tint);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.mgmt-account-identity > div {
+  display: grid;
+  min-inline-size: 0;
+  justify-items: start;
+}
+.mgmt-account-identity bdi,
+.product-management__sku {
+  color: var(--miro-subtle);
+  font:
+    0.77rem/1.45 ui-monospace,
+    monospace;
+}
+.product-management__sku {
+  display: flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-inline-size: 0;
+}
+.product-management__featured {
+  flex: none;
+  color: var(--accent-text);
+}
+
+:root[data-appearance-version="2"] .mgmt-shell {
+  --mgmt-hairline: color-mix(in srgb, var(--miro-border) 68%, transparent);
+
+  .mgmt-page-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    padding-block: 1rem;
+    background: var(--surface);
+    border-radius: var(--mgmt-radius-card);
+    border: 1px solid var(--mgmt-hairline);
+    gap: 0;
+  }
+  .mgmt-page-summary .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+    flex: 1 1 0;
+    padding: 0 clamp(0.85rem, 1.35vw, 1.5rem);
+    border: 0;
+    background: transparent;
+    border-radius: 0;
+    align-items: center;
+    gap: 0.75rem;
+    box-shadow: none;
+  }
+  .mgmt-page-summary .mgmt-metric-card + .mgmt-metric-card {
+    border-inline-start: 1px solid var(--border-subtle);
+  }
+  .mgmt-page-summary .mgmt-metric-card .mgmt-metric-card__icon {
+    inline-size: 2.55rem;
+    block-size: 2.55rem;
+    border: none;
+    background-color: var(--miro-tint);
+    color: var(--accent-text);
+    border-radius: 0.8rem;
+  }
+  .mgmt-page-summary .mgmt-metric-card:nth-child(2) .mgmt-metric-card__icon {
+    background-color: var(--miro-info-bg);
+    color: var(--miro-info);
+  }
+  .mgmt-page-summary[data-summary]:not(
+      [data-summary="audit"],
+      [data-summary="inventory"],
+      [data-summary="rail"]
+    )
+    .mgmt-metric-card:nth-child(2)
+    .mgmt-metric-card__icon {
+    background-color: var(--miro-success-bg);
+    color: var(--miro-success);
+  }
+  .mgmt-page-summary .mgmt-metric-card:nth-child(3) .mgmt-metric-card__icon {
+    background-color: var(--surface-muted);
+    color: var(--muted-foreground);
+  }
+  .mgmt-page-summary .mgmt-metric-card:nth-child(4) .mgmt-metric-card__icon {
+    background-color: var(--miro-info-bg);
+    color: var(--miro-info);
+  }
+  .mgmt-page-summary:is(
+      [data-summary="users"],
+      [data-summary="customers"],
+      [data-summary="inventory"],
+      :not([data-summary])
+    )
+    .mgmt-metric-card:nth-child(4)
+    .mgmt-metric-card__icon {
+    background-color: var(--miro-danger-bg);
+    color: var(--miro-danger);
+  }
+  .mgmt-page-summary .mgmt-metric-card__content {
+    justify-items: start;
+    gap: 0.22rem;
+    text-align: start;
+  }
+  .mgmt-page-summary .mgmt-metric-card__label {
+    color: var(--muted-foreground);
+    font-size: 0.86rem;
+    font-weight: 500;
+  }
+  .mgmt-page-summary .mgmt-metric-card__value {
+    font-size: 1.65rem;
+    font-weight: 680;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .mgmt-page-summary__scope {
+    flex-basis: 100%;
+    margin-block-start: 0.8rem;
+    border-block-start: 1px solid var(--mgmt-hairline);
+    padding: 0.65rem 1.2rem 0;
+    color: var(--miro-subtle);
+    font-size: 0.8rem;
+  }
+  .mgmt-directory-progress {
+    font-size: 0.82rem;
+    color: var(--miro-subtle);
+  }
+  .mgmt-records {
+    --mgmt-radius-control: 0.625rem;
+    box-shadow: var(--miro-shadow);
+    .mgmt-table,
+    .mgmt-toolbar {
+      border: 0;
+      background-color: transparent;
+      box-shadow: none;
+      border-radius: 0;
+    }
+    .mgmt-toolbar {
+      border-radius: var(--mgmt-radius-card) var(--mgmt-radius-card) 0 0;
+      padding: var(--mgmt-panel-padding);
+    }
+    .mgmt-records__bar + .mgmt-toolbar {
+      padding-block-start: 0;
+      background: none;
+      border-radius: 0;
+    }
+    .mgmt-table:only-child,
+    .mgmt-table:last-child {
+      border-end-start-radius: var(--mgmt-radius-card);
+      border-end-end-radius: var(--mgmt-radius-card);
+    }
+    .mgmt-toolbar__filters {
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    .mgmt-toolbar__search {
+      flex: 1 1 16rem;
+    }
+    .mgmt-filter-field {
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--muted-foreground);
+    }
+    .mgmt-scroll-region__rail {
+      border-block-start: 1px solid var(--mgmt-hairline);
+      background: transparent;
+    }
+    .mgmt-scroll-region table thead th {
+      background: var(--surface-muted);
+      color: var(--muted-foreground);
+      font-size: 0.75rem;
+      font-weight: 650;
+      padding-block: 0.8rem;
+      letter-spacing: 0.01em;
+      line-height: 1.35;
+      white-space: normal;
+      text-transform: none;
+      border-block: 1px solid var(--mgmt-hairline);
+    }
+    .mgmt-scroll-region table :is(th, td) {
+      padding-inline: 0.65rem;
+    }
+    .mgmt-scroll-region table td {
+      font-size: 0.875rem;
+      border-block-end: 1px solid var(--mgmt-hairline);
+    }
+    .mgmt-scroll-region table tbody tr:last-child td {
+      border-block-end: 0;
+    }
+    .mgmt-scroll-region tbody tr:is(:hover, :focus-within) td {
+      background-color: color-mix(in srgb, var(--miro-gold) 6%, var(--surface));
+    }
+    .mgmt-scroll-region
+      table
+      :is(.mgmt-account-identity, .product-management__identity)
+      .mgmt-overflow-text {
+      text-align: start;
+    }
+    .mgmt-scroll-region table :is(th, td):first-child {
+      padding-inline-start: 1rem;
+    }
+    .mgmt-scroll-region
+      :is(.users-management__table, .customers-manager__table)
+      :is(th, td):first-child,
+    .mgmt-products-table table :is(th, td):nth-child(2) {
+      text-align: start;
+    }
+    .mgmt-icon-action:not(.mgmt-activation-switch) {
+      background: transparent;
+      color: var(--muted-foreground);
+      border-color: transparent;
+      border-radius: 0.6rem;
+      box-shadow: none;
+    }
+    .mgmt-icon-action:is(:hover, :focus-visible):not(
+        :disabled,
+        [aria-disabled="true"],
+        .mgmt-activation-switch
+      ) {
+      background: var(--miro-tint);
+      color: var(--accent-text);
+    }
+    .mgmt-icon-action--danger:is(:hover, :focus-visible):not(
+        :disabled,
+        [aria-disabled="true"]
+      ) {
+      background: var(--miro-danger-bg);
+      color: var(--miro-danger);
+    }
+  }
+  &:not([data-density="comfortable"])
+    .mgmt-records
+    .mgmt-scroll-region
+    table
+    td {
+    padding-block: 0.5rem;
+  }
+}
+
+@media (max-width: 45rem) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-page-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 0.45rem;
+    gap: 0;
+    .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+      padding: 0.55rem;
+      border: 0;
+    }
+    .mgmt-metric-card:nth-child(even) {
+      border-inline-start: 1px solid var(--border-subtle);
+    }
+    .mgmt-metric-card:nth-child(n + 3) {
+      border-block-start: 1px solid var(--border-subtle);
+    }
+    .mgmt-metric-card__value {
+      font-size: 1.15rem;
+    }
+    .mgmt-page-summary__scope {
+      margin: 0;
+      padding: 0.5rem;
+    }
+  }
+}
+
+@media (min-width: 48rem) {
+  :root[data-appearance-version="2"]
+    .mgmt-shell
+    .mgmt-records
+    .mgmt-toolbar__filters:has(> .mgmt-filter-field:nth-child(2):last-child) {
+    flex: 1 1 24rem;
+    max-inline-size: max(24rem, 38%);
+  }
+}
+@media (pointer: fine) and (min-width: 60rem) {
+  :root[data-appearance-version="2"]
+    .mgmt-shell:not([data-density="comfortable"]) {
+    :is(.mgmt-field, .mgmt-filter-field, .mgmt-records)
+      :is(
+        input[type="text"],
+        input[type="email"],
+        input[type="tel"],
+        input[type="number"],
+        input[type="search"],
+        input[type="url"],
+        input[type="date"],
+        select
+      ):not([hidden]) {
+      min-block-size: 2.55rem;
+      padding-block: 0.5rem;
+      border-radius: 0.625rem;
+    }
+    .mgmt-search-field input[type="search"] {
+      block-size: 2.55rem;
+    }
+    .mgmt-records .mgmt-date-range > button {
+      min-block-size: 2.55rem;
+    }
+  }
+}
+
+/* Keep a variant's identifiers and reorder settings together in one row. */
+.mgmt-shell .mgmt-records .inventory-manager__table {
+  .inventory-manager__product-cell {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+    gap: 0.15rem;
+  }
+  .inventory-manager__product-cell .mgmt-overflow-text {
+    text-align: start;
+  }
+  .inventory-manager__variant {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--muted-foreground);
+  }
+  .inventory-manager__codes,
+  .inventory-manager__reorder {
+    display: grid;
+    gap: 0.2rem;
+    min-inline-size: 0;
+    font-size: 0.8rem;
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+  .inventory-manager__codes {
+    font-family: ui-monospace, monospace;
+  }
+  .inventory-manager__codes > :first-child,
+  .inventory-manager__reorder bdi {
+    color: var(--foreground);
+    font-weight: 600;
+  }
+  .inventory-manager__actions {
+    justify-content: center;
+    gap: 0;
+  }
+  .inventory-manager__history-panel {
+    margin: 0;
+    text-align: start;
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
+  .inventory-manager__history-header h3 {
+    font-size: 0.95rem;
+    font-weight: 650;
+  }
+}
+@media (min-width: 60rem) and (pointer: fine) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-records {
+    table .mgmt-icon-action:not(.mgmt-activation-switch) {
+      inline-size: 2.25rem;
+      block-size: 2.25rem;
+    }
+    :is(.mgmt-field, .mgmt-filter-field) select.miro-input,
+    .users-management__actions select.users-management__select {
+      min-height: 2.55rem;
+      height: 2.55rem;
+      padding-block: 0.45rem;
+    }
+  }
+}
+
+.mgmt-shell .inventory-manager__replenishment {
+  .inventory-manager__replenishment-header {
+    cursor: pointer;
+    justify-content: flex-start;
+    padding: 0.8rem var(--mgmt-panel-padding);
+    list-style: none;
+    gap: 0.65rem;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -3px;
+  }
+  summary:hover {
+    background-color: var(--surface-muted);
+  }
+  summary > svg {
+    margin-inline-start: auto;
+    color: var(--accent-text);
+  }
+  &[open] summary > svg {
+    transform: rotate(180deg);
+  }
+  &:not([open]) summary {
+    border: 0;
+  }
+  .inventory-manager__replenishment-title {
+    font-weight: 650;
+  }
+  .inventory-manager__replenishment-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(19rem, 100%), 1fr));
+    max-height: 16rem;
+    gap: 1px;
+    background: var(--border-subtle);
+    padding: 0;
+  }
+  .inventory-manager__replenishment-item {
+    align-items: flex-start;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    border: none;
+    border-radius: 0;
+    overflow-wrap: anywhere;
+    padding: var(--mgmt-panel-padding);
+  }
+  .inventory-manager__replenishment-stats {
+    gap: 0.65rem;
+  }
+}
+
+:root[data-appearance-version="2"] .mgmt-shell .mgmt-accounts-table {
+  :is(th, td) {
+    padding-inline: 0.52rem;
+  }
+  th,
+  time {
+    white-space: normal;
+  }
+  .mgmt-button {
+    padding-inline: 0.6rem;
+  }
+}

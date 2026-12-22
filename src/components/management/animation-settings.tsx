@@ -221,105 +221,72 @@ export function AnimationSettings({
                 : "Read only. Only a CEO can save changes to animation settings."}
             </Notice>
           )}
-          <div className={styles.backupCard}>
-            <div>
-              <h3 className="font-bold">
-                {he
-                  ? "גרסה1 — גיבוי העיצוב וההנפשות המקוריים"
-                  : "Version1 — original appearance and animation backup"}
-              </h3>
-              <p className={styles.note}>
-                {he
-                  ? "צילום מצב מוגן מ־2 באוקטובר 2026: ערכות הצבעים הכהה, הבינונית והבהירה של אותו יום, שכבות העיצוב המקוריות והגדרות ההנפשה שנשמרו לפני שדרוג גרסה2. הגיבוי קבוע ואינו נדרס בשמירות הבאות."
-                  : "Protected snapshot from 2 October 2026: that day’s dark, medium and light theme colors, original styling layers and animation settings saved before the Version2 enhancement. This backup is permanent and later saves do not overwrite it."}
-              </p>
-              <p className={styles.note}>
-                {he
-                  ? "הכנת שחזור מעתיקה לטיוטה את הפריסה וההנפשות של גרסה 1 ומחליפה את השינויים שטרם נשמרו כאן. בחרו שמירה והחלה כדי לפרסם. בשתי הגרסאות מוצגת ערכת הצבעים העדכנית לפי הבחירה האישית של כל מבקר."
-                  : "Preparing a restore replaces this draft with the Version 1 layout and animation settings. Choose Save and apply to publish. Both versions use the current site palette for each visitor’s chosen theme."}
-              </p>
-              <p className={styles.note}>
-                {he
-                  ? `גרסה פעילה שמורה: ${saved.settings.appearanceVersion}. גרסה בטיוטה: ${draft.appearanceVersion}.`
-                  : `Saved active version: ${saved.settings.appearanceVersion}. Draft version: ${draft.appearanceVersion}.`}
-              </p>
+          <nav
+            className={styles.jumpLinks}
+            aria-label={he ? "אזורי ההנפשה" : "Animation sections"}
+          >
+            <a href="#animation-features">{he ? "אפקטים" : "Effects"}</a>
+            <a href="#animation-timing">
+              {he ? "סגנון ותזמון" : "Style and timing"}
+            </a>
+            <a href="#animation-backup">
+              {he ? "גיבוי גרסה 1" : "Version 1 backup"}
+            </a>
+          </nav>
+          <div className={styles.mainControls}>
+            <div className={styles.switchRow}>
+              <div>
+                <h3 className="font-bold">
+                  {he
+                    ? "עיצוב משופר — גרסה2"
+                    : "Enhanced appearance — Version2"}
+                </h3>
+                <p
+                  id="animation-appearance-version-note"
+                  className={styles.note}
+                >
+                  {he
+                    ? "מפעיל את פריסת גרסה 2. בכיבוי נבחרת גרסה 1 עם הגדרות ההנפשה שבטיוטה. יש לשמור להחלת השינויים."
+                    : "Use the Version 2 layout. Turn this off to use Version 1 with the current animation choices. Save to apply."}
+                </p>
+              </div>
+              <ActivationSwitch
+                active={draft.appearanceVersion === "2"}
+                label={
+                  he ? "עיצוב משופר — גרסה2" : "Enhanced appearance — Version2"
+                }
+                aria-describedby="animation-appearance-version-note"
+                disabled={!editable || busy}
+                onClick={() =>
+                  change((value) => ({
+                    ...value,
+                    appearanceVersion:
+                      value.appearanceVersion === "2" ? "1" : "2",
+                  }))
+                }
+              />
             </div>
-            {editable && (
-              <button
-                type="button"
-                className="mgmt-button"
-                disabled={busy}
-                onClick={() => {
-                  change(() =>
-                    structuredClone(saved.versionOneBackup.animationSettings),
-                  );
-                  setRestoringBackup(true);
-                }}
-              >
-                {he
-                  ? "הכן שחזור גרסה1 בטיוטה"
-                  : "Prepare Version1 restore in draft"}
-              </button>
-            )}
-          </div>
-          <div className={styles.switchRow}>
-            <div>
-              <h3 className="font-bold">
-                {he ? "עיצוב משופר — גרסה2" : "Enhanced appearance — Version2"}
-              </h3>
-              <p id="animation-appearance-version-note" className={styles.note}>
-                {he
-                  ? "מפעיל את הפריסה המשופרת של גרסה 2. בכיבוי, האתר משתמש בפריסה של גרסה 1 ובהגדרות ההנפשה שבטיוטה הזאת. לשחזור גם של ההנפשות המקוריות, השתמשו בכפתור הכנת שחזור גרסה1. נדרשת שמירה והחלה."
-                  : "Enables the Version 2 layout. Turning it off selects the Version 1 layout with this draft’s animation choices. To restore the original animations too, use Prepare Version1 restore. Save and apply is required."}
-              </p>
+            <div className={styles.switchRow}>
+              <div>
+                <h3 id="animation-master-label" className="font-bold">
+                  {he ? "הפעלת מערכת ההנפשה" : "Enable animation system"}
+                </h3>
+                <p id="animation-master-note" className={styles.note}>
+                  {he
+                    ? "בכיבוי, המעברים והאפקטים נעצרים. ההגדרות של כל אפקט נשמרות והניווט ומיקוד המקלדת נשארים זמינים."
+                    : "Pause all effects and transitions while keeping individual choices, keyboard focus and navigation available."}
+                </p>
+              </div>
+              <ActivationSwitch
+                active={draft.enabled}
+                label={he ? "הפעלת מערכת ההנפשה" : "Enable animation system"}
+                aria-describedby="animation-master-note"
+                disabled={!editable || busy}
+                onClick={() =>
+                  change((value) => ({ ...value, enabled: !value.enabled }))
+                }
+              />
             </div>
-            <ActivationSwitch
-              active={draft.appearanceVersion === "2"}
-              label={
-                he ? "עיצוב משופר — גרסה2" : "Enhanced appearance — Version2"
-              }
-              aria-describedby="animation-appearance-version-note"
-              disabled={!editable || busy}
-              onClick={() =>
-                change((value) => ({
-                  ...value,
-                  appearanceVersion:
-                    value.appearanceVersion === "2" ? "1" : "2",
-                }))
-              }
-            />
-          </div>
-          {restoringBackup && (
-            <Notice tone={dirty ? "warning" : "info"}>
-              {dirty
-                ? he
-                  ? "גיבוי גרסה1 הוכן בטיוטה. הוא עדיין לא פעיל. לחצו על שמירה והחלה כדי לשחזר אותו, או בטלו שינויים כדי לחזור להגדרות השמורות."
-                  : "The Version1 backup is prepared in the draft. It is not active yet. Choose Save and apply to restore it, or Discard changes to return to the saved settings."
-                : he
-                  ? "גיבוי גרסה1 כבר שמור ופעיל. אין צורך בשמירה נוספת."
-                  : "The Version1 backup is already saved and active. No further save is needed."}
-            </Notice>
-          )}
-          <div className={styles.switchRow}>
-            <div>
-              <h3 id="animation-master-label" className="font-bold">
-                {he ? "הפעלת מערכת ההנפשה" : "Enable animation system"}
-              </h3>
-              <p id="animation-master-note" className={styles.note}>
-                {he
-                  ? "מתג ראשי לכל התנועה. בכיבוי, המעברים והאפקטים נעצרים; תוכן, ניווט, מצייני טעינה, הודעות שמירה ומיקוד מקלדת ממשיכים לפעול. ההעדפות האישיות לכל מתג נשמרות להפעלה מחדש."
-                  : "Master switch for all motion. Off stops transitions and effects; content, navigation, loading placeholders, saving messages and keyboard focus remain functional. Individual switch choices are retained for when you turn it on again."}
-              </p>
-            </div>
-            <ActivationSwitch
-              active={draft.enabled}
-              label={he ? "הפעלת מערכת ההנפשה" : "Enable animation system"}
-              aria-describedby="animation-master-note"
-              disabled={!editable || busy}
-              onClick={() =>
-                change((value) => ({ ...value, enabled: !value.enabled }))
-              }
-            />
           </div>
           <p className={styles.note}>
             {he
@@ -327,6 +294,13 @@ export function AnimationSettings({
               : "A visitor’s device preference for reduced motion always takes priority. Changes take effect after saving; they never delay navigation or data requests."}
           </p>
 
+          <h3
+            id="animation-features"
+            className={styles.groupTitle}
+            tabIndex={-1}
+          >
+            {he ? "אפקטים לפי רכיב" : "Individual effects"}
+          </h3>
           <div className={styles.featureGrid}>
             {ANIMATION_FEATURES.map((feature) => (
               <div className={styles.switchRow} key={feature.key}>
@@ -367,7 +341,12 @@ export function AnimationSettings({
             </Notice>
           )}
 
-          <fieldset disabled={!editable || busy} className="space-y-4">
+          <fieldset
+            id="animation-timing"
+            tabIndex={-1}
+            disabled={!editable || busy}
+            className={styles.timing}
+          >
             <legend className="font-bold">
               {he ? "סגנון ותזמון" : "Style and timing"}
             </legend>
@@ -520,6 +499,62 @@ export function AnimationSettings({
               ))}
             </div>
           </fieldset>
+          <div
+            id="animation-backup"
+            tabIndex={-1}
+            className={styles.backupCard}
+          >
+            <div>
+              <h3 className="font-bold">
+                {he
+                  ? "גרסה1 — גיבוי העיצוב וההנפשות המקוריים"
+                  : "Version1 — original appearance and animation backup"}
+              </h3>
+              <p className={styles.note}>
+                {he
+                  ? "צילום מצב מוגן מ־2 באוקטובר 2026: ערכות הצבעים הכהה, הבינונית והבהירה של אותו יום, שכבות העיצוב המקוריות והגדרות ההנפשה שנשמרו לפני שדרוג גרסה2. הגיבוי קבוע ואינו נדרס בשמירות הבאות."
+                  : "Protected snapshot from 2 October 2026: that day’s dark, medium and light theme colors, original styling layers and animation settings saved before the Version2 enhancement. This backup is permanent and later saves do not overwrite it."}
+              </p>
+              <p className={styles.note}>
+                {he
+                  ? "הכנת שחזור מעתיקה לטיוטה את הפריסה וההנפשות של גרסה 1 ומחליפה את השינויים שטרם נשמרו כאן. בחרו שמירה והחלה כדי לפרסם. בשתי הגרסאות מוצגת ערכת הצבעים העדכנית לפי הבחירה האישית של כל מבקר."
+                  : "Preparing a restore replaces this draft with the Version 1 layout and animation settings. Choose Save and apply to publish. Both versions use the current site palette for each visitor’s chosen theme."}
+              </p>
+              <p className={styles.note}>
+                {he
+                  ? `גרסה פעילה שמורה: ${saved.settings.appearanceVersion}. גרסה בטיוטה: ${draft.appearanceVersion}.`
+                  : `Saved active version: ${saved.settings.appearanceVersion}. Draft version: ${draft.appearanceVersion}.`}
+              </p>
+            </div>
+            {editable && (
+              <button
+                type="button"
+                className="mgmt-button"
+                disabled={busy}
+                onClick={() => {
+                  change(() =>
+                    structuredClone(saved.versionOneBackup.animationSettings),
+                  );
+                  setRestoringBackup(true);
+                }}
+              >
+                {he
+                  ? "הכן שחזור גרסה1 בטיוטה"
+                  : "Prepare Version1 restore in draft"}
+              </button>
+            )}
+          </div>
+          {restoringBackup && (
+            <Notice tone={dirty ? "warning" : "info"}>
+              {dirty
+                ? he
+                  ? "גיבוי גרסה1 הוכן בטיוטה. הוא עדיין לא פעיל. לחצו על שמירה והחלה כדי לשחזר אותו, או בטלו שינויים כדי לחזור להגדרות השמורות."
+                  : "The Version1 backup is prepared in the draft. It is not active yet. Choose Save and apply to restore it, or Discard changes to return to the saved settings."
+                : he
+                  ? "גיבוי גרסה1 כבר שמור ופעיל. אין צורך בשמירה נוספת."
+                  : "The Version1 backup is already saved and active. No further save is needed."}
+            </Notice>
+          )}
           {!valid && (
             <Notice tone="danger">
               {he

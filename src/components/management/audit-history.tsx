@@ -1,7 +1,13 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { RefreshCw, SearchCheck, ScrollText, Eye, X } from "lucide-react";
+import {
+  RefreshCw,
+  SearchCheck,
+  SlidersHorizontal,
+  Eye,
+  X,
+} from "lucide-react";
 import {
   DataTable,
   Toolbar,
@@ -38,6 +44,7 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [action, setAction] = useState("");
   const [entityType, setEntityType] = useState("");
   const [range, setRange] = useState<DateRangeValue>({
@@ -49,40 +56,14 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
   const [offset, setOffset] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   const [selected, setSelected] = useState<AuditEvent | null>(null);
-  const debouncedSearch = useDebouncedValue(search, 400);
-  const actions = [
-    "product_created",
-    "product_updated",
-    "product_deleted",
-    "product_archived",
-    "product_published",
-    "product_unpublished",
-    "category_created",
-    "category_updated",
-    "category_deleted",
-    "product_price_set",
-    "product_price_deleted",
-    "product_image_added",
-    "product_image_updated",
-    "product_image_deleted",
-    "stock_movement",
-    "sale_recorded",
-    "pos_sale_recorded",
-    "variant_set_default",
-    "variant_created",
-    "variant_updated",
-    "variant_deleted",
-    "tax_rate_changed",
-    "setting_changed",
-    "account_control",
-    "account_deleted",
-    "ceo_added",
-    "ceo_self_deleted",
-    "request_update",
-    "calculator_calculation_recorded",
-    "calculator_history_cleared",
-  ] as const;
-
+  const debouncedSearch = useDebouncedValue(search.trim(), 400);
+  const [revision, setRevision] = useState(0);
+  function refresh() {
+    setRevision((previous) => previous + 1);
+  }
+  const missingActor = he
+    ? "מערכת או חשבון שנמחק"
+    : "System or deleted account";
   const actionLabels: Record<string, string> = he
     ? {
         product_created: "נוצר מוצר",
@@ -99,6 +80,17 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         product_image_added: "נוספה תמונת מוצר",
         product_image_updated: "עודכנה תמונת מוצר",
         product_image_deleted: "נמחקה תמונת מוצר",
+        website_image_uploaded: "הועלתה תמונה לאתר",
+        product_image_background_removed: "הוסר רקע מתמונת מוצר",
+        product_image_original_restored: "שוחזרה תמונת המקור",
+        product_image_variant_assigned: "תמונה שויכה לווריאנט",
+        storefront_category_artwork_updated: "עודכן עיצוב קטגוריה",
+        rail_items_reordered: "עודכן סדר המוצרים בפס",
+        supplier_created: "נוצר ספק",
+        supplier_updated: "עודכן ספק",
+        supplier_deleted: "נמחק ספק",
+        supplier_deactivated: "ספק הושבת",
+        service_request_created: "נוצרה פנייה",
         stock_movement: "תנועת מלאי",
         sale_recorded: "נרשמה מכירה",
         pos_sale_recorded: "נרשמה מכירת קופה",
@@ -106,13 +98,13 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         variant_created: "נוצר וריאנט",
         variant_updated: "עודכן וריאנט",
         variant_deleted: "נמחק וריאנט",
-        tax_rate_changed: "שונתה שיעור מס",
+        tax_rate_changed: "שונה שיעור המס",
         setting_changed: "הגדרה שונתה",
         account_control: "בקרת חשבון",
         account_deleted: "נמחק חשבון",
         ceo_added: "נוסף מנכ״ל",
         ceo_self_deleted: "מנכ״ל מחק את עצמו",
-        request_update: "עודכן שירות",
+        request_update: "עודכנה פנייה",
         calculator_calculation_recorded: "חישוב מחשבון נרשם",
         calculator_history_cleared: "היסטוריית מחשבון נוקתה",
       }
@@ -131,6 +123,17 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         product_image_added: "Product Image Added",
         product_image_updated: "Product Image Updated",
         product_image_deleted: "Product Image Deleted",
+        website_image_uploaded: "Website Image Uploaded",
+        product_image_background_removed: "Image Background Removed",
+        product_image_original_restored: "Original Image Restored",
+        product_image_variant_assigned: "Image Assigned to Variant",
+        storefront_category_artwork_updated: "Category Artwork Updated",
+        rail_items_reordered: "Product Rail Reordered",
+        supplier_created: "Supplier Created",
+        supplier_updated: "Supplier Updated",
+        supplier_deleted: "Supplier Deleted",
+        supplier_deactivated: "Supplier Deactivated",
+        service_request_created: "Request Created",
         stock_movement: "Stock Movement",
         sale_recorded: "Sale Recorded",
         pos_sale_recorded: "POS Sale Recorded",
@@ -149,15 +152,19 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         calculator_history_cleared: "Calculator History Cleared",
       };
 
+  const query =
+    Object.entries(actionLabels).find(
+      ([, label]) => label.toLowerCase() === debouncedSearch.toLowerCase(),
+    )?.[0] ?? debouncedSearch;
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal: AbortSignal) => {
       setLoading(true);
       setError("");
       const params = new URLSearchParams({
         limit: String(limit),
         offset: String(offset),
       });
-      if (debouncedSearch) params.set("q", debouncedSearch);
+      if (query) params.set("q", query);
       if (action) params.set("action", action);
       if (entityType) params.set("entityType", entityType);
       if (range.from) params.set("from", range.from);
@@ -168,18 +175,22 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
           signal,
         });
         const data = await response.json();
-        if (!response.ok)
+        if (
+          !response.ok ||
+          !Array.isArray(data?.auditEvents) ||
+          !Number.isInteger(data?.totalCount)
+        )
           throw new Error(
             he
               ? "לא ניתן לטעון את יומן הביקורת"
               : "Unable to load audit history",
           );
-        if (!signal?.aborted) {
-          setEvents(data.auditEvents ?? []);
-          setTotalCount(data.totalCount ?? 0);
+        if (!signal.aborted) {
+          setEvents(data.auditEvents);
+          setTotalCount(data.totalCount);
         }
       } catch (failure) {
-        if (!signal?.aborted)
+        if (!signal.aborted)
           setError(
             failure instanceof Error
               ? failure.message
@@ -188,35 +199,27 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
                 : "Connection error",
           );
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     },
-    [
-      debouncedSearch,
-      action,
-      entityType,
-      range.from,
-      range.to,
-      limit,
-      offset,
-      he,
-    ],
+    [query, action, entityType, range.from, range.to, limit, offset, he],
   );
   useEffect(() => {
     const controller = new AbortController();
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(controller.signal);
     return () => controller.abort();
-  }, [load]);
+  }, [load, revision]);
   const formatDate = (value: string) =>
     new Intl.DateTimeFormat(he ? "he-IL" : "en-GB", {
       timeZone: "Asia/Jerusalem",
       dateStyle: "medium",
       timeStyle: "short",
     }).format(new Date(value));
-  const filtered = Boolean(
-    search || action || entityType || range.preset !== "all",
-  );
+  const filterCount = [action, entityType, range.preset !== "all"].filter(
+    Boolean,
+  ).length;
+  const filtered = Boolean(search || filterCount);
   function reset() {
     setSearch("");
     setAction("");
@@ -231,14 +234,14 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         title={he ? "יומן ביקורת" : "Audit history"}
         subtitle={
           he
-            ? "מעקב אחר שינויים, פעולות ניהול ורשומות מערכת"
-            : "Trace management changes, actions and system records"
+            ? "התאריכים והשעות מוצגים לפי שעון ישראל"
+            : "Dates and times are shown in Israel time"
         }
         actions={
           <button
             type="button"
             className="mgmt-button mgmt-button--ghost"
-            onClick={() => void load()}
+            onClick={refresh}
             disabled={loading}
           >
             <RefreshCw size={18} aria-hidden="true" />
@@ -247,277 +250,334 @@ export function AuditHistory({ locale }: { locale: "he" | "en" }) {
         }
       />
       <CollectionSummary
+        kind="audit"
         items={[
           {
             label: he ? "רשומות תואמות" : "Matching records",
-            value: loading ? "—" : totalCount,
+            value: loading || error ? "—" : totalCount,
           },
           {
             label: he ? "בעמוד הנוכחי" : "On this page",
-            value: loading ? "—" : events.length,
+            value: loading || error ? "—" : events.length,
           },
           {
             label: he ? "סוגי פעולה בעמוד" : "Action types on this page",
-            value: loading
-              ? "—"
-              : new Set(events.map((event) => event.action)).size,
+            value:
+              loading || error
+                ? "—"
+                : new Set(events.map((event) => event.action)).size,
           },
           {
             label: he ? "סוגי רשומה בעמוד" : "Entity types on this page",
-            value: loading
-              ? "—"
-              : new Set(
-                  events.map((event) => event.entity_type).filter(Boolean),
-                ).size,
+            value:
+              loading || error
+                ? "—"
+                : new Set(
+                    events.map((event) => event.entity_type).filter(Boolean),
+                  ).size,
           },
         ]}
       />
-      <Toolbar
-        searchValue={search}
-        onSearchChange={(value) => {
-          setSearch(value);
-          setOffset(0);
-        }}
-        searchLabel={he ? "חיפוש ביומן הביקורת" : "Search audit history"}
-        searchPlaceholder={
-          he
-            ? "חיפוש פעולה, סוג רשומה, כתובת או מזהה רשומה…"
-            : "Search action, entity, slug or record ID…"
-        }
-      >
-        <label className="mgmt-filter-field">
-          <span>{he ? "פעולה" : "Action"}</span>
-          <select
-            className="miro-input"
-            value={action}
-            onChange={(event) => {
-              setAction(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">{he ? "כל הפעולות" : "All actions"}</option>
-            {[
-              ...new Set<string>([
-                ...actions,
-                ...events.map((event) => event.action),
-              ]),
-            ].map((key) => (
-              <option key={key} value={key}>
-                {actionLabels[key] ?? key.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="mgmt-filter-field">
-          <span>{he ? "סוג רשומה" : "Entity"}</span>
-          <select
-            className="miro-input"
-            value={entityType}
-            onChange={(event) => {
-              setEntityType(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="">{he ? "כל הרשומות" : "All entities"}</option>
-            {[
-              "product",
-              "category",
-              "service",
-              "supplier",
-              "variant",
-              "user",
-              "request",
-              "order",
-              "setting",
-              "tax_rate",
-            ].map((key) => (
-              <option key={key} value={key}>
-                {he
-                  ? ({
-                      product: "מוצר",
-                      category: "קטגוריה",
-                      service: "שירות",
-                      supplier: "ספק",
-                      variant: "וריאנט",
-                      user: "משתמש",
-                      request: "בקשה",
-                      order: "הזמנה",
-                      setting: "הגדרה",
-                      tax_rate: "שיעור מס",
-                    }[key] ?? key)
-                  : key.replaceAll("_", " ")}
-              </option>
-            ))}
-          </select>
-        </label>
-        <DateRangePicker
-          value={range}
-          labels={dateRangeLabels(locale)}
-          label={he ? "טווח תאריכים" : "Date range"}
-          onChange={(next) => {
-            setRange(next);
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={search}
+          onSearchChange={(value) => {
+            setSearch(value.slice(0, 100));
             setOffset(0);
           }}
-        />
-        {filtered ? (
+          searchLabel={he ? "חיפוש ביומן הביקורת" : "Search audit history"}
+          searchPlaceholder={
+            he
+              ? "חיפוש פעולה, סוג רשומה, כתובת או מזהה רשומה…"
+              : "Search action, entity, slug or record ID…"
+          }
+        >
           <button
             type="button"
-            className="mgmt-button mgmt-button--ghost"
-            onClick={reset}
+            className="mgmt-button mgmt-button--secondary mgmt-audit-toggle"
+            aria-controls="audit-filters"
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen((open) => !open)}
           >
-            <X size={16} aria-hidden="true" />
-            {he ? "איפוס מסננים" : "Reset filters"}
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {he ? "מסננים" : "Filters"}
+            {filterCount > 0 && ` (${filterCount})`}
           </button>
-        ) : null}
-      </Toolbar>
-      <div className="mgmt-results-bar">
-        <span className="mgmt-data-chip">
-          <ScrollText size={16} aria-hidden="true" />
-          {totalCount.toLocaleString(he ? "he-IL" : "en-GB")}{" "}
-          {he ? "רשומות" : "records"}
+          <div id="audit-filters" className="mgmt-audit-filters">
+            <label className="mgmt-filter-field">
+              <span>{he ? "פעולה" : "Action"}</span>
+              <select
+                className="miro-input"
+                value={action}
+                onChange={(event) => {
+                  setAction(event.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="">{he ? "כל הפעולות" : "All actions"}</option>
+                {[
+                  ...new Set<string>([
+                    ...Object.keys(actionLabels),
+                    ...(action ? [action] : []),
+                    ...events.map((event) => event.action),
+                  ]),
+                ].map((key) => (
+                  <option key={key} value={key}>
+                    {actionLabels[key] ?? key.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="mgmt-filter-field">
+              <span>{he ? "סוג רשומה" : "Entity"}</span>
+              <select
+                className="miro-input"
+                value={entityType}
+                onChange={(event) => {
+                  setEntityType(event.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="">{he ? "כל הרשומות" : "All entities"}</option>
+                {[
+                  ...new Set([
+                    "product",
+                    "category",
+                    "service",
+                    "supplier",
+                    "variant",
+                    "user",
+                    "request",
+                    "order",
+                    "setting",
+                    "tax_rate",
+                    "website_images",
+                    "business_setting",
+                    "product_image",
+                    "service_request",
+                    ...(entityType ? [entityType] : []),
+                    ...events.flatMap((event) =>
+                      event.entity_type ? [event.entity_type] : [],
+                    ),
+                  ]),
+                ].map((key) => (
+                  <option key={key} value={key}>
+                    {he
+                      ? ({
+                          product: "מוצר",
+                          category: "קטגוריה",
+                          service: "שירות",
+                          supplier: "ספק",
+                          variant: "וריאנט",
+                          user: "משתמש",
+                          request: "בקשה",
+                          order: "הזמנה",
+                          setting: "הגדרה",
+                          tax_rate: "שיעור מס",
+                          website_images: "תמונות האתר",
+                          business_setting: "הגדרת עסק",
+                          product_image: "תמונת מוצר",
+                          service_request: "פניית שירות",
+                        }[key] ?? key)
+                      : key.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <DateRangePicker
+              value={range}
+              labels={dateRangeLabels(locale)}
+              label={he ? "טווח תאריכים" : "Date range"}
+              onChange={(next) => {
+                setRange(next);
+                setOffset(0);
+              }}
+            />
+          </div>
+          {filtered ? (
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--ghost"
+              onClick={reset}
+            >
+              <X size={16} aria-hidden="true" />
+              {he ? "איפוס מסננים" : "Reset filters"}
+            </button>
+          ) : null}
+        </Toolbar>
+        <span role="status" className="sr-only">
+          {!loading &&
+            !error &&
+            (he
+              ? `${totalCount} רשומות תואמות`
+              : `${totalCount} matching records`)}
         </span>
-        <span>
-          {he ? "התאריכים לפי שעון ישראל" : "Dates shown in Israel time"}
-        </span>
-      </div>
-      {error ? (
-        <ErrorState
-          title={error}
-          onRetry={() => void load()}
-          retryLabel={he ? "ניסיון נוסף" : "Retry"}
-        />
-      ) : loading && events.length === 0 ? (
-        <TableSkeleton
-          columns={
-            he
-              ? ["מועד", "מבצע", "פעולה", "רשומה", "פרטים", "פתיחה"]
-              : ["Timestamp", "Actor", "Action", "Entity", "Details", "Open"]
-          }
-        />
-      ) : (
-        <div aria-busy={loading}>
-          <DataTable
-            caption={he ? "רשומות ביקורת" : "Audit records"}
-            minWidth="70rem"
-            tableClassName="mgmt-audit-records"
-            isEmpty={events.length === 0}
-            emptyState={
-              <EmptyState
-                icon={<SearchCheck size={24} />}
-                title={he ? "לא נמצאו רשומות" : "No matching records"}
-                description={
-                  he
-                    ? "נסו טווח תאריכים או מסננים אחרים"
-                    : "Try another date range or reset the filters"
-                }
-                compact
-              />
+        {error ? (
+          <ErrorState
+            title={error}
+            onRetry={refresh}
+            retryLabel={he ? "ניסיון נוסף" : "Retry"}
+          />
+        ) : loading && events.length === 0 ? (
+          <TableSkeleton
+            columns={
+              he
+                ? ["מועד", "מבצע", "פעולה", "רשומה", "פרטים", "פתיחה"]
+                : ["Timestamp", "Actor", "Action", "Entity", "Details", "Open"]
             }
-            head={
-              <tr>
-                <th scope="col">{he ? "מועד" : "Timestamp"}</th>
-                <th scope="col">{he ? "מבצע" : "Actor"}</th>
-                <th scope="col">{he ? "פעולה" : "Action"}</th>
-                <th scope="col">{he ? "רשומה" : "Entity"}</th>
-                <th scope="col">{he ? "פרטים" : "Details"}</th>
-                <th scope="col">{he ? "פתיחה" : "Open"}</th>
-              </tr>
-            }
-          >
-            {events.map((event) => (
-              <tr key={event.id}>
-                <td>
-                  <time dateTime={event.created_at} dir="ltr">
-                    {formatDate(event.created_at)}
-                  </time>
-                </td>
-                <td>
-                  <OverflowText
-                    text={
-                      event.profiles?.full_name ||
-                      event.user_id ||
-                      (he ? "מערכת" : "System")
-                    }
-                  />
-                </td>
-                <td>
-                  <StatusBadge tone="neutral">
-                    {actionLabels[event.action] ??
-                      event.action.replaceAll("_", " ")}
-                  </StatusBadge>
-                </td>
-                <td>
-                  <span className="mgmt-table-cell-stack">
-                    <span>{event.entity_type ?? "—"}</span>
+          />
+        ) : (
+          <div aria-busy={loading}>
+            <DataTable
+              captionHidden
+              caption={he ? "רשומות ביקורת" : "Audit records"}
+              minWidth="100%"
+              tableClassName="mgmt-audit-records"
+              isEmpty={events.length === 0}
+              emptyState={
+                <EmptyState
+                  icon={<SearchCheck size={24} />}
+                  title={he ? "לא נמצאו רשומות" : "No matching records"}
+                  description={
+                    he
+                      ? "נסו טווח תאריכים או מסננים אחרים"
+                      : "Try another date range or reset the filters"
+                  }
+                  compact
+                />
+              }
+              head={
+                <tr>
+                  <th scope="col">{he ? "מועד" : "Timestamp"}</th>
+                  <th scope="col">{he ? "מבצע" : "Actor"}</th>
+                  <th scope="col">{he ? "פעולה" : "Action"}</th>
+                  <th scope="col">{he ? "רשומה" : "Entity"}</th>
+                  <th scope="col">{he ? "פרטים" : "Details"}</th>
+                  <th scope="col">{he ? "פתיחה" : "Open"}</th>
+                </tr>
+              }
+            >
+              {events.map((event) => (
+                <tr key={event.id}>
+                  <td>
+                    <time dateTime={event.created_at} dir="ltr">
+                      {formatDate(event.created_at)}
+                    </time>
+                    <span className="mgmt-audit-actor" dir="auto">
+                      {event.profiles?.full_name ||
+                        event.user_id ||
+                        missingActor}
+                    </span>
+                  </td>
+                  <td>
                     <OverflowText
-                      text={event.entity_id ?? "—"}
-                      dir="ltr"
-                      className="mgmt-identifier"
+                      text={
+                        event.profiles?.full_name ||
+                        event.user_id ||
+                        missingActor
+                      }
                     />
-                  </span>
-                </td>
-                <td>
-                  <OverflowText
-                    text={
-                      Object.entries(event.details ?? {})
-                        .map(
-                          ([key, value]) =>
-                            `${key.replaceAll("_", " ")}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`,
-                        )
-                        .join(" · ") || "—"
-                    }
-                  />
-                </td>
-                <td>
-                  <IconAction
-                    label={he ? "פתיחת רשומת ביקורת" : "Open audit record"}
-                    onClick={() => setSelected(event)}
-                  >
-                    <Eye size={18} aria-hidden="true" />
-                  </IconAction>
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        </div>
-      )}
-      <Pager
-        totalCount={totalCount}
-        limit={limit}
-        offset={offset}
-        onOffsetChange={setOffset}
-        onLimitChange={(nextLimit) => {
-          setLimit(nextLimit);
-          setOffset(0);
-        }}
-        locale={locale}
-        busy={loading}
-      />
+                  </td>
+                  <td>
+                    <StatusBadge tone="neutral" withDot={false}>
+                      {actionLabels[event.action] ??
+                        event.action.replaceAll("_", " ")}
+                    </StatusBadge>
+                  </td>
+                  <td>
+                    <span className="mgmt-table-cell-stack">
+                      <span>{event.entity_type ?? "—"}</span>
+                      <OverflowText
+                        text={event.entity_id ?? "—"}
+                        dir="ltr"
+                        className="mgmt-identifier"
+                      />
+                    </span>
+                  </td>
+                  <td>
+                    <OverflowText
+                      text={
+                        Object.entries(event.details ?? {})
+                          .map(
+                            ([key, value]) =>
+                              `${key.replaceAll("_", " ")}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`,
+                          )
+                          .join(" · ") || "—"
+                      }
+                    />
+                  </td>
+                  <td>
+                    <IconAction
+                      label={he ? "פתיחת רשומת ביקורת" : "Open audit record"}
+                      onClick={() => setSelected(event)}
+                    >
+                      <Eye size={18} aria-hidden="true" />
+                    </IconAction>
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </div>
+        )}
+        {!error && (
+          <Pager
+            totalCount={totalCount}
+            limit={limit}
+            offset={offset}
+            onOffsetChange={setOffset}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setOffset(0);
+            }}
+            locale={locale}
+            busy={loading || debouncedSearch !== search.trim()}
+          />
+        )}
+      </div>
       <Dialog
         open={selected !== null}
         onClose={() => setSelected(null)}
+        className="mgmt-audit-dialog"
         title={he ? "פרטי רשומת ביקורת" : "Audit record details"}
         closeLabel={he ? "סגירה" : "Close"}
         size="md"
       >
         {selected ? (
           <dl className="mgmt-audit-details">
-            {Object.entries({
-              id: selected.id,
-              action: selected.action,
-              actor: selected.profiles?.full_name ?? selected.user_id,
-              timestamp: formatDate(selected.created_at),
-              entity: selected.entity_type,
-              entity_id: selected.entity_id,
-              details: selected.details,
-            }).map(([key, value]) => (
-              <div key={key}>
-                <dt>{key.replaceAll("_", " ")}</dt>
-                <dd dir="auto">
-                  {typeof value === "object"
-                    ? JSON.stringify(value, null, 2)
-                    : String(value ?? "—")}
-                </dd>
+            {(
+              [
+                [he ? "מזהה רשומה" : "Record ID", selected.id],
+                [
+                  he ? "פעולה" : "Action",
+                  actionLabels[selected.action] ?? selected.action,
+                ],
+                ...(actionLabels[selected.action]
+                  ? ([
+                      [he ? "קוד פעולה" : "Action code", selected.action],
+                    ] as const)
+                  : []),
+                [
+                  he ? "מבצע" : "Actor",
+                  selected.profiles?.full_name ||
+                    selected.user_id ||
+                    missingActor,
+                ],
+                [he ? "מזהה מבצע" : "Actor ID", selected.user_id],
+                [
+                  he ? "מועד בישראל" : "Israel time",
+                  formatDate(selected.created_at),
+                ],
+                [he ? "סוג רשומה" : "Entity", selected.entity_type],
+                [he ? "מזהה ישות" : "Entity ID", selected.entity_id],
+                [
+                  he ? "פרטים" : "Details",
+                  JSON.stringify(selected.details, null, 2),
+                ],
+              ] as const
+            ).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd dir="auto">{value ?? "—"}</dd>
               </div>
             ))}
           </dl>

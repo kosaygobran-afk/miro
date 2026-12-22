@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { withLocale } from "@/lib/i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Pencil, Trash2, Wrench } from "lucide-react";
@@ -340,6 +341,11 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
   const reorderLock = useRef(false);
   const [toggling, setToggling] = useState(false);
 
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
+  const [activePanel, setActivePanel] = useState<
+    "basics" | "content" | "structured" | "seo"
+  >("basics");
+  const editorRef = useRef<HTMLDivElement>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<ServiceRow | null>(null);
   const [form, setForm] = useState<ServiceForm>(emptyForm);
@@ -410,6 +416,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
     setInitialForm(emptyForm);
     setFieldErrors({});
     setDialogError("");
+    setActivePanel("basics");
     setDialogOpen(true);
   }
 
@@ -420,6 +427,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
     setInitialForm(next);
     setFieldErrors({});
     setDialogError("");
+    setActivePanel("basics");
     setDialogOpen(true);
   }
 
@@ -450,7 +458,15 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
       errors.sort_order = copy.errorSortOrder[locale];
     }
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      setActivePanel("basics");
+      requestAnimationFrame(() =>
+        editorRef.current
+          ?.querySelector<HTMLElement>('[aria-invalid="true"]')
+          ?.focus(),
+      );
+      return;
+    }
 
     const content: ServiceContent = {};
     const features = form.features.filter(
@@ -590,7 +606,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
           subtitle={copy.pageSubtitle[locale]}
         />
         <TableSkeleton
-          columnWidths={["7%", "17%", "17%", "20%", "17%", "10%", "12%"]}
+          columnWidths={["8%", "16%", "16%", "17%", "18%", "11%", "14%"]}
           columns={[
             copy.colVisual[locale],
             copy.colNameHe[locale],
@@ -602,7 +618,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
           ]}
           rows={6}
           leadingImage
-          minWidth="70rem"
+          minWidth="56rem"
         />
       </div>
     );
@@ -660,6 +676,7 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
       ) : null}
 
       <CollectionSummary
+        kind="services"
         items={[
           {
             label: he ? "נטענו במערכת" : "Loaded records",
@@ -680,153 +697,156 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
             : "Summary of loaded records. Search and visibility filters apply to this collection."
         }
       />
-      <ReportChoices
-        label={he ? "מצב תצוגה" : "Visibility filter"}
-        value={visibility}
-        onChange={setVisibility}
-        options={[
-          { value: "all", label: he ? "הכל" : "All records" },
-          { value: "active", label: he ? "פעילים" : "Active" },
-          { value: "inactive", label: he ? "לא פעילים" : "Inactive" },
-        ]}
-      />
-
-      <Toolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={copy.searchPlaceholder[locale]}
-        searchLabel={copy.searchLabel[locale]}
-      />
-
-      <DataTable
-        columnWidths={["7%", "17%", "17%", "20%", "17%", "10%", "12%"]}
-        tableClassName="mgmt-services-table"
-        caption={copy.tableCaption[locale]}
-        isEmpty={visible.length === 0}
-        emptyState={
-          <EmptyState
-            icon={<Wrench size={20} />}
-            title={copy.emptyTitle[locale]}
-            description={copy.emptyDescription[locale]}
-            action={
-              <button
-                type="button"
-                className="miro-button miro-button-primary"
-                onClick={openCreate}
-              >
-                <Plus size={16} aria-hidden="true" />
-                {copy.addService[locale]}
-              </button>
-            }
-            compact
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={copy.searchPlaceholder[locale]}
+          searchLabel={copy.searchLabel[locale]}
+        >
+          <ReportChoices
+            label={he ? "מצב תצוגה" : "Visibility filter"}
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              { value: "all", label: he ? "הכל" : "All records" },
+              { value: "active", label: he ? "פעילים" : "Active" },
+              { value: "inactive", label: he ? "לא פעילים" : "Inactive" },
+            ]}
           />
-        }
-        minWidth="68rem"
-        head={
-          <tr>
-            <th scope="col">{copy.colVisual[locale]}</th>
-            <th scope="col">{copy.colNameHe[locale]}</th>
-            <th scope="col">{copy.colNameEn[locale]}</th>
-            <th scope="col">{copy.colSlug[locale]}</th>
-            <th scope="col">{copy.colSort[locale]}</th>
-            <th scope="col">{copy.colStatus[locale]}</th>
-            <th scope="col">{copy.colActions[locale]}</th>
-          </tr>
-        }
-      >
-        {visible.map((row) => {
-          const kind: VisualKind = isVisualKind(row.visual_kind)
-            ? row.visual_kind
-            : "generic_security";
-          const Icon = visualKindIcons[kind];
-          const showThumb =
-            (kind === "uploaded_image" || kind === "uploaded_svg") &&
-            !!row.image_url;
-          return (
-            <tr key={row.id}>
-              <td>
-                <span className={styles.visualCell} aria-hidden="true">
-                  {showThumb ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={row.image_url ?? ""}
-                      alt=""
-                      className={styles.visualThumb}
-                    />
-                  ) : (
-                    <Icon size={18} />
-                  )}
-                </span>
-              </td>
-              <td dir="auto">{row.name_he}</td>
-              <td dir="auto">{row.name_en}</td>
-              <td>
-                <OverflowText
-                  text={row.slug}
-                  dir="ltr"
-                  className={styles.slugValue}
-                />
-              </td>
-              <td>
-                <span className={styles.sortCell}>
-                  <span className={styles.sortValue}>
-                    {services.findIndex((service) => service.id === row.id) + 1}
-                  </span>
-                  <button
-                    type="button"
-                    className="mgmt-icon-action"
-                    disabled={reordering || services[0]?.id === row.id}
-                    title={copy.sortUp[locale]}
-                    onClick={() => void moveSort(row, -1)}
-                    aria-label={copy.sortUp[locale]}
-                  >
-                    <ArrowUp size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="mgmt-icon-action"
-                    disabled={reordering || services.at(-1)?.id === row.id}
-                    title={copy.sortDown[locale]}
-                    onClick={() => void moveSort(row, 1)}
-                    aria-label={copy.sortDown[locale]}
-                  >
-                    <ArrowDown size={14} aria-hidden="true" />
-                  </button>
-                </span>
-              </td>
-              <td>
-                <StatusBadge
-                  status={row.is_active ? "active" : "archived"}
-                  size="sm"
-                >
-                  {row.is_active
-                    ? copy.statusActive[locale]
-                    : copy.statusInactive[locale]}
-                </StatusBadge>
-              </td>
-              <td>
-                <span className={styles.actionsCell}>
-                  <IconAction
-                    label={copy.edit[locale]}
-                    onClick={() => openEdit(row)}
-                  >
-                    <Pencil size={17} aria-hidden="true" />
-                  </IconAction>
-                  <ActivationSwitch
-                    active={row.is_active}
-                    disabled={toggling}
-                    label={`${row.is_active ? copy.statusActive[locale] : copy.statusInactive[locale]} · ${row.is_active ? copy.deactivate[locale] : copy.reactivate[locale]}`}
-                    onClick={() => void toggleActive(row)}
-                  />
-                </span>
-              </td>
-            </tr>
-          );
-        })}
-      </DataTable>
+        </Toolbar>
 
-      {/* Create / edit dialog */}
+        <DataTable
+          columnWidths={["8%", "16%", "16%", "17%", "18%", "11%", "14%"]}
+          tableClassName="mgmt-services-table"
+          captionHidden
+          caption={copy.tableCaption[locale]}
+          isEmpty={visible.length === 0}
+          emptyState={
+            <EmptyState
+              icon={<Wrench size={20} />}
+              title={copy.emptyTitle[locale]}
+              description={copy.emptyDescription[locale]}
+              action={
+                <button
+                  type="button"
+                  className="miro-button miro-button-primary"
+                  onClick={openCreate}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  {copy.addService[locale]}
+                </button>
+              }
+              compact
+            />
+          }
+          minWidth="56rem"
+          head={
+            <tr>
+              <th scope="col">{copy.colVisual[locale]}</th>
+              <th scope="col">{copy.colNameHe[locale]}</th>
+              <th scope="col">{copy.colNameEn[locale]}</th>
+              <th scope="col">{copy.colSlug[locale]}</th>
+              <th scope="col">{copy.colSort[locale]}</th>
+              <th scope="col">{copy.colStatus[locale]}</th>
+              <th scope="col">{copy.colActions[locale]}</th>
+            </tr>
+          }
+        >
+          {visible.map((row) => {
+            const kind: VisualKind = isVisualKind(row.visual_kind)
+              ? row.visual_kind
+              : "generic_security";
+            const Icon = visualKindIcons[kind];
+            const showThumb =
+              (kind === "uploaded_image" || kind === "uploaded_svg") &&
+              !!row.image_url;
+            return (
+              <tr key={row.id}>
+                <td>
+                  <span className={styles.visualCell} aria-hidden="true">
+                    {showThumb ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={row.image_url ?? ""}
+                        alt=""
+                        className={styles.visualThumb}
+                      />
+                    ) : (
+                      <Icon size={18} />
+                    )}
+                  </span>
+                </td>
+                <td dir="auto">{row.name_he}</td>
+                <td dir="auto">{row.name_en}</td>
+                <td>
+                  <OverflowText
+                    text={row.slug}
+                    dir="ltr"
+                    className={styles.slugValue}
+                  />
+                </td>
+                <td>
+                  <span className={styles.sortCell}>
+                    <span className={styles.sortValue}>
+                      {services.findIndex((service) => service.id === row.id) +
+                        1}
+                    </span>
+                    <button
+                      type="button"
+                      className="mgmt-icon-action"
+                      disabled={reordering || services[0]?.id === row.id}
+                      title={copy.sortUp[locale]}
+                      onClick={() => void moveSort(row, -1)}
+                      aria-label={copy.sortUp[locale]}
+                    >
+                      <ArrowUp size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="mgmt-icon-action"
+                      disabled={reordering || services.at(-1)?.id === row.id}
+                      title={copy.sortDown[locale]}
+                      onClick={() => void moveSort(row, 1)}
+                      aria-label={copy.sortDown[locale]}
+                    >
+                      <ArrowDown size={14} aria-hidden="true" />
+                    </button>
+                  </span>
+                </td>
+                <td>
+                  <StatusBadge
+                    status={row.is_active ? "active" : "archived"}
+                    size="sm"
+                  >
+                    {row.is_active
+                      ? copy.statusActive[locale]
+                      : copy.statusInactive[locale]}
+                  </StatusBadge>
+                </td>
+                <td>
+                  <span className={styles.actionsCell}>
+                    <IconAction
+                      label={copy.edit[locale]}
+                      onClick={() => openEdit(row)}
+                    >
+                      <Pencil size={17} aria-hidden="true" />
+                    </IconAction>
+                    <ActivationSwitch
+                      active={row.is_active}
+                      disabled={toggling}
+                      label={`${row.is_active ? copy.statusActive[locale] : copy.statusInactive[locale]} · ${row.is_active ? copy.deactivate[locale] : copy.reactivate[locale]}`}
+                      onClick={() => void toggleActive(row)}
+                    />
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      </div>
       <Dialog
+        className="mgmt-editor-dialog"
         open={dialogOpen}
         onClose={requestCloseDialog}
         title={
@@ -859,308 +879,339 @@ export function ServicesManager({ locale }: { locale: "he" | "en" }) {
           </>
         }
       >
-        <div className={styles.dialogForm}>
+        <div ref={editorRef} className={styles.dialogForm}>
+          {enhanced && (
+            <ReportChoices
+              label={he ? "מקטעי עריכת שירות" : "Service editor sections"}
+              value={activePanel}
+              onChange={setActivePanel}
+              options={[
+                { value: "basics", label: copy.sectionBasics[locale] },
+                { value: "content", label: copy.sectionContent[locale] },
+                { value: "structured", label: copy.sectionStructured[locale] },
+                { value: "seo", label: copy.sectionSeo[locale] },
+              ]}
+            />
+          )}
           {dialogError ? <Notice tone="danger">{dialogError}</Notice> : null}
 
-          <FormSection title={copy.sectionBasics[locale]}>
-            <div className={styles.fieldGrid}>
-              <FormField
-                id="service-slug"
-                label={copy.fieldSlug[locale]}
-                required
-                error={fieldErrors.slug}
-                description={copy.fieldSlugHint[locale]}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="text"
-                    className="miro-input"
-                    dir="ltr"
-                    value={form.slug}
-                    maxLength={100}
-                    onChange={(e) => setField("slug", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-name-he"
-                label={copy.fieldNameHe[locale]}
-                required
-                error={fieldErrors.name_he}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="text"
-                    className="miro-input"
-                    dir="auto"
-                    value={form.name_he}
-                    maxLength={255}
-                    onChange={(e) => setField("name_he", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-name-en"
-                label={copy.fieldNameEn[locale]}
-                required
-                error={fieldErrors.name_en}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="text"
-                    className="miro-input"
-                    dir="ltr"
-                    value={form.name_en}
-                    maxLength={255}
-                    onChange={(e) => setField("name_en", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-sort-order"
-                label={copy.fieldSortOrder[locale]}
-                error={fieldErrors.sort_order}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="number"
-                    step={1}
-                    className="miro-input"
-                    dir="ltr"
-                    value={form.sort_order}
-                    onChange={(e) => setField("sort_order", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-            </div>
-            <VisualPicker
-              id="service-visual-kind"
-              legend={copy.fieldVisual[locale]}
-              description={copy.fieldVisualHint[locale]}
-              locale={locale}
-              value={form.visual_kind}
-              onChange={(kind) => setField("visual_kind", kind)}
-              imageUrl={editing?.image_url ?? undefined}
-              disabled={saving}
-            />
-            <Link href={withLocale(locale, "admin/settings/website-images")}>
-              {he
-                ? "עריכת תמונות לשירותים שפורסמו בהגדרות האתר"
-                : "Edit photos for published services in Website images"}
-            </Link>
-            <label className={styles.checkboxRow} htmlFor="service-is-active">
-              <input
-                id="service-is-active"
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(e) => setField("is_active", e.target.checked)}
+          {(!enhanced || activePanel === "basics") && (
+            <FormSection title={copy.sectionBasics[locale]}>
+              <div className={styles.fieldGrid}>
+                <FormField
+                  id="service-slug"
+                  label={copy.fieldSlug[locale]}
+                  required
+                  error={fieldErrors.slug}
+                  description={copy.fieldSlugHint[locale]}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      className="miro-input"
+                      dir="ltr"
+                      value={form.slug}
+                      maxLength={100}
+                      onChange={(e) => setField("slug", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-name-he"
+                  label={copy.fieldNameHe[locale]}
+                  required
+                  error={fieldErrors.name_he}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      className="miro-input"
+                      dir="auto"
+                      value={form.name_he}
+                      maxLength={255}
+                      onChange={(e) => setField("name_he", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-name-en"
+                  label={copy.fieldNameEn[locale]}
+                  required
+                  error={fieldErrors.name_en}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      className="miro-input"
+                      dir="ltr"
+                      value={form.name_en}
+                      maxLength={255}
+                      onChange={(e) => setField("name_en", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-sort-order"
+                  label={copy.fieldSortOrder[locale]}
+                  error={fieldErrors.sort_order}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="number"
+                      step={1}
+                      className="miro-input"
+                      dir="ltr"
+                      value={form.sort_order}
+                      onChange={(e) => setField("sort_order", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+              </div>
+              <VisualPicker
+                id="service-visual-kind"
+                legend={copy.fieldVisual[locale]}
+                description={copy.fieldVisualHint[locale]}
+                locale={locale}
+                value={form.visual_kind}
+                onChange={(kind) => setField("visual_kind", kind)}
+                imageUrl={editing?.image_url ?? undefined}
                 disabled={saving}
               />
-              {copy.fieldIsActive[locale]}
-            </label>
-          </FormSection>
+              <Link href={withLocale(locale, "admin/settings/website-images")}>
+                {he
+                  ? "עריכת תמונות לשירותים שפורסמו בהגדרות האתר"
+                  : "Edit photos for published services in Website images"}
+              </Link>
+              <label className={styles.checkboxRow} htmlFor="service-is-active">
+                <input
+                  id="service-is-active"
+                  type="checkbox"
+                  checked={form.is_active}
+                  onChange={(e) => setField("is_active", e.target.checked)}
+                  disabled={saving}
+                />
+                {copy.fieldIsActive[locale]}
+              </label>
+            </FormSection>
+          )}
 
-          <FormSection title={copy.sectionContent[locale]}>
-            <div className={styles.fieldGrid}>
-              <FormField
-                id="service-short-he"
-                label={copy.fieldShortHe[locale]}
-              >
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="auto"
-                    rows={2}
-                    value={form.short_description_he}
-                    maxLength={1000}
-                    onChange={(e) =>
-                      setField("short_description_he", e.target.value)
-                    }
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-short-en"
-                label={copy.fieldShortEn[locale]}
-              >
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="ltr"
-                    rows={2}
-                    value={form.short_description_en}
-                    maxLength={1000}
-                    onChange={(e) =>
-                      setField("short_description_en", e.target.value)
-                    }
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField id="service-full-he" label={copy.fieldFullHe[locale]}>
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="auto"
-                    rows={4}
-                    value={form.description_he}
-                    maxLength={20000}
-                    onChange={(e) => setField("description_he", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField id="service-full-en" label={copy.fieldFullEn[locale]}>
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="ltr"
-                    rows={4}
-                    value={form.description_en}
-                    maxLength={20000}
-                    onChange={(e) => setField("description_en", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-            </div>
-          </FormSection>
+          {(!enhanced || activePanel === "content") && (
+            <FormSection title={copy.sectionContent[locale]}>
+              <div className={styles.fieldGrid}>
+                <FormField
+                  id="service-short-he"
+                  label={copy.fieldShortHe[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="auto"
+                      rows={2}
+                      value={form.short_description_he}
+                      maxLength={1000}
+                      onChange={(e) =>
+                        setField("short_description_he", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-short-en"
+                  label={copy.fieldShortEn[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="ltr"
+                      rows={2}
+                      value={form.short_description_en}
+                      maxLength={1000}
+                      onChange={(e) =>
+                        setField("short_description_en", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-full-he"
+                  label={copy.fieldFullHe[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="auto"
+                      rows={4}
+                      value={form.description_he}
+                      maxLength={20000}
+                      onChange={(e) =>
+                        setField("description_he", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-full-en"
+                  label={copy.fieldFullEn[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="ltr"
+                      rows={4}
+                      value={form.description_en}
+                      maxLength={20000}
+                      onChange={(e) =>
+                        setField("description_en", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+              </div>
+            </FormSection>
+          )}
 
-          <FormSection title={copy.sectionStructured[locale]}>
-            <PairListEditor
-              title={copy.featuresTitle[locale]}
-              items={form.features}
-              fields={[
-                { key: "text_he", label: copy.featureTextHe, textarea: true },
-                { key: "text_en", label: copy.featureTextEn, textarea: true },
-              ]}
-              onChange={(next) => setField("features", next)}
-              idPrefix="service-feature"
-              locale={locale}
-              disabled={saving}
-              copyKeys={pairEditorKeys}
-            />
-            <PairListEditor
-              title={copy.stepsTitle[locale]}
-              items={form.process_steps}
-              fields={[
-                { key: "title_he", label: copy.stepTitleHe },
-                { key: "text_he", label: copy.stepTextHe, textarea: true },
-                { key: "title_en", label: copy.stepTitleEn },
-                { key: "text_en", label: copy.stepTextEn, textarea: true },
-              ]}
-              onChange={(next) => setField("process_steps", next)}
-              idPrefix="service-step"
-              locale={locale}
-              disabled={saving}
-              copyKeys={pairEditorKeys}
-            />
-            <PairListEditor
-              title={copy.faqTitle[locale]}
-              items={form.faq}
-              fields={[
-                { key: "question_he", label: copy.faqQuestionHe },
-                { key: "answer_he", label: copy.faqAnswerHe, textarea: true },
-                { key: "question_en", label: copy.faqQuestionEn },
-                { key: "answer_en", label: copy.faqAnswerEn, textarea: true },
-              ]}
-              onChange={(next) => setField("faq", next)}
-              idPrefix="service-faq"
-              locale={locale}
-              disabled={saving}
-              copyKeys={pairEditorKeys}
-            />
-          </FormSection>
+          {(!enhanced || activePanel === "structured") && (
+            <FormSection title={copy.sectionStructured[locale]}>
+              <PairListEditor
+                title={copy.featuresTitle[locale]}
+                items={form.features}
+                fields={[
+                  { key: "text_he", label: copy.featureTextHe, textarea: true },
+                  { key: "text_en", label: copy.featureTextEn, textarea: true },
+                ]}
+                onChange={(next) => setField("features", next)}
+                idPrefix="service-feature"
+                locale={locale}
+                disabled={saving}
+                copyKeys={pairEditorKeys}
+              />
+              <PairListEditor
+                title={copy.stepsTitle[locale]}
+                items={form.process_steps}
+                fields={[
+                  { key: "title_he", label: copy.stepTitleHe },
+                  { key: "text_he", label: copy.stepTextHe, textarea: true },
+                  { key: "title_en", label: copy.stepTitleEn },
+                  { key: "text_en", label: copy.stepTextEn, textarea: true },
+                ]}
+                onChange={(next) => setField("process_steps", next)}
+                idPrefix="service-step"
+                locale={locale}
+                disabled={saving}
+                copyKeys={pairEditorKeys}
+              />
+              <PairListEditor
+                title={copy.faqTitle[locale]}
+                items={form.faq}
+                fields={[
+                  { key: "question_he", label: copy.faqQuestionHe },
+                  { key: "answer_he", label: copy.faqAnswerHe, textarea: true },
+                  { key: "question_en", label: copy.faqQuestionEn },
+                  { key: "answer_en", label: copy.faqAnswerEn, textarea: true },
+                ]}
+                onChange={(next) => setField("faq", next)}
+                idPrefix="service-faq"
+                locale={locale}
+                disabled={saving}
+                copyKeys={pairEditorKeys}
+              />
+            </FormSection>
+          )}
 
-          <FormSection title={copy.sectionSeo[locale]}>
-            <div className={styles.fieldGrid}>
-              <FormField
-                id="service-seo-title-he"
-                label={copy.fieldSeoTitleHe[locale]}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="text"
-                    className="miro-input"
-                    dir="auto"
-                    value={form.seo_title_he}
-                    maxLength={255}
-                    onChange={(e) => setField("seo_title_he", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-seo-title-en"
-                label={copy.fieldSeoTitleEn[locale]}
-              >
-                {(control) => (
-                  <input
-                    {...control}
-                    type="text"
-                    className="miro-input"
-                    dir="ltr"
-                    value={form.seo_title_en}
-                    maxLength={255}
-                    onChange={(e) => setField("seo_title_en", e.target.value)}
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-seo-desc-he"
-                label={copy.fieldSeoDescHe[locale]}
-              >
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="auto"
-                    rows={2}
-                    value={form.seo_description_he}
-                    maxLength={1000}
-                    onChange={(e) =>
-                      setField("seo_description_he", e.target.value)
-                    }
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-              <FormField
-                id="service-seo-desc-en"
-                label={copy.fieldSeoDescEn[locale]}
-              >
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="miro-input"
-                    dir="ltr"
-                    rows={2}
-                    value={form.seo_description_en}
-                    maxLength={1000}
-                    onChange={(e) =>
-                      setField("seo_description_en", e.target.value)
-                    }
-                    disabled={saving}
-                  />
-                )}
-              </FormField>
-            </div>
-          </FormSection>
+          {(!enhanced || activePanel === "seo") && (
+            <FormSection title={copy.sectionSeo[locale]}>
+              <div className={styles.fieldGrid}>
+                <FormField
+                  id="service-seo-title-he"
+                  label={copy.fieldSeoTitleHe[locale]}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      className="miro-input"
+                      dir="auto"
+                      value={form.seo_title_he}
+                      maxLength={255}
+                      onChange={(e) => setField("seo_title_he", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-seo-title-en"
+                  label={copy.fieldSeoTitleEn[locale]}
+                >
+                  {(control) => (
+                    <input
+                      {...control}
+                      type="text"
+                      className="miro-input"
+                      dir="ltr"
+                      value={form.seo_title_en}
+                      maxLength={255}
+                      onChange={(e) => setField("seo_title_en", e.target.value)}
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-seo-desc-he"
+                  label={copy.fieldSeoDescHe[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="auto"
+                      rows={2}
+                      value={form.seo_description_he}
+                      maxLength={1000}
+                      onChange={(e) =>
+                        setField("seo_description_he", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  id="service-seo-desc-en"
+                  label={copy.fieldSeoDescEn[locale]}
+                >
+                  {(control) => (
+                    <textarea
+                      {...control}
+                      className="miro-input"
+                      dir="ltr"
+                      rows={2}
+                      value={form.seo_description_en}
+                      maxLength={1000}
+                      onChange={(e) =>
+                        setField("seo_description_en", e.target.value)
+                      }
+                      disabled={saving}
+                    />
+                  )}
+                </FormField>
+              </div>
+            </FormSection>
+          )}
         </div>
       </Dialog>
 

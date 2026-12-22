@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { reportingRangeParams } from "@/lib/management-reporting";
 import { formatCount, formatCurrency, t, accountsCopy } from "./accounts-copy";
+import styles from "./accounts-dashboard.module.css";
+import { AnimatedMetricValue } from "@/components/motion/animated-number";
 import { DashboardSkeleton } from "@/components/management/ui/skeleton";
 import { DataTable } from "@/components/management/ui/data-table";
 import { EmptyState } from "@/components/management/ui/empty-state";
 import { ErrorState } from "@/components/management/ui/error-state";
-import { MetricCard } from "@/components/management/ui/metric-card";
 import { OverflowText } from "@/components/management/ui/overflow-text";
 import {
   DateRangePicker,
@@ -395,6 +396,13 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
       }))
     : [];
 
+  // Only compare non-negative, returned method totals. Preserve the exact labels below.
+  const methodMax = paymentMethodBreakdown.every(
+    ({ amount }) => Number.isFinite(amount) && amount >= 0,
+  )
+    ? Math.max(0, ...paymentMethodBreakdown.map(({ amount }) => amount))
+    : 0;
+
   return (
     <section
       className={`${report.workspace} insight-report-workspace`}
@@ -563,40 +571,51 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
         />
       ) : data ? (
         <>
-          <div className={report.metrics}>
-            {metricCards.map((card) => (
-              <MetricCard
-                key={card.key}
-                label={<OverflowText text={card.label} />}
-                value={card.value}
-                icon={card.icon}
-              />
-            ))}
-          </div>
-
-          {paymentMethodBreakdown.length > 0 ? (
-            <div className={report.panel}>
-              <div className={report.panelHeader}>
+          <div className={styles.summary}>
+            <dl className={styles.stats}>
+              {metricCards.map((card) => (
+                <div key={card.key}>
+                  <dt>
+                    <span aria-hidden>{card.icon}</span>
+                    {card.label}
+                  </dt>
+                  <dd>
+                    <bdi dir="ltr">
+                      <AnimatedMetricValue value={card.value} />
+                    </bdi>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {paymentMethodBreakdown.length > 0 ? (
+              <section className={styles.methods}>
                 <h2>
-                  {t(locale, {
-                    he: "פירוט לפי שיטת תשלום",
-                    en: "Payment method breakdown",
-                  })}
+                  {he ? "פירוט לפי שיטת תשלום" : "Payment method breakdown"}
                 </h2>
-              </div>
-              <dl className={report.ledger}>
-                {paymentMethodBreakdown.map((item) => (
-                  <div key={item.method}>
-                    <dt>
-                      <OverflowText text={item.label} />
-                    </dt>
-                    <dd dir="ltr">{formatCurrency(item.amount, locale)}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          ) : null}
-
+                <dl>
+                  {paymentMethodBreakdown.map((item) => (
+                    <div key={item.method}>
+                      <dt>{item.label}</dt>
+                      <dd>
+                        {methodMax > 0 && (
+                          <span className={styles.track} aria-hidden>
+                            <span
+                              style={{
+                                inlineSize: `${(item.amount / methodMax) * 100}%`,
+                              }}
+                            />
+                          </span>
+                        )}
+                        <bdi dir="ltr">
+                          {formatCurrency(item.amount, locale)}
+                        </bdi>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
+          </div>
           <div className={report.panel}>
             <div className={report.panelHeader}>
               <h2>{t(locale, { he: "עסקאות", en: "Transactions" })}</h2>
@@ -604,16 +623,17 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
             {tableData.length > 0 ? (
               <DataTable
                 columnWidths={[
-                  "18%",
                   "15%",
+                  "13%",
+                  "13%",
                   "12%",
-                  "10%",
-                  "10%",
+                  "7%",
                   "12%",
-                  "15%",
-                  "8%",
+                  "16%",
+                  "12%",
                 ]}
-                minWidth="70rem"
+                minWidth="54rem"
+                captionHidden
                 tableClassName="mgmt-accounts-table"
                 stickyHeader={false}
                 caption={t(locale, {
@@ -704,6 +724,8 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
               </DataTable>
             ) : (
               <EmptyState
+                icon={<ShoppingBag size={20} aria-hidden />}
+                compact
                 title={t(locale, accountsCopy.emptyTitle)}
                 description={t(locale, accountsCopy.emptyDescription)}
               />
@@ -732,10 +754,10 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
         onClose={closeDetail}
         title={t(locale, accountsCopy.receipt)}
         side="end"
-        className={report.drawer}
+        className={`${report.drawer} ${styles.receipt}`}
         closeLabel={he ? "סגירה" : "Close"}
       >
-        <div className={report.details}>
+        <div className={styles.receiptBody}>
           {detailLoading ? (
             <p className={report.muted}>
               {he ? "טוען פרטים…" : "Loading details…"}
@@ -744,10 +766,7 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
             <>
               {/* Receipt Section */}
               <div className={report.panel}>
-                <div className={report.panelHeader}>
-                  <h2>{t(locale, accountsCopy.receipt)}</h2>
-                </div>
-                <dl className={report.ledger}>
+                <dl className={styles.fields}>
                   <div>
                     <dt>{t(locale, accountsCopy.receiptNumberLabel)}</dt>
                     <dd dir="ltr">
@@ -819,71 +838,48 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
                   <div className={report.panelHeader}>
                     <h2>{t(locale, accountsCopy.items)}</h2>
                   </div>
-                  <div className="overflow-auto">
-                    <table className="mgmt-detail-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">
-                            {t(locale, accountsCopy.skuLabel)}
-                          </th>
-                          <th scope="col">
-                            {t(locale, accountsCopy.nameLabel)}
-                          </th>
-                          <th scope="col" className={report.numeric}>
-                            {t(locale, accountsCopy.qtyLabel)}
-                          </th>
-                          <th scope="col" className={report.numeric}>
-                            {t(locale, accountsCopy.unitPriceLabel)}
-                          </th>
-                          <th scope="col" className={report.numeric}>
-                            {t(locale, accountsCopy.discountLabel)}
-                          </th>
-                          <th scope="col" className={report.numeric}>
-                            {t(locale, accountsCopy.vatLabel)}
-                          </th>
-                          <th scope="col" className={report.numeric}>
-                            {t(locale, accountsCopy.lineTotalLabel)}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {detailData.order_items.map((item, idx) => (
-                          <tr key={idx}>
-                            <td dir="ltr">
-                              <OverflowText text={item.sku_snapshot ?? "—"} />
-                            </td>
-                            <td dir="auto">
-                              <OverflowText
-                                text={
-                                  he
-                                    ? item.product_name_he
-                                    : item.product_name_en
-                                }
-                              />
-                            </td>
-                            <td className={report.numeric}>
-                              {formatCount(item.quantity, locale)}
-                            </td>
-                            <td className={report.numeric} dir="ltr">
-                              {formatCurrency(item.unit_price, locale)}
-                            </td>
-                            <td className={report.numeric} dir="ltr">
-                              {formatCurrency(
-                                item.discount_amount ?? 0,
-                                locale,
-                              )}
-                            </td>
-                            <td className={report.numeric} dir="ltr">
-                              {formatCurrency(item.vat_amount ?? 0, locale)}
-                            </td>
-                            <td className={report.numeric} dir="ltr">
-                              {formatCurrency(item.total_price, locale)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  {detailData.order_items.map((item, idx) => (
+                    <dl key={idx} className={styles.fields}>
+                      <div>
+                        <dt>{t(locale, accountsCopy.nameLabel)}</dt>
+                        <dd dir="auto">
+                          {he ? item.product_name_he : item.product_name_en}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.skuLabel)}</dt>
+                        <dd dir="ltr">{item.sku_snapshot ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.qtyLabel)}</dt>
+                        <dd dir="ltr">{formatCount(item.quantity, locale)}</dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.unitPriceLabel)}</dt>
+                        <dd dir="ltr">
+                          {formatCurrency(item.unit_price, locale)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.discountLabel)}</dt>
+                        <dd dir="ltr">
+                          {formatCurrency(item.discount_amount ?? 0, locale)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.vatLabel)}</dt>
+                        <dd dir="ltr">
+                          {formatCurrency(item.vat_amount ?? 0, locale)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.lineTotalLabel)}</dt>
+                        <dd className={styles.amount} dir="ltr">
+                          {formatCurrency(item.total_price, locale)}
+                        </dd>
+                      </div>
+                    </dl>
+                  ))}
                 </div>
               ) : null}
 
@@ -894,91 +890,71 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
                   <div className={report.panelHeader}>
                     <h2>{t(locale, accountsCopy.payments)}</h2>
                   </div>
-                  <dl className={report.ledger}>
-                    {detailData.order_payments.map((payment, idx) => (
-                      <div
-                        key={idx}
-                        style={{
-                          marginBottom: "1rem",
-                          paddingBottom: "1rem",
-                          borderBottom:
-                            idx < detailData.order_payments.length - 1
-                              ? "1px solid var(--border-subtle)"
-                              : "none",
-                        }}
-                      >
-                        <div>
-                          <dt>{t(locale, accountsCopy.methodLabel)}</dt>
-                          <dd>
-                            <span
-                              data-sales-channel={payment.payment_method}
-                              className="mgmt-sales-channel-badge"
-                              style={{
-                                background: "var(--sales-channel-pos)",
-                              }}
-                            >
-                              {payment.payment_method === "cash"
-                                ? t(locale, { he: "מזומן", en: "Cash" })
-                                : payment.payment_method === "credit_card"
-                                  ? t(locale, {
-                                      he: "כרטיס אשראי",
-                                      en: "Credit Card",
-                                    })
-                                  : payment.payment_method === "bank_transfer"
+                  {detailData.order_payments.map((payment, idx) => (
+                    <dl key={idx} className={styles.fields}>
+                      <div>
+                        <dt>{t(locale, accountsCopy.methodLabel)}</dt>
+                        <dd>
+                          {payment.payment_method === "cash"
+                            ? t(locale, { he: "מזומן", en: "Cash" })
+                            : payment.payment_method === "credit_card"
+                              ? t(locale, {
+                                  he: "כרטיס אשראי",
+                                  en: "Credit Card",
+                                })
+                              : payment.payment_method === "bank_transfer"
+                                ? t(locale, {
+                                    he: "העברה בנקאית",
+                                    en: "Bank Transfer",
+                                  })
+                                : payment.payment_method === "bit"
+                                  ? t(locale, { he: "ביט", en: "Bit" })
+                                  : payment.payment_method === "check"
                                     ? t(locale, {
-                                        he: "העברה בנקאית",
-                                        en: "Bank Transfer",
+                                        he: "צ'ק",
+                                        en: "Check",
                                       })
-                                    : payment.payment_method === "bit"
-                                      ? t(locale, { he: "ביט", en: "Bit" })
-                                      : payment.payment_method === "check"
-                                        ? t(locale, {
-                                            he: "צ'ק",
-                                            en: "Check",
-                                          })
-                                        : t(locale, {
-                                            he: "אחר",
-                                            en: "Other",
-                                          })}
-                            </span>
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t(locale, accountsCopy.amountLabel)}</dt>
-                          <dd dir="ltr">
-                            {formatCurrency(payment.amount, locale)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t(locale, accountsCopy.installmentsLabel)}</dt>
-                          <dd>
-                            {payment.installments
-                              ? `${payment.installments}x`
-                              : "—"}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt>{t(locale, accountsCopy.statusLabel)}</dt>
-                          <dd>{payment.payment_status}</dd>
-                        </div>
-                        <div>
-                          <dt>{t(locale, accountsCopy.referenceLabel)}</dt>
-                          <dd dir="ltr">{payment.external_reference ?? "—"}</dd>
-                        </div>
-                        <div>
-                          <dt>{t(locale, accountsCopy.paidAtLabel)}</dt>
-                          <dd>
-                            {payment.paid_at
-                              ? new Date(payment.paid_at).toLocaleString(
-                                  he ? "he-IL" : "en-IL",
-                                  { timeZone: "Asia/Jerusalem" },
-                                )
-                              : "—"}
-                          </dd>
-                        </div>
+                                    : t(locale, {
+                                        he: "אחר",
+                                        en: "Other",
+                                      })}
+                        </dd>
                       </div>
-                    ))}
-                  </dl>
+                      <div>
+                        <dt>{t(locale, accountsCopy.amountLabel)}</dt>
+                        <dd className={styles.amount} dir="ltr">
+                          {formatCurrency(payment.amount, locale)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.installmentsLabel)}</dt>
+                        <dd>
+                          {payment.installments
+                            ? `${payment.installments}x`
+                            : "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.statusLabel)}</dt>
+                        <dd>{payment.payment_status}</dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.referenceLabel)}</dt>
+                        <dd dir="ltr">{payment.external_reference ?? "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>{t(locale, accountsCopy.paidAtLabel)}</dt>
+                        <dd>
+                          {payment.paid_at
+                            ? new Date(payment.paid_at).toLocaleString(
+                                he ? "he-IL" : "en-IL",
+                                { timeZone: "Asia/Jerusalem" },
+                              )
+                            : "—"}
+                        </dd>
+                      </div>
+                    </dl>
+                  ))}
                 </div>
               ) : null}
 
@@ -989,7 +965,7 @@ export function AccountsDashboard({ locale }: { locale: Locale }) {
                   <div className={report.panelHeader}>
                     <h2>{t(locale, accountsCopy.inventory)}</h2>
                   </div>
-                  <dl className={report.ledger}>
+                  <dl className={styles.fields}>
                     {detailData.stock_movements.map((movement, idx) => (
                       <div key={idx}>
                         <dt>{t(locale, accountsCopy.movementRefLabel)}</dt>

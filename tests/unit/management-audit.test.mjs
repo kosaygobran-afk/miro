@@ -72,7 +72,7 @@ test("search quotes reserved characters and treats wildcards as literal input", 
   );
   assert.match(
     exports.auditSearchExpression("11111111-1111-4111-8111-111111111111"),
-    /entity_id.eq.11111111/,
+    /,id\.eq\.11111111[^,]*,entity_id\.eq\.11111111[^,]*,user_id\.eq\.11111111/,
   );
 });
 

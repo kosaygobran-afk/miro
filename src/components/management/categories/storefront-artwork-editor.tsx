@@ -73,12 +73,13 @@ export function StorefrontCategoryArtwork({
   return (
     <FormSection
       sectionId="store-category-grid"
+      className={styles.artworkPicker}
       title={he ? "עיצוב רשת הקטגוריות בחנות" : "Store category grid artwork"}
       icon={<ImageIcon size={20} />}
       description={
         he
-          ? "בחרו קטגוריה ראשית לעריכת השמות המשותפים בחנות או לשינוי התמונה ואיור ה־SVG ברשת שמתחת לסרגל הניווט."
-          : "Choose a main category to edit its shared storefront names or change its photo and SVG illustration in the grid beneath the navbar."
+          ? "עריכת השמות, התמונה ואיור ה־SVG של קטגוריה ראשית."
+          : "Edit the shared names, photo and SVG for a main category."
       }
     >
       <div className={styles.picker}>

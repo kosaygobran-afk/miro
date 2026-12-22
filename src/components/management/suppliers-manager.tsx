@@ -26,8 +26,10 @@ import {
   ConfirmationDialog,
   Notice,
   PageHeader,
+  Toolbar,
 } from "@/components/management/ui";
 import type { Locale } from "@/lib/i18n";
+import { ReportChoices } from "./ui/reporting-workspace";
 import { Pager } from "./pager";
 import { useCollectionPage } from "./use-collection-page";
 
@@ -74,8 +76,27 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
-  const { visibleItems: visibleSuppliers, pager } =
-    useCollectionPage(suppliers);
+  const [query, setQuery] = useState("");
+  const [visibility, setVisibility] = useState<"all" | "active" | "inactive">(
+    "all",
+  );
+  const term = query.trim().toLowerCase();
+  const matching = suppliers.filter(
+    (supplier) =>
+      (visibility === "all" ||
+        (visibility === "active") === supplier.is_active) &&
+      (!term ||
+        [
+          supplier.company_name,
+          supplier.contact_person,
+          supplier.email,
+          supplier.phone,
+        ].some((value) => value?.toLowerCase().includes(term))),
+  );
+  const { visibleItems: visibleSuppliers, pager } = useCollectionPage(
+    matching,
+    `${visibility}:${term}`,
+  );
   const [loadError, setLoadError] = useState("");
   const [formError, setFormError] = useState("");
   const [message, setMessage] = useState("");
@@ -350,7 +371,7 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
   }
 
   return (
-    <div className="suppliers-manager space-y-6">
+    <div className="suppliers-manager mgmt-page-stack">
       {message && (
         <Notice
           tone={messageType === "success" ? "success" : "danger"}
@@ -362,11 +383,11 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
       )}
 
       <PageHeader
-        title={he ? "ניהול ספקים" : "Supplier Management"}
+        title={he ? "ניהול ספקים" : "Suppliers"}
         subtitle={
           he
-            ? "צפייה, הוספה, עריכה ומחיקה של ספקים"
-            : "View, add, edit, and delete suppliers"
+            ? "אנשי קשר לרכש, זמני אספקה ומטבעות לחיוב."
+            : "Purchasing contacts, lead times and billing currencies."
         }
         actions={
           <button
@@ -381,6 +402,7 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
       />
 
       <CollectionSummary
+        kind="suppliers"
         items={[
           {
             label: he ? "ספקים שנטענו" : "Loaded suppliers",
@@ -403,24 +425,45 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
         ]}
         scope={
           he
-            ? "סיכום הספקים המוצגים בעמוד זה."
-            : "Summary of suppliers on this page."
+            ? "הסיכום כולל את כל הספקים שנטענו."
+            : "Counts include all loaded suppliers."
         }
       />
 
-      <section className="miro-card">
+      <section className="mgmt-records">
+        <Toolbar
+          searchLabel={he ? "חיפוש ספקים" : "Search suppliers"}
+          searchValue={query}
+          onSearchChange={setQuery}
+          searchPlaceholder={
+            he
+              ? "חברה, איש קשר, טלפון או אימייל"
+              : "Company, contact, phone or email"
+          }
+        >
+          <ReportChoices
+            label={he ? "מצב ספק" : "Supplier status"}
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              { value: "all", label: he ? "כל הספקים" : "All suppliers" },
+              { value: "active", label: he ? "פעילים" : "Active" },
+              { value: "inactive", label: he ? "לא פעילים" : "Inactive" },
+            ]}
+          />
+        </Toolbar>
         {loading ? (
           <TableSkeleton
             mobileCards
             columnWidths={[
-              "16%",
+              "15%",
               "12%",
-              "12%",
-              "18%",
+              "14%",
+              "17%",
               "9%",
-              "13%",
+              "11%",
               "8%",
-              "12%",
+              "14%",
             ]}
             columns={
               he
@@ -445,7 +488,24 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
                     "Actions",
                   ]
             }
-            minWidth="80rem"
+            minWidth="56rem"
+          />
+        ) : suppliers.length > 0 && matching.length === 0 ? (
+          <EmptyState
+            icon={<Building2 size={24} />}
+            title={he ? "לא נמצאו ספקים תואמים" : "No matching suppliers"}
+            action={
+              <button
+                type="button"
+                className="mgmt-button mgmt-button--secondary"
+                onClick={() => {
+                  setQuery("");
+                  setVisibility("all");
+                }}
+              >
+                {he ? "איפוס מסננים" : "Reset filters"}
+              </button>
+            }
           />
         ) : suppliers.length === 0 ? (
           <EmptyState
@@ -471,18 +531,19 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
             <div className="hidden md:block">
               <DataTable
                 columnWidths={[
-                  "16%",
+                  "15%",
                   "12%",
-                  "12%",
-                  "18%",
+                  "14%",
+                  "17%",
                   "9%",
-                  "13%",
+                  "11%",
                   "8%",
-                  "12%",
+                  "14%",
                 ]}
-                minWidth="80rem"
+                minWidth="56rem"
                 tableClassName="mgmt-supplier-table"
                 stickyHeader
+                captionHidden
                 caption={he ? "טבלת ניהול ספקים" : "Supplier management table"}
                 isEmpty={suppliers.length === 0}
                 emptyState={
@@ -540,7 +601,11 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
                           href={`tel:${supplier.phone}`}
                           className="text-accent-text hover:underline"
                         >
-                          {supplier.phone}
+                          <OverflowText
+                            text={supplier.phone}
+                            dir="ltr"
+                            focusable={false}
+                          />
                         </a>
                       ) : (
                         <span className="text-muted-foreground">—</span>
@@ -575,7 +640,11 @@ export function SuppliersManager({ locale }: { locale: Locale }) {
                     <td className="p-4">
                       <span className="mgmt-data-chip">
                         <Coins className="h-3 w-3" aria-hidden="true" />
-                        {getCurrencyLabel(supplier.currency, locale)}
+                        <abbr
+                          title={getCurrencyLabel(supplier.currency, locale)}
+                        >
+                          {supplier.currency}
+                        </abbr>
                       </span>
                     </td>
                     <td className="p-4">

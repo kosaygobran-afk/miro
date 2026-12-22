@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
-import { FormSection, PageHeader } from "@/components/management/ui";
+import { RegisterWorkspace } from "./tools/pos-launcher";
+import { PageHeader } from "@/components/management/ui";
 import { salesCopy as copy } from "./sales-copy";
 import { SalesHistoryView } from "./sales-history-view";
 import { ReportChoices } from "./ui/reporting-workspace";
@@ -47,24 +47,7 @@ export function SalesPanel({
         ]}
       />
       <div className="mgmt-sale-view" hidden={view !== "record"}>
-        <FormSection
-          icon={<Plus size={19} aria-hidden="true" />}
-          title={t(copy.recordSectionTitle)}
-          description={
-            he
-              ? "הקופה מרכזת את הקטלוג, הלקוח, המלאי והתשלומים. ניתן לשחזר טיוטה קיימת ולהמשיך מכירה ממתינה."
-              : "The POS brings together catalog, customer, stock and payments. Resume an existing draft or recover a pending sale."
-          }
-        >
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--primary"
-            onClick={() => openTool("pos")}
-          >
-            <Plus size={17} aria-hidden="true" />
-            {he ? "פתיחת קופה" : "Open POS"}
-          </button>
-        </FormSection>
+        <RegisterWorkspace locale={locale} />
       </div>
       <div className="mgmt-sale-view" hidden={view !== "history"}>
         <SalesHistoryView locale={locale} reloadKey={historyReloadKey} />

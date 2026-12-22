@@ -16,7 +16,7 @@ import { can, type Capability } from "@/lib/permissions";
 import { PageHeader } from "../ui/page-header";
 import { ErrorState, Notice, Skeleton, StatusBadge } from "../ui";
 import { Pager } from "../pager";
-import { RefreshCw } from "lucide-react";
+import { Inbox, RefreshCw, type LucideIcon } from "lucide-react";
 import styles from "./commerce.module.css";
 
 export type CommerceRow = Record<string, unknown>;
@@ -364,21 +364,28 @@ export function CommercePage({
 }
 
 export function SectionCard({
+  icon: Icon,
+  className,
   title,
   description,
   actions,
   children,
 }: {
+  icon?: LucideIcon;
+  className?: string;
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className={styles.card}>
+    <section className={[styles.card, className].filter(Boolean).join(" ")}>
       <div className={styles.cardHeader}>
         <div>
-          <h2>{title}</h2>
+          <h2>
+            {Icon && <Icon size={20} aria-hidden />}
+            {title}
+          </h2>
           {description ? <p>{description}</p> : null}
         </div>
         {actions}
@@ -394,6 +401,9 @@ export function RecordTable({
   locale,
   empty,
   onSelect,
+  selectLabel,
+  renderActions,
+  selectedId,
 }: {
   columns: {
     key: string;
@@ -404,9 +414,20 @@ export function RecordTable({
   locale: "he" | "en";
   empty: string;
   onSelect?: (row: CommerceRow) => void;
+  selectLabel?: string;
+  renderActions?: (row: CommerceRow) => ReactNode;
+  selectedId?: string;
 }) {
   const text = (value: unknown) =>
     value == null || value === "" ? "—" : String(value);
+  if (rows.length === 0) {
+    return (
+      <p className={styles.empty} role="status">
+        <Inbox size={26} aria-hidden />
+        {empty}
+      </p>
+    );
+  }
   return (
     <div className="mgmt-table">
       <ScrollRegion
@@ -427,39 +448,37 @@ export function RecordTable({
             </tr>
           </thead>
           <tbody className="mgmt-table__body">
-            {rows.length === 0 ? (
-              <tr>
-                <td
-                  colSpan={columns.length + (onSelect ? 1 : 0)}
-                  className="mgmt-table__empty"
-                >
-                  {empty}
-                </td>
-              </tr>
-            ) : (
-              rows.map((row, index) => (
-                <tr key={String(row.id ?? row.document_id ?? index)}>
-                  {columns.map((column) => (
-                    <td key={column.key}>
-                      {column.render
-                        ? column.render(row)
-                        : text(row[column.key])}
-                    </td>
-                  ))}
-                  {onSelect ? (
-                    <td>
+            {rows.map((row, index) => (
+              <tr
+                key={String(row.id ?? row.document_id ?? index)}
+                data-selected={
+                  (!!selectedId && row.id === selectedId) || undefined
+                }
+              >
+                {columns.map((column) => (
+                  <td key={column.key}>
+                    {column.render ? column.render(row) : text(row[column.key])}
+                  </td>
+                ))}
+                {onSelect ? (
+                  <td>
+                    <div className={styles.recordActions}>
                       <button
                         type="button"
                         className="mgmt-button mgmt-button--secondary"
+                        aria-current={
+                          (!!selectedId && row.id === selectedId) || undefined
+                        }
                         onClick={() => onSelect(row)}
                       >
-                        {locale === "he" ? "בחירה" : "Select"}
+                        {selectLabel ?? (locale === "he" ? "בחירה" : "Select")}
                       </button>
-                    </td>
-                  ) : null}
-                </tr>
-              ))
-            )}
+                      {renderActions?.(row)}
+                    </div>
+                  </td>
+                ) : null}
+              </tr>
+            ))}
           </tbody>
         </table>
       </ScrollRegion>

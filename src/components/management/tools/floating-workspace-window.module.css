@@ -248,63 +248,44 @@
   cursor: ew-resize;
 }
 
-.resizeE {
-  inset-inline-end: 0;
-}
-
-.resizeW {
-  inset-inline-start: 0;
-}
-
+/* Coordinates are physical clientX and clientY in both writing directions. */
+.resizeE,
 .resizeNE,
-.resizeSW {
-  inset-block-start: 0;
-  inset-inline-end: 0;
-  inline-size: 1rem;
-  block-size: 1rem;
-  cursor: nesw-resize;
+.resizeSE {
+  right: 0;
 }
-
+.resizeW,
+.resizeNW,
+.resizeSW {
+  left: 0;
+}
+.resizeNE,
+.resizeNW {
+  top: 0;
+}
+.resizeSE,
+.resizeSW {
+  bottom: 0;
+}
+.resizeNE,
+.resizeSW,
 .resizeNW,
 .resizeSE {
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  inline-size: 1rem;
-  block-size: 1rem;
+  width: 1rem;
+  height: 1rem;
+}
+.resizeNE,
+.resizeSW {
+  cursor: nesw-resize;
+}
+.resizeNW,
+.resizeSE {
   cursor: nwse-resize;
 }
-
-.resizeSW {
-  inset-block-start: auto;
-  inset-block-end: 0;
-}
-
-.resizeSE {
-  inset-block-start: auto;
-  inset-block-end: 0;
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-}
-
-/* RTL support for resize handles */
-:dir(rtl) .resizeNE {
-  inset-inline-start: 0;
-  inset-inline-end: auto;
-}
-
-:dir(rtl) .resizeNW {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
-}
-
-:dir(rtl) .resizeSE {
-  inset-inline-start: 0;
-  inset-inline-end: auto;
-}
-
-:dir(rtl) .resizeSW {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+.resizeHandle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+  background: var(--surface-muted);
 }
 
 /* Sheet mode: no resize handles */

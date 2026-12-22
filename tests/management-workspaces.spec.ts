@@ -94,7 +94,7 @@ test("catalog searches every loaded SKU and keeps the first batch after a failed
             sku: "A-" + id,
             is_active: true,
             is_default: true,
-            stock_qty: 1,
+            stock_qty: next ? 0 : 1,
           },
           {
             id: "b" + id,
@@ -135,6 +135,22 @@ test("catalog searches every loaded SKU and keeps the first batch after a failed
   await expect(page.locator("tbody")).toContainText("12.75");
   await page.getByRole("button", { name: "Reset filters" }).click();
   await expect(page.getByText("Showing 1–25 of 101")).toBeVisible();
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const sort = page.getByRole("combobox", { name: "Sort by" });
+  await sort.selectOption("stock");
+  const firstRow = page.locator("tbody tr").first();
+  await expect(firstRow).toContainText("Camera 101");
+  await sort.selectOption("name");
+  await expect(firstRow).toContainText("Camera 1");
+  await expect(page.locator("tbody tr").nth(1)).toContainText("Camera 2");
+  await expect(
+    firstRow.getByRole("group", { name: "Product actions" }),
+  ).toBeInViewport({ ratio: 1 });
+  expect(
+    await page
+      .locator(".mgmt-products-table .mgmt-scroll-region__content")
+      .evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
 });
 
 test("new product takes the keyboard to the first missing field and preserves the edited slug", async ({
@@ -159,6 +175,10 @@ test("new product takes the keyboard to the first missing field and preserves th
   await slug.fill("camera-test");
   await english.fill("New test camera");
   await expect(slug).toHaveValue("camera-test");
+  const preview = page.getByRole("complementary", { name: "Draft preview" });
+  await expect(preview).toContainText("מצלמת בדיקה");
+  await expect(preview).toContainText("New test camera");
+  await expect(preview).toContainText("camera-test");
   await expect(page.locator(".mgmt-page-header__breadcrumb a")).toHaveAttribute(
     "href",
     "/en/admin/products",
@@ -453,7 +473,7 @@ test("rail workspace aligns controls, keeps filtered positions and edits the int
     await expect(rows.first()).toHaveAttribute("value", "2");
     await expect(rows.first().getByRole("button").first()).toBeDisabled();
     await search.fill("");
-    for (const width of [1100, 768, 390, 320]) {
+    for (const width of [1440, 1280, 1100, 768, 390, 320]) {
       await page.setViewportSize({ width, height: 844 });
       expect(
         await rail.evaluate(
@@ -582,3 +602,403 @@ test("request status tabs clear incompatible stale filtering and recover a lost 
   await expect(page.getByRole("table")).toContainText("Sender 3");
   await page.unrouteAll({ behavior: "wait" });
 });
+
+test("sidebar groups, display preference and website settings share the same destinations", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  await page.goto("/en/admin/settings");
+  const shell = page.locator(".mgmt-shell");
+  await expect(shell).toHaveAttribute("data-density", "compact");
+  const nav = page.locator(".mgmt-sidebar nav");
+  await nav.getByRole("button", { name: "Collapse other groups" }).click();
+  await expect(
+    nav.getByRole("link", { name: "Products", exact: true }),
+  ).toHaveCount(0);
+  await expect(nav.locator('[aria-current="page"]')).toBeVisible();
+  await nav.getByRole("button", { name: "Expand all groups" }).press("Enter");
+  await expect(
+    nav.getByRole("link", { name: "Products", exact: true }),
+  ).toBeVisible();
+  const website = nav.getByRole("button", { name: "Website", exact: true });
+  await website.click();
+  await expect(website).toHaveAttribute("aria-expanded", "false");
+  await expect(nav.getByRole("link", { name: "Website images" })).toHaveCount(
+    0,
+  );
+  await website.press("Enter");
+  await expect(
+    nav.getByRole("link", { name: "Website page text" }),
+  ).toBeVisible();
+  const directory = page.getByRole("navigation", {
+    name: "Settings directory",
+  });
+  await directory.getByLabel("Topic").selectOption("website");
+  await expect(directory.getByRole("link", { name: "Audit" })).toHaveCount(0);
+  await directory.getByLabel("Search settings").fill("גלריות");
+  await expect(directory.getByRole("link")).toHaveCount(1);
+  await directory.getByRole("button", { name: "Reset" }).click();
+  await expect(directory.getByRole("link", { name: "Audit" })).toBeVisible();
+  await page.getByRole("button", { name: "Workspace display" }).click();
+  await page.getByRole("radio", { name: /Comfortable/ }).check();
+  await page.reload();
+  await expect(shell).toHaveAttribute("data-density", "comfortable");
+  await nav.getByRole("link", { name: "Website page text" }).click();
+  await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+    "href",
+    "/en/admin/settings/page-copy",
+  );
+});
+
+test("audit reads real route filters, preserves a selected action and recovers from failures", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  await page.goto("/en/admin/audit");
+  await expect(page.getByText("Showing 1–25 of 27")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page.getByText("Showing 26–27 of 27")).toBeVisible();
+  const search = page.getByRole("searchbox", { name: "Search audit history" });
+  const id = "90000000-0000-4000-8000-000000000001";
+  await search.fill(id);
+  await expect(page.getByText("Showing 1–1 of 1")).toBeVisible();
+  await page.getByRole("button", { name: "Open audit record" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText(id);
+  await expect(dialog).toContainText("Fixture admin");
+  await expect(dialog).toContainText("home-gallery");
+  await page.keyboard.press("Escape");
+  const action = page.getByRole("combobox", { name: "Action", exact: true });
+  await action.selectOption("website_image_uploaded");
+  await search.fill("no-such-slug");
+  await expect(page.getByText("No matching records")).toBeVisible();
+  await expect(action).toHaveValue("website_image_uploaded");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(page.getByText("Showing 1–25 of 27")).toBeVisible();
+  await page.route(
+    "**/api/management/audit?*",
+    (route) => route.fulfill({ status: 503, json: {} }),
+    { times: 1 },
+  );
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.getByText("Unable to load audit history")).toBeVisible();
+  await expect(page.getByText("Showing 1–25 of 27")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(page.getByText("Showing 1–25 of 27")).toBeVisible();
+});
+
+test("Hebrew phone audit finds localized actions, opens a record and keeps its controls visible", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  await page.setViewportSize({ width: 320, height: 650 });
+  await page.goto("/he/admin/audit");
+  const filters = page.getByRole("button", { name: "מסננים", exact: true });
+  const action = page.getByRole("combobox", { name: "פעולה", exact: true });
+  await expect(action).toBeHidden();
+  await filters.click();
+  await expect(action).toBeVisible();
+  await filters.click();
+  await expect(action).toBeHidden();
+  await page
+    .getByRole("searchbox", { name: "חיפוש ביומן הביקורת" })
+    .fill("הועלתה תמונה לאתר");
+  await expect(page.locator(".mgmt-audit-records tbody tr")).toHaveCount(1);
+  const open = page.getByRole("button", { name: "פתיחת רשומת ביקורת" });
+  // The button can already be visible with part of the row below the fold.
+  const table = page.locator(".mgmt-audit-records");
+  await table.scrollIntoViewIfNeeded();
+  await expect(table).toBeInViewport({ ratio: 1 });
+  await expect(open).toBeInViewport({ ratio: 1 });
+  await open.click();
+  await expect(page.getByRole("dialog")).toContainText("מזהה רשומה");
+  await expect(page.getByRole("dialog")).toContainText(
+    "website_image_uploaded",
+  );
+});
+
+test("audit access is limited to active management", async ({
+  page,
+  baseURL,
+}) => {
+  for (const account of [
+    "guest",
+    "customer",
+    "worker",
+    "blocked",
+    "suspended",
+  ]) {
+    if (account !== "guest")
+      await signInAsFixtureAccount(page, baseURL!, account);
+    const denied = await page.request.get("/api/management/audit", {
+      headers: { "sec-fetch-site": "same-origin" },
+    });
+    expect(denied.status()).toBe(403);
+    expect(await denied.json()).not.toHaveProperty("auditEvents");
+  }
+});
+
+test("desktop inventory shows the right history, retries failed reads and restores focus", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  let attempts = 0;
+  const items = [0, 1].map((i) => ({
+    id: "item" + i,
+    sku: "REF" + i,
+    stock_qty: i * 7,
+    low_stock_threshold: 1,
+    reorder_point: 3,
+    reorder_qty: 7,
+    products: { name_en: "Camera " + i, slug: "camera-" + i },
+  }));
+  await page.route("**/api/management/inventory?*", (route) => {
+    const id = new URL(route.request().url()).searchParams.get("variantId");
+    if (!id)
+      return route.fulfill({ json: { items, totalCount: items.length } });
+    if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: {
+        movements: [
+          {
+            id: "receipt",
+            type: "purchase_receipt",
+            delta: 7,
+            reference: id + "-receipt",
+            resulting_qty: 7,
+            created_at: "2026-12-15T12:00:00Z",
+            unit_cost: null,
+          },
+        ],
+      },
+    });
+  });
+  await page.goto("/en/admin/inventory");
+  const table = page.getByRole("table", {
+    name: "Variant inventory management table",
+  });
+  const history = table
+    .getByRole("group", { name: "REF1" })
+    .getByRole("button", { name: "History" });
+  await expect(history).toBeInViewport();
+  await history.click();
+  await expect(page.getByText("Failed to load history")).toBeVisible();
+  await history.click();
+  const panel = table.getByRole("region", { name: "Movement history" });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("item1-receipt");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toBeHidden();
+  await expect(history).toBeFocused();
+  await page.getByText("Replenishment", { exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Replenishment list" }),
+  ).toContainText("Reorder point: 3");
+  await page.getByRole("button", { name: "Out of stock", exact: true }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(1);
+  await expect(table).toContainText("REF0");
+});
+
+test("supplier search combines contact details and activity without changing records", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  const suppliers = [true, false].map((is_active, i) => ({
+    id: "supplier" + i,
+    company_name: "Shop " + i,
+    contact_person: "Levi " + i,
+    phone: "555000" + i,
+    email: "store" + i + "@example.test",
+    currency: "ILS",
+    default_lead_time_days: 3,
+    is_active,
+  }));
+  await page.route("**/api/management/suppliers", (r) =>
+    r.fulfill({ json: { suppliers } }),
+  );
+  await page.goto("/en/admin/suppliers");
+  const table = page.getByRole("table", { name: "Supplier management table" });
+  const query = page.getByRole("searchbox", { name: "Search suppliers" });
+  for (const term of ["LEVI 1", "5550001", "STORE1@", "Shop 1"]) {
+    await query.fill(term);
+    await expect(table.locator("tbody tr")).toHaveCount(1);
+    await expect(table).toContainText("Shop 1");
+  }
+  await page.getByRole("button", { name: "Active", exact: true }).click();
+  await expect(page.getByText("No matching suppliers")).toBeVisible();
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(2);
+});
+
+for (const role of ["ceo", "admin"] as const) {
+  test(
+    "recurring schedules keep row actions scoped for " + role,
+    async ({ page, baseURL }) => {
+      await signInAsFixtureAccount(page, baseURL!, role);
+      let writes = 0;
+      const rows = ["active", "paused", "cancelled"].map((state, i) => ({
+        id: String(i),
+        state,
+        revision: 1,
+        customer_snapshot: { name: "Agreement " + i },
+        interval_count: 1,
+        interval_unit: "month",
+        amount_agorot: 3399,
+        next_charge_at: "2027-02-04T10:00:00Z",
+        consent_reference: "private",
+      }));
+      await page.route("**/api/management/commerce/recurring?*", (route) => {
+        if (route.request().method() !== "GET") writes++;
+        return route.fulfill({ json: { rows } });
+      });
+      await page.goto("/en/admin/recurring");
+      const table = page.getByRole("table").first();
+      await expect(table).toContainText("Agreement 2");
+      await expect(
+        table.getByRole("button", { name: "Resume", exact: true }),
+      ).toHaveCount(0);
+      if (role === "admin") {
+        await expect(table.getByRole("button")).toHaveCount(0);
+        await expect(page.getByLabel("Schedule name")).toHaveCount(0);
+      } else {
+        await expect(
+          table
+            .locator("tbody tr")
+            .first()
+            .getByRole("button", { name: "Pause", exact: true }),
+        ).toBeVisible();
+        await expect(
+          table
+            .locator("tbody tr")
+            .last()
+            .getByRole("button", { name: "Cancel", exact: true }),
+        ).toHaveCount(0);
+        await table
+          .locator("tbody tr")
+          .nth(1)
+          .getByRole("button", { name: "Copy", exact: true })
+          .click();
+        await expect(page.getByLabel("Schedule name")).toHaveValue(
+          "Agreement 1",
+        );
+        await expect(page.getByLabel("Consent reference")).toHaveValue("");
+        await expect(page.getByLabel("Next charge")).toHaveValue("");
+        await expect(
+          page.getByRole("button", { name: "Create schedule" }),
+        ).toBeDisabled();
+      }
+      expect(writes).toBe(0);
+    },
+  );
+}
+
+test("service sections preserve edits and return focus to the first error", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "ceo");
+  const writes: string[] = [];
+  await page.route("**/api/management/services", (route) => {
+    if (route.request().method() !== "GET")
+      writes.push(route.request().method());
+    return route.fulfill({ json: { services: [] } });
+  });
+  await page.goto("/en/admin/services");
+  await page.getByRole("button", { name: "Add service" }).first().click();
+  const editor = page.getByRole("dialog");
+  const sections = editor.getByRole("group", {
+    name: "Service editor sections",
+  });
+  const content = sections.getByRole("button", {
+    name: "Content",
+    exact: true,
+  });
+  await content.click();
+  const excerpt = editor.locator("#service-short-en");
+  await excerpt.fill("Draft description");
+  await sections.getByRole("button", { name: "SEO" }).click();
+  await editor.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editor.locator("#service-slug")).toBeFocused();
+  await content.click();
+  await expect(excerpt).toHaveValue("Draft description");
+  expect(writes).toEqual([]);
+});
+
+test("admin can review published photos through the old store design link without publishing", async ({
+  page,
+  baseURL,
+}) => {
+  await signInAsFixtureAccount(page, baseURL!, "admin");
+  await page.goto("/en/admin/store-design");
+  await expect(page).toHaveURL(
+    /\/en\/admin\/settings\/website-images#store-website-images$/,
+  );
+  await expect(
+    page.locator("#page-website-images").getByText("Home gallery").first(),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Publish images" }),
+  ).toHaveCount(0);
+});
+
+for (const locale of ["en", "he"] as const) {
+  test(`${locale} register resizes from physical edges and keyboard controls`, async ({
+    page,
+    baseURL,
+  }) => {
+    await signInAsFixtureAccount(page, baseURL!, "ceo");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${locale}/admin/pos`);
+    await page
+      .locator("#mgmt-overlay-portal-host")
+      .waitFor({ state: "attached" });
+    await page
+      .locator(".mgmt-shell__main")
+      .getByRole("button", {
+        name: locale === "he" ? "פתיחת קופה" : "Open POS",
+        exact: true,
+      })
+      .click();
+    const register = page.locator('[data-workspace-presentation="workspace"]');
+    const width = register.getByRole("separator", {
+      name: locale === "he" ? "רוחב החלון" : "Window width",
+    });
+    const height = register.getByRole("separator", {
+      name: locale === "he" ? "גובה החלון" : "Window height",
+    });
+    await expect(width).toBeVisible();
+    const original = await register.boundingBox();
+    const edge = await width.boundingBox();
+    if (!original || !edge) throw new Error("Missing register bounds");
+    const start = edge.x + edge.width / 2;
+    const y = edge.y + edge.height / 2;
+    expect(start).toBeGreaterThan(original.x + original.width - 12);
+    await page.mouse.move(start, y);
+    await page.mouse.down();
+    await page.mouse.move(start - 90, y, { steps: 5 });
+    await page.mouse.up();
+    const renderedWidth = () =>
+      register.evaluate((el) => Math.round(el.getBoundingClientRect().width));
+    await expect.poll(renderedWidth).toBe(Math.round(original.width) - 90);
+    await width.press("ArrowRight");
+    await expect.poll(renderedWidth).toBe(Math.round(original.width) - 74);
+    await expect(width).toHaveAttribute(
+      "aria-valuenow",
+      String(Math.round(original.width) - 74),
+    );
+    await height.press("ArrowUp");
+    await expect
+      .poll(() =>
+        register.evaluate((el) =>
+          Math.round(el.getBoundingClientRect().height),
+        ),
+      )
+      .toBe(Math.round(original.height) - 16);
+    await expect(height).toBeFocused();
+  });
+}

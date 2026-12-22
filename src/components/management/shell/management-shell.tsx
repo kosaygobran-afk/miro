@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -94,6 +95,46 @@ export function ManagementShell({
     () => false,
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Safari can include the keyboard in the reported landscape height after
+  // rotation. Align the active page field at the reading edge once it settles.
+  useEffect(() => {
+    const shortScreen = window.matchMedia(
+      "(pointer: coarse) and (orientation: landscape) and (max-height: 500px)",
+    );
+    const viewport = window.visualViewport;
+    let timer: number | undefined;
+    const reposition = () => {
+      window.clearTimeout(timer);
+      const field = document.activeElement;
+      if (
+        !(field instanceof HTMLElement) ||
+        !field.matches(".mgmt-shell__main :is(input,textarea)") ||
+        field.closest('[role="dialog"]')
+      )
+        return;
+      timer = window.setTimeout(() => {
+        if (
+          shortScreen.matches &&
+          document.activeElement === field &&
+          (!viewport || viewport.scale === 1)
+        ) {
+          field.scrollIntoView({
+            block: "start",
+            inline: "nearest",
+            behavior: "instant",
+          });
+        }
+      }, 180);
+    };
+    window.addEventListener("orientationchange", reposition);
+    viewport?.addEventListener("resize", reposition);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("orientationchange", reposition);
+      viewport?.removeEventListener("resize", reposition);
+    };
+  }, []);
 
   const toggleCollapsed = useCallback(() => {
     persistCollapsed(!readCollapsed());

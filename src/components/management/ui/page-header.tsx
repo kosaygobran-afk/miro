@@ -62,9 +62,22 @@ export function PageHeader({
     customers: ["requests", "sales"],
     users: ["audit", "settings"],
     audit: ["users", "settings"],
-    settings: ["storeDesign", "integrations", "users", "audit"],
+    settings: ["storeDesign", "pageCopy", "integrations", "audit"],
+    pageCopy: ["settings", "storeDesign", "services"],
+    posAccounts: ["pos", "sales", "customers"],
+    cash: ["pos", "sales", "expenses"],
+    expenses: ["documents", "cash", "finance"],
+    documents: ["sales", "integrations", "commerceReports"],
+    recurring: ["customers", "integrations"],
+    commerceReports: ["finance", "analytics", "sales"],
+    integrations: ["settings", "documents", "recurring"],
     pos: ["sales", "posAccounts", "cash"],
-    storeDesign: ["settings", "storefrontMerchandising", "products"],
+    storeDesign: [
+      "settings",
+      "pageCopy",
+      "storefrontMerchandising",
+      "services",
+    ],
     storefrontMerchandising: ["storeDesign", "products", "categories"],
   };
   return (
@@ -162,16 +175,23 @@ export function PageHeader({
             )
             .map((key) => {
               const target = mgmtNavItems.find((entry) => entry.key === key);
-              return target ? (
+              if (!target) return null;
+              const TargetIcon = target.icon;
+              return (
                 <Link
                   key={key}
                   href={`/${locale}${target.href}`}
                   className={styles.connection}
                   prefetch={false}
                 >
+                  <TargetIcon
+                    className={styles.linkIcon}
+                    size={16}
+                    aria-hidden
+                  />
                   {mgmtNavItemLabel(key, locale)}
                 </Link>
-              ) : null;
+              );
             })}
           <Link
             href={`/${locale}/${item.key === "services" ? "services" : "store"}`}

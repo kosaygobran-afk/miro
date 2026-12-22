@@ -22,7 +22,7 @@ import {
   Archive,
   RotateCcw,
   ImageIcon,
-  CalendarDays,
+  Star,
 } from "lucide-react";
 import {
   ConfirmationDialog,
@@ -121,6 +121,7 @@ export function ProductManagement({
 }) {
   const he = locale === "he";
   const [search, setSearch] = useState("");
+  const [sort, setSort] = useState("default");
   const [statusFilter, setStatusFilter] = useState(initialStatus);
   const {
     rows: products,
@@ -242,6 +243,7 @@ export function ProductManagement({
   const formatDate = (date: string) =>
     new Intl.DateTimeFormat(he ? "he-IL" : "en-IL", {
       dateStyle: "medium",
+      timeZone: "Asia/Jerusalem",
     }).format(new Date(date));
 
   const formatPrice = (price: number | null | undefined) => {
@@ -263,54 +265,55 @@ export function ProductManagement({
           .toLowerCase()
           .includes(search.trim().toLowerCase())),
   );
+  // Sort the loaded matches before slicing pages. Filtering made a fresh array.
+  if (sort === "name") {
+    const collator = new Intl.Collator(locale, { numeric: true });
+    filteredProducts.sort((a, b) =>
+      he
+        ? collator.compare(a.name_he, b.name_he)
+        : collator.compare(a.name_en, b.name_en),
+    );
+  } else if (sort === "updated") {
+    filteredProducts.sort(
+      (a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
+    );
+  } else if (sort === "stock") {
+    filteredProducts.sort((a, b) => getTotalStock(a) - getTotalStock(b));
+  }
   const { visibleItems: visibleProducts, pager } = useCollectionPage(
     filteredProducts,
-    `${search}:${statusFilter}`,
+    `${search}:${statusFilter}:${sort}`,
   );
 
+  const columns = he
+    ? [
+        "תמונה",
+        "מוצר ומק״ט",
+        "קטגוריה",
+        "מחיר אפקטיבי",
+        "מלאי כולל",
+        "סטטוס",
+        "עודכן",
+        "פעולות",
+      ]
+    : [
+        "Image",
+        "Product and SKU",
+        "Category",
+        "Effective price",
+        "Total stock",
+        "Status",
+        "Updated",
+        "Actions",
+      ];
+  const widths = ["9%", "20%", "13%", "11%", "8%", "11%", "10%", "18%"];
   if (loading) {
     return (
       <TableSkeleton
-        columns={
-          he
-            ? [
-                "תמונה",
-                "מוצר",
-                "קטגוריה",
-                "SKU",
-                "מחיר",
-                "סטטוס",
-                "מומלץ",
-                "סה״כ מלאי",
-                "עודכן",
-                "פעולות",
-              ]
-            : [
-                "Image",
-                "Product",
-                "Category",
-                "SKU",
-                "Price",
-                "Status",
-                "Featured",
-                "Total Stock",
-                "Updated",
-                "Actions",
-              ]
-        }
-        columnWidths={[
-          "7%",
-          "18%",
-          "10%",
-          "12%",
-          "9%",
-          "8%",
-          "6%",
-          "6%",
-          "10%",
-          "14%",
-        ]}
-        leadingImage={true}
+        columns={columns}
+        columnWidths={widths}
+        minWidth="56rem"
+        leadingImage
         label={he ? "טוען נתונים…" : "Loading data…"}
       />
     );
@@ -332,11 +335,11 @@ export function ProductManagement({
   return (
     <div className="mgmt-products-page">
       <PageHeader
-        title={he ? "ניהול מוצרים" : "Product Management"}
+        title={he ? "ניהול מוצרים" : "Products"}
         subtitle={
           he
-            ? "הוסף וערוך מוצרים, נהל פרסום וארכוב"
-            : "Add and edit products, manage publishing and archiving"
+            ? "ניהול הקטלוג, המחירים ותצוגת המוצרים."
+            : "Manage the catalog, prices and product visibility."
         }
         actions={
           <Link
@@ -344,7 +347,7 @@ export function ProductManagement({
             className="miro-button miro-button-primary"
           >
             <Plus className="me-2 h-4 w-4" />
-            {he ? "הוסף מוצר" : "Add Product"}
+            {he ? "הוסף מוצר" : "Add product"}
           </Link>
         }
       />
@@ -369,6 +372,7 @@ export function ProductManagement({
       )}
 
       <CollectionSummary
+        kind="products"
         items={[
           {
             label: he ? "מוצרים שנטענו" : "Loaded products",
@@ -398,49 +402,68 @@ export function ProductManagement({
         busy={busy || saving}
         onLoadMore={loadMore}
       />
-      <Toolbar
-        actions={
-          search || statusFilter ? (
-            <button
-              type="button"
-              className="mgmt-button mgmt-button--ghost"
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("");
-              }}
+      <div className="mgmt-records">
+        <Toolbar
+          actions={
+            search || statusFilter ? (
+              <button
+                type="button"
+                className="mgmt-button mgmt-button--ghost"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("");
+                }}
+              >
+                {he ? "איפוס מסננים" : "Reset filters"}
+              </button>
+            ) : null
+          }
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchLabel={he ? "חיפוש מוצרים" : "Search products"}
+          searchPlaceholder={
+            he
+              ? "חיפוש לפי שם מוצר, כתובת או SKU…"
+              : "Search by product name, slug or SKU…"
+          }
+        >
+          <label className="mgmt-filter-field">
+            <span>{he ? "סטטוס" : "Status"}</span>
+            <select
+              className="miro-input"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
             >
-              {he ? "איפוס מסננים" : "Reset filters"}
-            </button>
-          ) : null
-        }
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchLabel={he ? "חיפוש מוצרים" : "Search products"}
-        searchPlaceholder={
-          he
-            ? "חיפוש לפי שם מוצר, כתובת או SKU…"
-            : "Search by product name, slug or SKU…"
-        }
-      >
-        <label className="mgmt-filter-field">
-          <span>{he ? "סטטוס" : "Status"}</span>
-          <select
-            className="miro-input"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="">{he ? "כל הסטטוסים" : "All statuses"}</option>
-            {(["draft", "active", "hidden", "archived"] as const).map(
-              (status) => (
-                <option key={status} value={status}>
-                  {statusLabel(status, he)}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
-      </Toolbar>
-      <div className="miro-card overflow-hidden">
+              <option value="">{he ? "כל הסטטוסים" : "All statuses"}</option>
+              {(["draft", "active", "hidden", "archived"] as const).map(
+                (status) => (
+                  <option key={status} value={status}>
+                    {statusLabel(status, he)}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+          <label className="mgmt-filter-field">
+            <span>{he ? "מיון" : "Sort by"}</span>
+            <select
+              className="miro-input"
+              value={sort}
+              onChange={(event) => setSort(event.target.value)}
+            >
+              <option value="default">
+                {he ? "סדר הקטלוג" : "Catalog order"}
+              </option>
+              <option value="updated">
+                {he ? "עדכון אחרון" : "Recently updated"}
+              </option>
+              <option value="name">{he ? "שם המוצר" : "Product name"}</option>
+              <option value="stock">
+                {he ? "מלאי מהנמוך לגבוה" : "Lowest stock"}
+              </option>
+            </select>
+          </label>
+        </Toolbar>
         <ScrollRegion
           className="overflow-x-auto mgmt-products-table"
           label={he ? "טבלת ניהול מוצרים" : "Product management table"}
@@ -450,53 +473,17 @@ export function ProductManagement({
               {he ? "טבלת ניהול מוצרים" : "Product management table"}
             </caption>
             <colgroup>
-              {[
-                "7%",
-                "18%",
-                "10%",
-                "12%",
-                "9%",
-                "8%",
-                "6%",
-                "6%",
-                "10%",
-                "14%",
-              ].map((width, index) => (
+              {widths.map((width, index) => (
                 <col key={index} style={{ width }} />
               ))}
             </colgroup>
             <thead>
-              <tr className="border-b border-border-subtle bg-surface-muted text-start">
-                <th scope="col" className="p-4">
-                  {he ? "תמונה" : "Image"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "שם" : "Name"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "קטגוריה" : "Category"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "SKU ברירת מחדל" : "Default SKU"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "מחיר אפקטיבי" : "Effective Price"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "סטטוס" : "Status"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "מומלץ" : "Featured"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "סה״כ מלאי" : "Total Stock"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "עודכן" : "Updated"}
-                </th>
-                <th scope="col" className="p-4">
-                  {he ? "פעולות" : "Actions"}
-                </th>
+              <tr>
+                {columns.map((label) => (
+                  <th key={label} scope="col">
+                    {label}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody className="motion-content-reveal">
@@ -567,19 +554,34 @@ export function ProductManagement({
                       )}
                     </td>
                     <td className="p-4">
-                      <TextHint
-                        text={he ? product.name_he : product.name_en}
-                        dir={he ? "rtl" : "ltr"}
-                        detail={`${he ? product.name_en : product.name_he}\n${product.slug}`}
-                      />
+                      <div className="product-management__identity">
+                        <TextHint
+                          text={he ? product.name_he : product.name_en}
+                          dir={he ? "rtl" : "ltr"}
+                          detail={`${he ? product.name_en : product.name_he}\n${product.slug}`}
+                        />
+                        <span className="product-management__sku">
+                          {product.is_featured && (
+                            <span
+                              className="product-management__featured"
+                              title={he ? "מומלץ" : "Featured"}
+                            >
+                              <Star size={13} fill="currentColor" aria-hidden />
+                              <span className="sr-only">
+                                {he ? "מומלץ" : "Featured"}
+                              </span>
+                            </span>
+                          )}
+                          <OverflowText
+                            text={defaultVariant?.sku ?? "—"}
+                            dir="ltr"
+                          />
+                        </span>
+                      </div>
                     </td>
                     <td className="p-4">
-                      {getCategoryName(product.category_id)}
-                    </td>
-                    <td className="p-4 font-mono text-sm">
                       <OverflowText
-                        text={defaultVariant?.sku ?? "—"}
-                        dir="ltr"
+                        text={getCategoryName(product.category_id)}
                       />
                     </td>
                     <td className="p-4">
@@ -594,28 +596,15 @@ export function ProductManagement({
                       )}
                     </td>
                     <td className="p-4">
+                      <strong className="tabular-nums">{totalStock}</strong>
+                    </td>
+                    <td className="p-4">
                       <span className={statusBadgeClass(product.status)}>
                         {statusLabel(product.status, he)}
                       </span>
                     </td>
                     <td className="p-4">
-                      {product.is_featured && (
-                        <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-[var(--miro-tint)] text-accent-text">
-                          {he ? "מומלץ" : "Featured"}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-4">
-                      <span className="font-mono font-medium">
-                        {totalStock}
-                      </span>
-                    </td>
-                    <td className="p-4">
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
-                        <CalendarDays
-                          className="h-3.5 w-3.5"
-                          aria-hidden="true"
-                        />
+                      <span className="text-xs text-muted-foreground">
                         <time dateTime={product.updated_at}>
                           {formatDate(product.updated_at)}
                         </time>
@@ -723,12 +712,11 @@ export function ProductManagement({
                 : "No products match these filters"
               : he
                 ? "אין מוצרים עדיין. לחץ על 'הוסף מוצר' כדי להתחיל."
-                : "No products yet. Click 'Add Product' to get started."}
+                : "No products yet. Click 'Add product' to get started."}
           </div>
         )}
+        <Pager {...pager} locale={locale} busy={loading || saving} />
       </div>
-
-      <Pager {...pager} locale={locale} busy={loading || saving} />
 
       <ConfirmationDialog
         open={pendingDeleteId !== null}

@@ -2,9 +2,15 @@
 
 import Link from "@/components/motion/motion-link";
 import { usePathname } from "next/navigation";
-import { Lock } from "lucide-react";
+import {
+  Lock,
+  ChevronDown,
+  ChevronsDownUp,
+  ChevronsUpDown,
+} from "lucide-react";
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type FocusEvent,
@@ -45,8 +51,24 @@ export function AdminNav({
 }: AdminNavProps) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
-  const activeKey = matchMgmtNav(pathname ?? `/${locale}/admin`, locale).item
-    .key;
+  const { item: active, section: current } = matchMgmtNav(
+    pathname ?? `/${locale}/admin`,
+    locale,
+  );
+  const activeKey = active.key;
+  const navId = useId();
+  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const groups = mgmtNavSections.filter(({ key }) => key !== "overview");
+  const foldedAll = groups.every(
+    ({ key }) => key === current.key || folded[key],
+  );
+  const foldLabel = foldedAll
+    ? locale === "he"
+      ? "הצגת כל הקבוצות"
+      : "Expand all groups"
+    : locale === "he"
+      ? "כיווץ קבוצות אחרות"
+      : "Collapse other groups";
   const isCeo = role === "ceo";
   const [tooltip, setTooltip] = useState<{
     label: string;
@@ -126,81 +148,131 @@ export function AdminNav({
         .join(" ")}
       aria-label={mgmtShellCopy.navLabel[locale]}
     >
-      {mgmtNavSections.map((section) => (
-        <div className="mgmt-nav__section" key={section.key}>
-          <p
-            className="mgmt-nav__section-label"
-            aria-hidden={collapsed || undefined}
+      {mgmtNavSections.map((section) => {
+        const groupId = navId + section.key;
+        const isCurrent = section.key === current.key;
+        const closed = !collapsed && !isCurrent && folded[section.key] === true;
+        return (
+          <div
+            className="mgmt-nav__section"
+            key={section.key}
+            data-section={section.key}
           >
-            {collapsed ? "" : mgmtNavSectionLabel(section.key, locale)}
-          </p>
-          <ul className="mgmt-nav__list">
-            {section.items.map((item) => {
-              const isActive = activeKey === item.key;
-              const restricted = item.ceoOnly && !isCeo;
-              const label = mgmtNavItemLabel(item.key, locale);
-              const Icon = item.icon;
-              return (
-                <li key={item.key}>
-                  <Link
-                    href={withLocale(locale, item.href)}
-                    onClick={onNavigate}
-                    onPointerEnter={(event) => showTooltip(event, label)}
-                    onPointerLeave={() => setTooltip(null)}
-                    onFocus={(event) => showTooltip(event, label)}
-                    onBlur={() => setTooltip(null)}
-                    className={[
-                      "mgmt-nav__link",
-                      isActive ? "mgmt-nav__link--active" : null,
-                      restricted ? "mgmt-nav__link--restricted" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ")}
-                    aria-current={isActive ? "page" : undefined}
-                    aria-label={
-                      collapsed
-                        ? restricted
-                          ? `${label} · ${mgmtShellCopy.ceoOnlyBadge[locale]}`
-                          : label
-                        : restricted
-                          ? `${label} · ${mgmtShellCopy.ceoOnlyHint[locale]}`
-                          : undefined
-                    }
-                  >
-                    <Icon
-                      size={18}
-                      aria-hidden="true"
-                      className="mgmt-nav__icon"
-                    />
-                    <span className="mgmt-nav__label">{label}</span>
-                    {restricted ? (
-                      <span
-                        className="mgmt-nav__badge"
-                        data-collapsed={collapsed || undefined}
-                      >
-                        <Lock
-                          size={collapsed ? 12 : 11}
-                          aria-hidden="true"
-                          className="mgmt-nav__badge-icon"
-                        />
-                        {collapsed ? (
-                          <span className="mgmt-visually-hidden">
-                            {mgmtShellCopy.ceoOnlyBadge[locale]}
-                          </span>
-                        ) : (
-                          <span className="mgmt-nav__badge-text">
-                            {mgmtShellCopy.ceoOnlyBadge[locale]}
-                          </span>
-                        )}
-                      </span>
-                    ) : null}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+            {!collapsed &&
+              section.key !== "overview" &&
+              (isCurrent ? (
+                <p className="mgmt-nav__section-label mgmt-nav__current">
+                  {mgmtNavSectionLabel(section.key, locale)}
+                </p>
+              ) : (
+                <button
+                  type="button"
+                  className="mgmt-nav__section-label mgmt-nav__fold"
+                  aria-controls={groupId}
+                  aria-expanded={!closed}
+                  onClick={() =>
+                    setFolded((previous) => ({
+                      ...previous,
+                      [section.key]: !closed,
+                    }))
+                  }
+                >
+                  {mgmtNavSectionLabel(section.key, locale)}
+                  <ChevronDown size={15} aria-hidden="true" />
+                </button>
+              ))}
+            <ul className="mgmt-nav__list" id={groupId} hidden={closed}>
+              {section.items.map((item) => {
+                const isActive = activeKey === item.key;
+                const restricted = item.ceoOnly && !isCeo;
+                const label = mgmtNavItemLabel(item.key, locale);
+                const Icon = item.icon;
+                return (
+                  <li key={item.key}>
+                    <Link
+                      href={withLocale(locale, item.href)}
+                      onClick={onNavigate}
+                      onPointerEnter={(event) => showTooltip(event, label)}
+                      onPointerLeave={() => setTooltip(null)}
+                      onFocus={(event) => showTooltip(event, label)}
+                      onBlur={() => setTooltip(null)}
+                      className={[
+                        "mgmt-nav__link",
+                        isActive ? "mgmt-nav__link--active" : null,
+                        restricted ? "mgmt-nav__link--restricted" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      aria-current={isActive ? "page" : undefined}
+                      aria-label={
+                        collapsed
+                          ? restricted
+                            ? `${label} · ${mgmtShellCopy.ceoOnlyBadge[locale]}`
+                            : label
+                          : restricted
+                            ? `${label} · ${mgmtShellCopy.ceoOnlyHint[locale]}`
+                            : undefined
+                      }
+                    >
+                      <Icon
+                        size={18}
+                        aria-hidden="true"
+                        className="mgmt-nav__icon"
+                      />
+                      <span className="mgmt-nav__label">{label}</span>
+                      {restricted ? (
+                        <span
+                          className="mgmt-nav__badge"
+                          data-collapsed={collapsed || undefined}
+                        >
+                          <Lock
+                            size={collapsed ? 12 : 11}
+                            aria-hidden="true"
+                            className="mgmt-nav__badge-icon"
+                          />
+                          {collapsed ? (
+                            <span className="mgmt-visually-hidden">
+                              {mgmtShellCopy.ceoOnlyBadge[locale]}
+                            </span>
+                          ) : (
+                            <span className="mgmt-nav__badge-text">
+                              {mgmtShellCopy.ceoOnlyBadge[locale]}
+                            </span>
+                          )}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            {!collapsed && section.key === "overview" && (
+              <button
+                type="button"
+                className="mgmt-nav__toggle-groups"
+                title={foldLabel}
+                aria-label={foldLabel}
+                aria-controls={groups.map(({ key }) => navId + key).join(" ")}
+                onClick={() =>
+                  setFolded(
+                    foldedAll
+                      ? {}
+                      : Object.fromEntries(
+                          groups.map(({ key }) => [key, true]),
+                        ),
+                  )
+                }
+              >
+                {foldedAll ? (
+                  <ChevronsUpDown size={17} aria-hidden />
+                ) : (
+                  <ChevronsDownUp size={17} aria-hidden />
+                )}
+              </button>
+            )}
+          </div>
+        );
+      })}
       {collapsed && tooltip
         ? createPortal(
             <span

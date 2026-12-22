@@ -129,6 +129,8 @@ async function dashboard({
     },
     "react/jsx-runtime": jsx,
     "./accounts-copy": copy,
+    "./accounts-dashboard.module.css": { default: {} },
+    "@/components/motion/animated-number": { AnimatedMetricValue: component },
     "@/components/management/pager": { Pager },
     "@/lib/management-reporting": reporting,
     "lucide-react": Object.fromEntries(
@@ -137,6 +139,7 @@ async function dashboard({
         "Banknote",
         "Package",
         "RefreshCw",
+        "RotateCcw",
         "ShoppingBag",
         "TrendingUp",
       ].map((name) => [name, component]),
@@ -162,7 +165,6 @@ async function dashboard({
     ["data-table", "DataTable"],
     ["empty-state", "EmptyState"],
     ["error-state", "ErrorState"],
-    ["metric-card", "MetricCard"],
     ["overflow-text", "OverflowText"],
     ["drawer", "Drawer"],
   ])

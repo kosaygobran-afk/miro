@@ -3,7 +3,7 @@
 .stack {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: var(--mgmt-stack-gap, 1.25rem);
 }
 
 .visualCell {
@@ -140,4 +140,36 @@
 
 .addItemButton {
   align-self: flex-start;
+}
+
+:global(html[data-appearance-version="2"]) .dialogForm {
+  gap: 0.9rem;
+  > [role="group"] {
+    align-self: flex-start;
+  }
+  > :global(.mgmt-form-section) {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+  }
+  > :global(.mgmt-form-section .mgmt-form-section__header) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    padding: 0;
+  }
+  > :global(.mgmt-form-section .mgmt-form-section__body) {
+    gap: 0.95rem;
+    padding: 0;
+  }
+  > :global(.mgmt-form-section .mgmt-form-section__body) > .fieldGrid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+  a {
+    color: var(--accent-text);
+    font-size: 0.875rem;
+  }
 }

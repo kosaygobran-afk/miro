@@ -86,7 +86,14 @@ export function StoreDesign({
     const id = window.location.hash.slice(1);
     if (
       hasDesign &&
-      ["brand-logo-background", "rail-resume-delay"].includes(id)
+      [
+        "store-website-images",
+        "store-backgrounds",
+        "store-brand-logos",
+        "store-rail-motion",
+        "brand-logo-background",
+        "rail-resume-delay",
+      ].includes(id)
     ) {
       document.getElementById(id)?.scrollIntoView();
     }
@@ -238,6 +245,7 @@ export function StoreDesign({
     <div className={styles.page}>
       <PageHeader
         headingLevel={2}
+        variant="plain"
         title={text("Store design studio", "סטודיו עיצוב החנות")}
         subtitle={text(
           "Backgrounds, brand marks and motion — connected to the customer storefront.",
@@ -356,7 +364,31 @@ export function StoreDesign({
           disabled={!isCeo || saving || uploading}
           className={styles.editor}
         >
+          <nav
+            className={styles.jumpLinks}
+            aria-label={text("Store design sections", "אזורי עיצוב החנות")}
+          >
+            <a href="#store-backgrounds">
+              {text("Backgrounds", "רקעים")}
+              <bdi>
+                {design.hero.slides.filter((slide) => slide.enabled).length} /{" "}
+                {design.hero.slides.length}
+              </bdi>
+            </a>
+            <a href="#store-brand-logos">
+              {text("Company logos", "סמלי חברות")}
+              <bdi>
+                {design.brands.items.filter((brand) => brand.enabled).length} /{" "}
+                {design.brands.items.length}
+              </bdi>
+            </a>
+            <a href="#store-rail-motion">{text("Rail motion", "תנועת פסים")}</a>
+            <a href="#page-website-images">
+              {text("Back to galleries", "חזרה לגלריות")}
+            </a>
+          </nav>
           <FormSection
+            sectionId="store-backgrounds"
             title={text(
               "Home collection backgrounds",
               "רקעי הקולקציה בדף הבית",
@@ -563,6 +595,7 @@ export function StoreDesign({
             </button>
           </FormSection>
           <FormSection
+            sectionId="store-brand-logos"
             title={text("Company logo rail", "פס סמלי החברות")}
             icon={<Building2 size={20} />}
             description={text(
@@ -752,6 +785,7 @@ export function StoreDesign({
             </button>
           </FormSection>
           <FormSection
+            sectionId="store-rail-motion"
             title={text("Rail motion", "תנועת פסי הגלילה")}
             icon={<SlidersHorizontal size={20} />}
             description={text(

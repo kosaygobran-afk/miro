@@ -82,7 +82,7 @@ export function FloatingToolWindows({
               maximize:
                 labels.maximize ?? (id === "pos" ? "Maximize" : "Maximize"),
               restore: labels.restore ?? (id === "pos" ? "Restore" : "Restore"),
-              resize: "Resize",
+              resize: locale === "he" ? "שינוי גודל" : "Resize",
               enterFullscreen:
                 locale === "he" ? "מעבר למסך מלא" : "Enter fullscreen",
               exitFullscreen:

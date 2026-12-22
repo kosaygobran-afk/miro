@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Activity,
+  CalendarRange,
+  Download,
+  FilePlus2,
+  Files,
+  Table2,
   ArrowDown,
   CreditCard,
   ListChecks,
@@ -195,12 +200,16 @@ function ReportSummary({
     keys: Object.keys(summary).filter((key) => !grouped.has(key)),
   });
   return (
-    <div className={styles.stack}>
-      {groups.map(({ title, keys }) => {
+    <div className={styles.reportSummary}>
+      {groups.map(({ title, keys }, index) => {
         const present = keys.filter((key) => Object.hasOwn(summary, key));
         if (!present.length) return null;
         return (
-          <section key={title} className={styles.reportGroup}>
+          <section
+            key={title}
+            className={styles.reportGroup}
+            data-wide={index === 0 || index === groups.length - 1 || undefined}
+          >
             <h3>{title}</h3>
             <dl className={styles.metricRow}>
               {present.map((key) => {
@@ -1083,11 +1092,11 @@ export function CommerceReadWorkspace({
       subtitle={
         variant === "documents"
           ? he
-            ? "מסמכי מקור נשמרים כצילום מצב בלתי ניתן לעריכה; הקצאת מספר רשמי תתאפשר רק כשהשרת מדווח על מוכנות."
-            : "Source documents are immutable snapshots. Official number reservation is gated by server readiness."
+            ? "פרטי מסמך המקור נשמרים ללא שינוי. הקצאת מספר רשמי דורשת אישור מוכנות מהשרת."
+            : "Original documents keep their saved details. Official numbering requires server approval."
           : he
-            ? "הנתונים נשארים בהיקף שהוחזר: מכירות, תשלומים והוצאות. אין להציג זאת כרווח נקי או כהתאמה בנקאית."
-            : "Data remains within the returned sales, payments and expenses scope. This is not net profit or bank reconciliation."
+            ? "סקירת מכירות, תשלומים והוצאות. הדוח אינו כולל חישוב רווח נקי או התאמה בנקאית."
+            : "Review sales, payments and expenses. This report excludes net profit and bank reconciliation."
       }
       actions={
         reportTab === "summary" ? (
@@ -1102,339 +1111,351 @@ export function CommerceReadWorkspace({
       }
     >
       <SectionFeedback notice={notice} setNotice={setNotice} locale={locale} />
-      {variant === "documents" ? (
-        <DocumentPreviewTester locale={locale} />
-      ) : null}
-      {variant === "reports" ? (
-        <div
-          className={styles.reportTabs}
-          role="tablist"
-          aria-label={he ? "תצוגת דוח" : "Report view"}
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={reportTab === "summary"}
-            className="mgmt-button mgmt-button--secondary"
-            onClick={() => setReportTab("summary")}
-          >
-            {he ? "סיכום" : "Summary"}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={reportTab === "payments"}
-            className="mgmt-button mgmt-button--secondary"
-            onClick={() => setReportTab("payments")}
-          >
-            {he ? "תשלומים והחזרים" : "Payments & refunds"}
-          </button>
-        </div>
-      ) : null}
-      <SectionState
-        loading={loading || (variant === "documents" && identityData.loading)}
-        error={error ?? (variant === "documents" ? identityData.error : null)}
-        onRetry={() =>
-          void Promise.all([
-            variant === "reports" ? refreshReport() : load(),
-            variant === "documents"
-              ? identityData.load()
-              : Promise.resolve(true),
-          ])
-        }
-        locale={locale}
+      <div
+        className={variant === "documents" ? styles.documents : styles.stack}
       >
-        {variant === "reports" && reportTab === "payments" ? (
-          <PaymentsHistory locale={locale} range={appliedRange} />
-        ) : (
-          <div className={styles.stack}>
-            {variant === "reports" ? (
-              <SectionCard title={he ? "טווח הדוח" : "Report range"}>
-                <div className={`${styles.grid3} ${styles.reportRange}`}>
-                  <FormField label={he ? "מתאריך" : "From"}>
-                    {(p) => (
-                      <input
-                        {...p}
-                        type="date"
-                        className={styles.fieldInput}
-                        value={from}
-                        aria-invalid={invalidRange || undefined}
-                        onChange={(e) => setFrom(e.target.value)}
-                      />
-                    )}
-                  </FormField>
-                  <FormField label={he ? "עד תאריך" : "To"}>
-                    {(p) => (
-                      <input
-                        {...p}
-                        type="date"
-                        className={styles.fieldInput}
-                        value={to}
-                        aria-invalid={invalidRange || undefined}
-                        onChange={(e) => setTo(e.target.value)}
-                      />
-                    )}
-                  </FormField>
-                  <ActionButton
-                    label={he ? "עדכון" : "Refresh report"}
-                    disabled={loading || invalidRange}
-                    onClick={() => void refreshReport()}
-                  />
-                </div>
-                {invalidRange ? (
-                  <p role="alert">
-                    {he
-                      ? "תאריך הסיום חייב להיות זהה לתאריך ההתחלה או מאוחר ממנו."
-                      : "The end date must be on or after the start date."}
-                  </p>
-                ) : changedRange ? (
-                  <p role="status">
-                    {he
-                      ? "יש לעדכן את הדוח כדי להחיל את התאריכים החדשים לפני ההורדה."
-                      : "Refresh the report to apply the new dates before downloading."}
-                  </p>
-                ) : null}
-                <ReportSummary summary={payload?.summary} locale={locale} />
-                {variant === "reports" ? (
+        {variant === "documents" ? (
+          <DocumentPreviewTester locale={locale} />
+        ) : null}
+        {variant === "reports" ? (
+          <div
+            className={styles.reportTabs}
+            role="tablist"
+            aria-label={he ? "תצוגת דוח" : "Report view"}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTab === "summary"}
+              className="mgmt-button mgmt-button--secondary"
+              onClick={() => setReportTab("summary")}
+            >
+              {he ? "סיכום" : "Summary"}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={reportTab === "payments"}
+              className="mgmt-button mgmt-button--secondary"
+              onClick={() => setReportTab("payments")}
+            >
+              {he ? "תשלומים והחזרים" : "Payments & refunds"}
+            </button>
+          </div>
+        ) : null}
+        <SectionState
+          loading={loading || (variant === "documents" && identityData.loading)}
+          error={error ?? (variant === "documents" ? identityData.error : null)}
+          onRetry={() =>
+            void Promise.all([
+              variant === "reports" ? refreshReport() : load(),
+              variant === "documents"
+                ? identityData.load()
+                : Promise.resolve(true),
+            ])
+          }
+          locale={locale}
+        >
+          {variant === "reports" && reportTab === "payments" ? (
+            <PaymentsHistory locale={locale} range={appliedRange} />
+          ) : (
+            <div className={styles.stack}>
+              {variant === "reports" ? (
+                <SectionCard
+                  icon={CalendarRange}
+                  title={he ? "טווח הדוח" : "Report range"}
+                  actions={
+                    <ActionButton
+                      icon={<Download size={17} aria-hidden />}
+                      label={he ? "הורדת CSV" : "Download CSV"}
+                      disabled={invalidRange || changedRange}
+                      onClick={exportCsv}
+                    />
+                  }
+                >
+                  <div className={`${styles.grid3} ${styles.reportRange}`}>
+                    <FormField label={he ? "מתאריך" : "From"}>
+                      {(p) => (
+                        <input
+                          {...p}
+                          type="date"
+                          className={styles.fieldInput}
+                          value={from}
+                          aria-invalid={invalidRange || undefined}
+                          onChange={(e) => setFrom(e.target.value)}
+                        />
+                      )}
+                    </FormField>
+                    <FormField label={he ? "עד תאריך" : "To"}>
+                      {(p) => (
+                        <input
+                          {...p}
+                          type="date"
+                          className={styles.fieldInput}
+                          value={to}
+                          aria-invalid={invalidRange || undefined}
+                          onChange={(e) => setTo(e.target.value)}
+                        />
+                      )}
+                    </FormField>
+                    <ActionButton
+                      label={he ? "עדכון" : "Refresh report"}
+                      disabled={loading || invalidRange}
+                      onClick={() => void refreshReport()}
+                    />
+                  </div>
+                  {invalidRange ? (
+                    <p role="alert">
+                      {he
+                        ? "תאריך הסיום חייב להיות זהה לתאריך ההתחלה או מאוחר ממנו."
+                        : "The end date must be on or after the start date."}
+                    </p>
+                  ) : changedRange ? (
+                    <p role="status">
+                      {he
+                        ? "יש לעדכן את הדוח כדי להחיל את התאריכים החדשים לפני ההורדה."
+                        : "Refresh the report to apply the new dates before downloading."}
+                    </p>
+                  ) : null}
+                  <ReportSummary summary={payload?.summary} locale={locale} />
+                  {variant === "reports" ? (
+                    <p className={styles.helpText}>
+                      {he
+                        ? "היקף: הזמנות ומכירות, גבייה מאומתת ב-production, sandbox ותשלומים ידניים בנפרד, החזרים מאומתים וסליקות. מספר המשימות הממתינות הוא backlog נוכחי ולא טווח התאריכים. התאריכים מבוססים על יצירת ניסיון תשלום, עדכון החזר מאומת ותאריך סליקה, לפי השורה. לא כולל chargebacks, דיווח לרשויות או תנועות בנק שלא נרשמו; אין להציג כרווח נקי או כהתאמה בנקאית."
+                        : "Scope: orders and sales, production-verified collections, sandbox and manual tenders separately, verified refunds, and settlements. Pending jobs are a current backlog count, not a period total. Dates use payment-attempt creation, verified refund update, and settlement date as labeled. Excludes chargebacks, regulatory filings, and unrecorded bank movements; this is not net profit or bank reconciliation."}
+                    </p>
+                  ) : null}
+                </SectionCard>
+              ) : (
+                <SectionCard
+                  className={styles.createDocument}
+                  icon={FilePlus2}
+                  title={he ? "טיוטת מסמך" : "Document draft"}
+                  description={
+                    he
+                      ? "מספרים לא מוקצים במסך הזה. טיוטה נוצרת רק מהזמנה או כוונת מכירה קיימת."
+                      : "This screen does not assign numbers. Drafts can only be created from an existing order or sales intent."
+                  }
+                >
+                  <div className={`${styles.grid3} ${styles.formActionGrid}`}>
+                    <FormField label={he ? "סוג מסמך" : "Document type"}>
+                      {(p) => (
+                        <select
+                          {...p}
+                          className={styles.fieldSelect}
+                          value={type}
+                          onChange={(e) => {
+                            if (
+                              (type === "quote") !==
+                              (e.target.value === "quote")
+                            )
+                              setRefId("");
+                            setType(e.target.value);
+                          }}
+                        >
+                          {[
+                            ["quote", he ? "הצעת מחיר" : "Quote"],
+                            [
+                              "transaction_invoice",
+                              he ? "חשבונית עסקה" : "Transaction invoice",
+                            ],
+                            ["tax_invoice", he ? "חשבונית מס" : "Tax invoice"],
+                            ["receipt", he ? "קבלה" : "Receipt"],
+                            [
+                              "tax_invoice_receipt",
+                              he ? "חשבונית מס קבלה" : "Tax invoice receipt",
+                            ],
+                          ].map(([v, label]) => (
+                            <option key={v} value={v}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </FormField>
+                    <FormField
+                      label={
+                        type === "quote"
+                          ? he
+                            ? "כוונת מכירה קיימת"
+                            : "Existing sales intent"
+                          : he
+                            ? "הזמנה קיימת"
+                            : "Existing order"
+                      }
+                      required
+                    >
+                      {(p) => (
+                        <select
+                          {...p}
+                          className={styles.fieldSelect}
+                          value={refId}
+                          onChange={(e) => setRefId(e.target.value)}
+                          disabled={sourceLoading}
+                        >
+                          <option value="">
+                            {sourceLoading
+                              ? he
+                                ? "טוען…"
+                                : "Loading…"
+                              : he
+                                ? "בחירה מהרשימה"
+                                : "Choose a record"}
+                          </option>
+                          {(type === "quote" ? intents : orders).map((row) => {
+                            const id = text(row, "id");
+                            const orderNumber = text(row, "order_number");
+                            const number =
+                              orderNumber !== "—"
+                                ? orderNumber
+                                : id.slice(0, 8);
+                            const snapshot =
+                              row.customer_snapshot &&
+                              typeof row.customer_snapshot === "object"
+                                ? (row.customer_snapshot as CommerceRow)
+                                : {};
+                            const customerName = text(row, "customer_name");
+                            const name =
+                              customerName !== "—"
+                                ? customerName
+                                : text(snapshot, "name") !== "—"
+                                  ? text(snapshot, "name")
+                                  : text(row, "name");
+                            const total =
+                              typeof row.total_agorot === "number"
+                                ? ` · ₪${((row.total_agorot as number) / 100).toFixed(2)}`
+                                : typeof row.total === "number"
+                                  ? ` · ₪${row.total.toFixed(2)}`
+                                  : "";
+                            return (
+                              <option
+                                key={id}
+                                value={id}
+                              >{`${number} · ${name}${total}`}</option>
+                            );
+                          })}
+                        </select>
+                      )}
+                    </FormField>
+                    <ActionButton
+                      label={he ? "יצירת טיוטת מסמך" : "Create document draft"}
+                      kind="primary"
+                      disabled={
+                        saving ||
+                        sourceLoading ||
+                        !access.allowed("issueDocuments") ||
+                        !refId
+                      }
+                      onClick={() => {
+                        const isUuid =
+                          /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                            refId,
+                          );
+                        if (!isUuid) return;
+                        void runAction("document_draft", {
+                          [type === "quote" ? "intent_id" : "order_id"]: refId,
+                          type,
+                          expected_business_revision:
+                            Number(identityData.rows[0]?.revision) ||
+                            Number(identityData.payload?.revision) ||
+                            Number(payload?.readiness?.business_revision) ||
+                            Number(payload?.revision) ||
+                            0,
+                        });
+                      }}
+                    />
+                  </div>
+                  {sourceError ? (
+                    <p className={styles.helpText} role="alert">
+                      {he
+                        ? "לא ניתן לטעון הזמנות וכוונות. נסו לרענן את הדף לפני יצירת טיוטה."
+                        : "Orders and intents could not be loaded. Refresh before creating a draft."}
+                    </p>
+                  ) : null}
                   <p className={styles.helpText}>
                     {he
-                      ? "היקף: הזמנות ומכירות, גבייה מאומתת ב-production, sandbox ותשלומים ידניים בנפרד, החזרים מאומתים וסליקות. מספר המשימות הממתינות הוא backlog נוכחי ולא טווח התאריכים. התאריכים מבוססים על יצירת ניסיון תשלום, עדכון החזר מאומת ותאריך סליקה, לפי השורה. לא כולל chargebacks, דיווח לרשויות או תנועות בנק שלא נרשמו; אין להציג כרווח נקי או כהתאמה בנקאית."
-                      : "Scope: orders and sales, production-verified collections, sandbox and manual tenders separately, verified refunds, and settlements. Pending jobs are a current backlog count, not a period total. Dates use payment-attempt creation, verified refund update, and settlement date as labeled. Excludes chargebacks, regulatory filings, and unrecorded bank movements; this is not net profit or bank reconciliation."}
+                      ? "מסמכים רשמיים דורשים זהות עסקית ומוכנות לפי השרת. בדקו את הפרטים לפני הקצאת מספר."
+                      : "Official documents require business identity and server readiness. Review details before number reservation."}
                   </p>
-                ) : null}
-                <ActionButton
-                  label={he ? "הורדת CSV" : "Download CSV"}
-                  disabled={invalidRange || changedRange}
-                  onClick={exportCsv}
-                />
-              </SectionCard>
-            ) : (
+                </SectionCard>
+              )}
               <SectionCard
-                title={he ? "מסמכים" : "Documents"}
-                description={
-                  he
-                    ? "מספרים לא מוקצים במסך הזה. טיוטה נוצרת רק מהזמנה או כוונת מכירה קיימת."
-                    : "This screen does not assign numbers. Drafts can only be created from an existing order or sales intent."
-                }
-              >
-                <div className={`${styles.grid3} ${styles.formActionGrid}`}>
-                  <FormField label={he ? "סוג מסמך" : "Document type"}>
-                    {(p) => (
-                      <select
-                        {...p}
-                        className={styles.fieldSelect}
-                        value={type}
-                        onChange={(e) => {
-                          if (
-                            (type === "quote") !==
-                            (e.target.value === "quote")
-                          )
-                            setRefId("");
-                          setType(e.target.value);
-                        }}
-                      >
-                        {[
-                          ["quote", he ? "הצעת מחיר" : "Quote"],
-                          [
-                            "transaction_invoice",
-                            he ? "חשבונית עסקה" : "Transaction invoice",
-                          ],
-                          ["tax_invoice", he ? "חשבונית מס" : "Tax invoice"],
-                          ["receipt", he ? "קבלה" : "Receipt"],
-                          [
-                            "tax_invoice_receipt",
-                            he ? "חשבונית מס קבלה" : "Tax invoice receipt",
-                          ],
-                        ].map(([v, label]) => (
-                          <option key={v} value={v}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </FormField>
-                  <FormField
-                    label={
-                      type === "quote"
-                        ? he
-                          ? "כוונת מכירה קיימת"
-                          : "Existing sales intent"
-                        : he
-                          ? "הזמנה קיימת"
-                          : "Existing order"
-                    }
-                    required
-                  >
-                    {(p) => (
-                      <select
-                        {...p}
-                        className={styles.fieldSelect}
-                        value={refId}
-                        onChange={(e) => setRefId(e.target.value)}
-                        disabled={sourceLoading}
-                      >
-                        <option value="">
-                          {sourceLoading
-                            ? he
-                              ? "טוען…"
-                              : "Loading…"
-                            : he
-                              ? "בחירה מהרשימה"
-                              : "Choose a record"}
-                        </option>
-                        {(type === "quote" ? intents : orders).map((row) => {
-                          const id = text(row, "id");
-                          const orderNumber = text(row, "order_number");
-                          const number =
-                            orderNumber !== "—" ? orderNumber : id.slice(0, 8);
-                          const snapshot =
-                            row.customer_snapshot &&
-                            typeof row.customer_snapshot === "object"
-                              ? (row.customer_snapshot as CommerceRow)
-                              : {};
-                          const customerName = text(row, "customer_name");
-                          const name =
-                            customerName !== "—"
-                              ? customerName
-                              : text(snapshot, "name") !== "—"
-                                ? text(snapshot, "name")
-                                : text(row, "name");
-                          const total =
-                            typeof row.total_agorot === "number"
-                              ? ` · ₪${((row.total_agorot as number) / 100).toFixed(2)}`
-                              : typeof row.total === "number"
-                                ? ` · ₪${row.total.toFixed(2)}`
-                                : "";
-                          return (
-                            <option
-                              key={id}
-                              value={id}
-                            >{`${number} · ${name}${total}`}</option>
-                          );
-                        })}
-                      </select>
-                    )}
-                  </FormField>
-                  <ActionButton
-                    label={he ? "יצירת טיוטת מסמך" : "Create document draft"}
-                    kind="primary"
-                    disabled={
-                      saving ||
-                      sourceLoading ||
-                      !access.allowed("issueDocuments") ||
-                      !refId
-                    }
-                    onClick={() => {
-                      const isUuid =
-                        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-                          refId,
-                        );
-                      if (!isUuid) return;
-                      void runAction("document_draft", {
-                        [type === "quote" ? "intent_id" : "order_id"]: refId,
-                        type,
-                        expected_business_revision:
-                          Number(identityData.rows[0]?.revision) ||
-                          Number(identityData.payload?.revision) ||
-                          Number(payload?.readiness?.business_revision) ||
-                          Number(payload?.revision) ||
-                          0,
-                      });
-                    }}
-                  />
-                </div>
-                {sourceError ? (
-                  <p className={styles.helpText} role="alert">
-                    {he
-                      ? "לא ניתן לטעון הזמנות וכוונות. נסו לרענן את הדף לפני יצירת טיוטה."
-                      : "Orders and intents could not be loaded. Refresh before creating a draft."}
-                  </p>
-                ) : null}
-                <p className={styles.helpText}>
-                  {he
-                    ? "מסמכים רשמיים דורשים זהות עסקית ומוכנות לפי השרת. בדקו את הפרטים לפני הקצאת מספר."
-                    : "Official documents require business identity and server readiness. Review details before number reservation."}
-                </p>
-              </SectionCard>
-            )}
-            <SectionCard
-              title={
-                variant === "documents"
-                  ? he
-                    ? "מסמכים שהוחזרו"
-                    : "Returned documents"
-                  : he
-                    ? "נתוני הדוח"
-                    : "Report data"
-              }
-              actions={
-                variant === "reports" ? (
-                  <ActionButton
-                    label="CSV"
-                    disabled={invalidRange || changedRange}
-                    onClick={exportCsv}
-                  />
-                ) : null
-              }
-            >
-              <RecordTable
-                columns={columns}
-                rows={rows}
-                locale={locale}
-                empty={
-                  he
-                    ? "אין רשומות בטווח שנבחר."
-                    : "No records in the selected range."
-                }
-                onSelect={
-                  variant === "documents"
-                    ? (row) => setSelectionId(String(row.id))
-                    : undefined
-                }
-              />
-              {variant === "documents"
-                ? renderPager(locale, () => setSelectionId(null))
-                : null}
-            </SectionCard>
-            {variant === "documents" && selection ? (
-              <SectionCard
+                icon={variant === "documents" ? Files : Table2}
                 title={
-                  he ? "פרטי מסמך (צילום מצב)" : "Document details (snapshot)"
+                  variant === "documents"
+                    ? he
+                      ? "מסמכים שהוחזרו"
+                      : "Returned documents"
+                    : he
+                      ? "נתוני הדוח"
+                      : "Report data"
                 }
               >
-                <DocumentSnapshotDetails document={selection} locale={locale} />
-                {UUID.test(selectedDocumentId) &&
-                (selection.state ?? selection.status) === "draft" ? (
-                  <StoredDraftPreviewLinks
-                    id={selectedDocumentId}
+                <RecordTable
+                  columns={columns}
+                  rows={rows}
+                  locale={locale}
+                  empty={
+                    he
+                      ? "אין רשומות בטווח שנבחר."
+                      : "No records in the selected range."
+                  }
+                  selectedId={
+                    variant === "documents" ? selectedDocumentId : undefined
+                  }
+                  onSelect={
+                    variant === "documents"
+                      ? (row) => setSelectionId(String(row.id))
+                      : undefined
+                  }
+                />
+                {variant === "documents"
+                  ? renderPager(locale, () => setSelectionId(null))
+                  : null}
+              </SectionCard>
+              {variant === "documents" && selection ? (
+                <SectionCard
+                  title={
+                    he ? "פרטי מסמך (צילום מצב)" : "Document details (snapshot)"
+                  }
+                >
+                  <DocumentSnapshotDetails
+                    document={selection}
                     locale={locale}
                   />
-                ) : null}
-                {selection.readiness === true &&
-                access.allowed("issueDocuments") ? (
-                  <ActionButton
-                    label={he ? "הקצאת מספר" : "Reserve number"}
-                    kind="primary"
-                    disabled={saving}
-                    onClick={() =>
-                      void runAction("document_reserve", {
-                        document_id: text(selection, "id"),
-                        expected_revision: Number(selection.revision) || 0,
-                      })
-                    }
-                  />
-                ) : (
-                  <p className={styles.subtle}>
-                    {he
-                      ? "השרת לא אישר מוכנות להקצאה רשמית."
-                      : "The server has not confirmed readiness for official reservation."}
-                  </p>
-                )}
-              </SectionCard>
-            ) : null}
-          </div>
-        )}
-      </SectionState>
+                  {UUID.test(selectedDocumentId) &&
+                  (selection.state ?? selection.status) === "draft" ? (
+                    <StoredDraftPreviewLinks
+                      id={selectedDocumentId}
+                      locale={locale}
+                    />
+                  ) : null}
+                  {selection.readiness === true &&
+                  access.allowed("issueDocuments") ? (
+                    <ActionButton
+                      label={he ? "הקצאת מספר" : "Reserve number"}
+                      kind="primary"
+                      disabled={saving}
+                      onClick={() =>
+                        void runAction("document_reserve", {
+                          document_id: text(selection, "id"),
+                          expected_revision: Number(selection.revision) || 0,
+                        })
+                      }
+                    />
+                  ) : (
+                    <p className={styles.subtle}>
+                      {he
+                        ? "השרת לא אישר מוכנות להקצאה רשמית."
+                        : "The server has not confirmed readiness for official reservation."}
+                    </p>
+                  )}
+                </SectionCard>
+              ) : null}
+            </div>
+          )}
+        </SectionState>
+      </div>
     </CommercePage>
   );
 }

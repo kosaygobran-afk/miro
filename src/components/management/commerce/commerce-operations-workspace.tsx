@@ -1,6 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import {
+  ArrowRightLeft,
+  Banknote,
+  CalendarClock,
+  History,
+  LockKeyhole,
+  Plus,
+  Repeat2,
+  Wallet,
+} from "lucide-react";
 import { FormField, FormSection, useConfirmDialog } from "../ui";
 import { parseMoneyInput } from "@/lib/commerce/money";
 import {
@@ -21,16 +31,23 @@ import {
 import styles from "./commerce.module.css";
 
 type Locale = "he" | "en";
+const scheduleIntervals = [1, 2, 3, 6, 12];
 const read = (row: CommerceRow, key: string) =>
   typeof row[key] === "string" || typeof row[key] === "number"
     ? String(row[key])
     : "";
-const localDateTime = (value: string) => {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "";
-  const pad = (part: number) => String(part).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
+function scheduleName(row: CommerceRow) {
+  const snapshot = row.customer_snapshot;
+  return (
+    read(row, "name") ||
+    (snapshot &&
+    typeof snapshot === "object" &&
+    "name" in snapshot &&
+    typeof snapshot.name === "string"
+      ? snapshot.name
+      : "")
+  );
+}
 const amount = (row: CommerceRow) =>
   [
     "amount_agorot",
@@ -142,20 +159,31 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
         onRetry={() => void load()}
         locale={locale}
       >
-        <div className={styles.stack}>
-          <SectionCard title={he ? "משמרות קופה" : "Cash shifts"}>
+        <div className={`${styles.stack} ${styles.operations}`}>
+          <SectionCard
+            icon={History}
+            title={he ? "משמרות קופה" : "Cash shifts"}
+            actions={
+              active ? <StatusText value="open" locale={locale} /> : null
+            }
+          >
             <RecordTable
               columns={columns}
               rows={rows}
               locale={locale}
               empty={he ? "אין משמרות קופה." : "No cash shifts."}
               onSelect={setSelected}
+              selectedId={selected ? read(selected, "id") : undefined}
             />
           </SectionCard>
           {access.allowed("manageCash") ? (
             <>
               {!active ? (
-                <SectionCard title={he ? "פתיחת משמרת" : "Open a shift"}>
+                <SectionCard
+                  icon={Wallet}
+                  className={styles.operationForm}
+                  title={he ? "פתיחת משמרת" : "Open a shift"}
+                >
                   <div className={styles.grid2}>
                     <FormField
                       label={he ? "יתרת פתיחה (₪)" : "Opening float (ILS)"}
@@ -185,6 +213,7 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                   </div>
                   <ActionButton
                     label={he ? "פתיחת קופה" : "Open cash shift"}
+                    icon={<Plus size={17} aria-hidden />}
                     kind="primary"
                     disabled={saving || !opening}
                     onClick={() => {
@@ -205,8 +234,9 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                   />
                 </SectionCard>
               ) : (
-                <>
+                <div className={`${styles.stack} ${styles.operationForm}`}>
                   <SectionCard
+                    icon={ArrowRightLeft}
                     title={he ? "תנועת מזומן ידנית" : "Manual cash movement"}
                     description={
                       he
@@ -327,7 +357,10 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                       }}
                     />
                   </SectionCard>
-                  <SectionCard title={he ? "סגירת משמרת" : "Close shift"}>
+                  <SectionCard
+                    icon={LockKeyhole}
+                    title={he ? "סגירת משמרת" : "Close shift"}
+                  >
                     <div className={styles.grid2}>
                       <FormField
                         label={he ? "מזומן שנספר (₪)" : "Counted cash (ILS)"}
@@ -383,12 +416,13 @@ export function CashWorkspace({ locale }: { locale: Locale }) {
                       }}
                     />
                   </SectionCard>
-                </>
+                </div>
               )}
             </>
           ) : null}
           {selected ? (
             <SectionCard
+              icon={Banknote}
               title={he ? "תנועות המשמרת שנבחרה" : "Selected shift movements"}
             >
               <pre className={styles.helpText}>
@@ -437,15 +471,24 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
   const [createWriteUnknown, setCreateWriteUnknown] = useState(false);
   // Themed, accessible replacement for the recurring-cancel confirm().
   const { confirm, dialogNode } = useConfirmDialog();
-  const edit = (row: CommerceRow) =>
+  const scheduleNameInput = useRef<HTMLInputElement>(null);
+  // Saving here creates a new agreement. Never carry over consent or a charge date.
+  const copySchedule = (row: CommerceRow) => {
+    const months = Number(row.interval_count ?? row.interval_months ?? 1);
     setForm({
-      name: read(row, "name"),
+      name: scheduleName(row),
       customer_id: read(row, "customer_id"),
       amount: amount(row) === undefined ? "" : (amount(row)! / 100).toFixed(2),
-      interval: String(row.interval_count ?? row.interval_months ?? 1),
-      next: localDateTime(read(row, "next_charge_at")),
-      consent: read(row, "consent_reference"),
+      interval:
+        (!row.interval_unit || row.interval_unit === "month") &&
+        scheduleIntervals.includes(months)
+          ? String(months)
+          : "",
+      next: "",
+      consent: "",
     });
+    scheduleNameInput.current?.focus();
+  };
   const action = async (name: string, payload: CommerceRow) => {
     const data = await runAction(name, payload);
     if (data) {
@@ -461,7 +504,7 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
     {
       key: "name",
       label: he ? "שם" : "Name",
-      render: (r: CommerceRow) => read(r, "name"),
+      render: (r: CommerceRow) => scheduleName(r) || "—",
     },
     {
       key: "amount",
@@ -471,9 +514,9 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
     },
     {
       key: "interval_count",
-      label: he ? "מחזור בחודשים" : "Interval (months)",
+      label: he ? "מחזור" : "Interval",
       render: (r: CommerceRow) =>
-        `${String(r.interval_count ?? r.interval_months ?? "—")} ${String(r.interval_unit ?? "month")}`,
+        `${String(r.interval_count ?? r.interval_months ?? "—")} ${r.interval_unit === "day" ? (he ? "ימים" : "days") : he ? "חודשים" : "months"}`,
     },
     {
       key: "status",
@@ -489,8 +532,8 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
       title={he ? "חיובים מחזוריים" : "Recurring billing"}
       subtitle={
         he
-          ? "הסכמה מתועדת בלבד; אין הזנת אסימון תשלום ואין הבטחה לגבייה אוטומטית. יכולת החיוב תלויה בספק ובמוכנות."
-          : "Record consent only. No payment token is collected, and automatic collection is not promised. Charging depends on provider capability and readiness."
+          ? "כאן מתעדים הסכמה בלבד. לא ניתן להפעיל גבייה, לחדש אותה או להזין אסימון תשלום."
+          : "Record consent here. Starting or resuming charges and collecting payment tokens are unavailable."
       }
       actions={
         <RefreshAction
@@ -528,68 +571,81 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
         }}
         locale={locale}
       >
-        <div className={styles.stack}>
-          <SectionCard title={he ? "תוכניות קיימות" : "Existing schedules"}>
+        <div className={`${styles.stack} ${styles.operations}`}>
+          <SectionCard
+            icon={Repeat2}
+            title={he ? "תוכניות קיימות" : "Existing schedules"}
+          >
             <RecordTable
               columns={columns}
               rows={rows}
               locale={locale}
               empty={he ? "אין חיובים מחזוריים." : "No recurring schedules."}
-              onSelect={edit}
+              selectLabel={he ? "העתקה" : "Copy"}
+              onSelect={
+                access.allowed("manageRecurring") ? copySchedule : undefined
+              }
+              renderActions={
+                access.allowed("manageRecurring")
+                  ? (row) => (
+                      <>
+                        {(read(row, "status") || read(row, "state")) ===
+                        "active" ? (
+                          <ActionButton
+                            label={he ? "השהיה" : "Pause"}
+                            disabled={saving}
+                            onClick={() =>
+                              void action("recurring_pause", {
+                                id: read(row, "id"),
+                                expected_revision: Number(row.revision) || 0,
+                                reason: he
+                                  ? "השהיה לבקשת מנהל"
+                                  : "Paused by manager",
+                              })
+                            }
+                          />
+                        ) : null}
+                        {(read(row, "status") || read(row, "state")) !==
+                          "cancelled" && (
+                          <ActionButton
+                            label={he ? "ביטול" : "Cancel"}
+                            disabled={saving}
+                            kind="danger"
+                            onClick={() => {
+                              void confirm({
+                                title: he
+                                  ? "לבטל את החיוב המחזורי?"
+                                  : "Cancel this recurring schedule?",
+                                confirmLabel: he
+                                  ? "לבטל חיוב"
+                                  : "Cancel recurring",
+                                cancelLabel: he ? "השאר פעיל" : "Keep active",
+                                tone: "danger",
+                              }).then((proceed) => {
+                                if (proceed)
+                                  void action("recurring_cancel", {
+                                    id: read(row, "id"),
+                                    expected_revision:
+                                      Number(row.revision) || 0,
+                                    reason: he
+                                      ? "בוטל דרך הממשק"
+                                      : "Cancelled from management",
+                                  });
+                              });
+                            }}
+                          />
+                        )}
+                      </>
+                    )
+                  : undefined
+              }
             />
-            {rows.map((row) => (
-              <div className={styles.actionRow} key={read(row, "id")}>
-                {(read(row, "status") || read(row, "state")) === "active" ? (
-                  <ActionButton
-                    label={he ? "השהיה" : "Pause"}
-                    onClick={() =>
-                      void action("recurring_pause", {
-                        id: read(row, "id"),
-                        expected_revision: Number(row.revision) || 0,
-                        reason: he ? "השהיה לבקשת מנהל" : "Paused by manager",
-                      })
-                    }
-                  />
-                ) : (
-                  <ActionButton
-                    label={he ? "חידוש" : "Resume"}
-                    onClick={() =>
-                      void action("recurring_resume", {
-                        id: read(row, "id"),
-                        expected_revision: Number(row.revision) || 0,
-                      })
-                    }
-                  />
-                )}
-                <ActionButton
-                  label={he ? "ביטול" : "Cancel"}
-                  kind="danger"
-                  onClick={() => {
-                    void confirm({
-                      title: he
-                        ? "לבטל את החיוב המחזורי?"
-                        : "Cancel this recurring schedule?",
-                      confirmLabel: he ? "לבטל חיוב" : "Cancel recurring",
-                      cancelLabel: he ? "השאר פעיל" : "Keep active",
-                      tone: "danger",
-                    }).then((proceed) => {
-                      if (proceed)
-                        void action("recurring_cancel", {
-                          id: read(row, "id"),
-                          expected_revision: Number(row.revision) || 0,
-                          reason: he
-                            ? "בוטל דרך הממשק"
-                            : "Cancelled from management",
-                        });
-                    });
-                  }}
-                />
-              </div>
-            ))}
           </SectionCard>
           {access.allowed("manageRecurring") ? (
             <SectionCard
-              title={he ? "תיעוד הסכמה והגדרה" : "Record consent and schedule"}
+              icon={CalendarClock}
+              className={styles.operationForm}
+              title={he ? "תוכנית חדשה" : "New schedule"}
             >
               <div className={styles.grid3}>
                 <FormField label={he ? "שם תוכנית" : "Schedule name"} required>
@@ -597,6 +653,7 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
                     <input
                       {...p}
                       className={styles.fieldInput}
+                      ref={scheduleNameInput}
                       value={form.name}
                       onChange={(e) =>
                         setForm({ ...form, name: e.target.value })
@@ -641,7 +698,10 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
                         setForm({ ...form, interval: e.target.value })
                       }
                     >
-                      {[1, 2, 3, 6, 12].map((n) => (
+                      <option value="" disabled>
+                        {he ? "בחירת מחזור" : "Select interval"}
+                      </option>
+                      {scheduleIntervals.map((n) => (
                         <option key={n}>{n}</option>
                       ))}
                     </select>
@@ -682,13 +742,14 @@ export function RecurringWorkspace({ locale }: { locale: Locale }) {
                   : "Record a reference to consent obtained outside this screen. This workspace cannot initiate charges."}
               </p>
               <ActionButton
-                label={he ? "שמירת הגדרה" : "Save schedule"}
+                label={he ? "יצירת תוכנית" : "Create schedule"}
                 kind="primary"
                 disabled={
                   saving ||
                   createWriteUnknown ||
                   !form.name ||
                   !form.amount ||
+                  !form.interval ||
                   !form.next ||
                   !form.consent ||
                   !access.allowed("manageRecurring")

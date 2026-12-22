@@ -35,6 +35,19 @@ import { ReportChoices } from "../ui/reporting-workspace";
 import { StorefrontCategoryArtwork } from "./storefront-artwork-editor";
 import styles from "./categories-manager.module.css";
 
+// Leave room for ordering and four row actions at the table's minimum width.
+const categoryColumnWidths = [
+  "7%",
+  "11%",
+  "11%",
+  "11%",
+  "10%",
+  "7%",
+  "9%",
+  "14%",
+  "20%",
+];
+
 type CategoryRow = {
   id: string;
   slug: string;
@@ -311,7 +324,16 @@ export function CategoriesManager({
       errors.sort_order = copy.errorSlug[locale];
     }
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return;
+    if (Object.keys(errors).length > 0) {
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(
+            '.mgmt-editor-dialog [aria-invalid="true"]',
+          )
+          ?.focus(),
+      );
+      return;
+    }
 
     setSaving(true);
     setDialogError("");
@@ -618,17 +640,7 @@ export function CategoriesManager({
         />
         {storefrontArtwork}
         <TableSkeleton
-          columnWidths={[
-            "6%",
-            "12%",
-            "12%",
-            "13%",
-            "9%",
-            "6%",
-            "10%",
-            "14%",
-            "18%",
-          ]}
+          columnWidths={categoryColumnWidths}
           columns={[
             copy.colVisual[locale],
             copy.colNameHe[locale],
@@ -642,7 +654,7 @@ export function CategoriesManager({
           ]}
           rows={6}
           leadingImage
-          minWidth="80rem"
+          minWidth="61rem"
         />
       </div>
     );
@@ -697,6 +709,7 @@ export function CategoriesManager({
       ) : null}
 
       <CollectionSummary
+        kind="categories"
         items={[
           {
             label: he ? "נטענו במערכת" : "Loaded records",
@@ -721,214 +734,208 @@ export function CategoriesManager({
             : "Summary of loaded records. Search and visibility filters apply to this collection."
         }
       />
-      <ReportChoices
-        label={he ? "מצב תצוגה" : "Visibility filter"}
-        value={visibility}
-        onChange={setVisibility}
-        options={[
-          { value: "all", label: he ? "הכל" : "All records" },
-          { value: "active", label: he ? "פעילים" : "Active" },
-          { value: "inactive", label: he ? "לא פעילים" : "Inactive" },
-        ]}
-      />
-
-      <Toolbar
-        searchValue={search}
-        onSearchChange={setSearch}
-        searchPlaceholder={copy.searchPlaceholder[locale]}
-        searchLabel={copy.searchLabel[locale]}
-      />
-
-      <DataTable
-        columnWidths={[
-          "6%",
-          "12%",
-          "12%",
-          "13%",
-          "9%",
-          "6%",
-          "10%",
-          "14%",
-          "18%",
-        ]}
-        tableClassName="mgmt-categories-table"
-        caption={copy.tableCaption[locale]}
-        isEmpty={visible.length === 0}
-        emptyState={
-          <EmptyState
-            icon={<FolderTree size={20} />}
-            title={copy.emptyTitle[locale]}
-            description={copy.emptyDescription[locale]}
-            action={
-              <button
-                type="button"
-                className="miro-button miro-button-primary"
-                onClick={() => openCreate()}
-              >
-                <Plus size={16} aria-hidden="true" />
-                {copy.addCategory[locale]}
-              </button>
-            }
-            compact
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={search}
+          onSearchChange={setSearch}
+          searchPlaceholder={copy.searchPlaceholder[locale]}
+          searchLabel={copy.searchLabel[locale]}
+        >
+          <ReportChoices
+            label={he ? "מצב תצוגה" : "Visibility filter"}
+            value={visibility}
+            onChange={setVisibility}
+            options={[
+              { value: "all", label: he ? "הכל" : "All records" },
+              { value: "active", label: he ? "פעילים" : "Active" },
+              { value: "inactive", label: he ? "לא פעילים" : "Inactive" },
+            ]}
           />
-        }
-        minWidth="80rem"
-        head={
-          <tr>
-            <th scope="col">{copy.colVisual[locale]}</th>
-            <th scope="col">{copy.colNameHe[locale]}</th>
-            <th scope="col">{copy.colNameEn[locale]}</th>
-            <th scope="col">{copy.colSlug[locale]}</th>
-            <th scope="col">{copy.colParent[locale]}</th>
-            <th scope="col">{copy.colProducts[locale]}</th>
-            <th scope="col">{copy.colStatus[locale]}</th>
-            <th scope="col">{copy.colSort[locale]}</th>
-            <th scope="col">{copy.colActions[locale]}</th>
-          </tr>
-        }
-      >
-        {visible.map((row) => {
-          const Icon = FolderTree;
-          const children = categories.filter(
-            (category) => category.parent_id === row.id,
-          );
-          const siblings = categories.filter(
-            (category) => category.parent_id === row.parent_id,
-          );
-          const canDelete = row.product_count === 0 && children.length === 0;
-          return (
-            <tr
-              key={row.id}
-              className={row.parent_id ? styles.childRow : styles.rootRow}
-            >
-              <td>
-                <span className={styles.visualCell} aria-hidden="true">
-                  {row.icon_image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={row.icon_image_url}
-                      alt=""
-                      className={styles.visualThumb}
-                    />
-                  ) : (
-                    <Icon size={18} />
-                  )}
-                </span>
-              </td>
-              <td dir="auto">
-                <span className={styles.categoryName}>{row.name_he}</span>
-                <small className={styles.categoryLevel}>
-                  {row.parent_id
-                    ? copy.subcategory[locale]
-                    : copy.mainCategory[locale]}
-                  {!row.parent_id && children.length
-                    ? ` · ${children.length} ${copy.subcategories[locale]}`
-                    : ""}
-                </small>
-              </td>
-              <td dir="auto">
-                <span className={styles.categoryName}>{row.name_en}</span>
-              </td>
-              <td>
-                <OverflowText
-                  text={row.slug}
-                  dir="ltr"
-                  className={styles.slugValue}
-                />
-              </td>
-              <td dir="auto">{categoryName(row.parent_id)}</td>
-              <td>{row.product_count}</td>
-              <td>
-                <StatusBadge
-                  status={row.is_active ? "active" : "archived"}
-                  size="sm"
-                >
-                  {row.is_active
-                    ? copy.statusActive[locale]
-                    : copy.statusInactive[locale]}
-                </StatusBadge>
-              </td>
-              <td>
-                <span className={styles.sortCell}>
-                  <span className={styles.sortValue}>
-                    {siblings.findIndex((category) => category.id === row.id) +
-                      1}
-                  </span>
-                  <button
-                    type="button"
-                    className="mgmt-icon-action"
-                    disabled={reordering || siblings[0]?.id === row.id}
-                    title={copy.sortUp[locale]}
-                    onClick={() => void moveSort(row, -1)}
-                    aria-label={copy.sortUp[locale]}
-                  >
-                    <ChevronUp size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    className="mgmt-icon-action"
-                    disabled={reordering || siblings.at(-1)?.id === row.id}
-                    title={copy.sortDown[locale]}
-                    onClick={() => void moveSort(row, 1)}
-                    aria-label={copy.sortDown[locale]}
-                  >
-                    <ChevronDown size={14} aria-hidden="true" />
-                  </button>
-                </span>
-              </td>
-              <td>
-                <span className={styles.actionsCell}>
-                  {!row.parent_id ? (
-                    <IconAction
-                      label={`${copy.addSubcategory[locale]} · ${he ? row.name_he : row.name_en}`}
-                      onClick={() => openCreate(row.id)}
-                    >
-                      <Plus size={17} aria-hidden="true" />
-                    </IconAction>
-                  ) : null}
-                  <IconAction
-                    label={copy.edit[locale]}
-                    onClick={() => openEdit(row)}
-                  >
-                    <Pencil size={17} aria-hidden="true" />
-                  </IconAction>
-                  <ActivationSwitch
-                    active={row.is_active}
-                    label={`${row.is_active ? copy.statusActive[locale] : copy.statusInactive[locale]} · ${row.is_active ? copy.deactivate[locale] : copy.reactivate[locale]}`}
-                    disabled={activating || deactivating}
-                    onClick={() =>
-                      row.is_active
-                        ? setPendingDeactivate(row)
-                        : void setActive(row, true)
-                    }
-                  />
-                  <IconAction
-                    label={
-                      canDelete
-                        ? copy.delete[locale]
-                        : he
-                          ? "יש להעביר מוצרים ותת־קטגוריות לפני המחיקה"
-                          : "Reassign products and subcategories before deleting"
-                    }
-                    tone="danger"
-                    aria-disabled={!canDelete}
-                    onClick={() => {
-                      if (!canDelete) return;
-                      setPendingDelete(row);
-                      setDeleteConfirmText("");
-                    }}
-                  >
-                    <Trash2 size={17} aria-hidden="true" />
-                  </IconAction>
-                </span>
-              </td>
-            </tr>
-          );
-        })}
-      </DataTable>
+        </Toolbar>
 
+        <DataTable
+          columnWidths={categoryColumnWidths}
+          tableClassName="mgmt-categories-table"
+          captionHidden
+          caption={copy.tableCaption[locale]}
+          isEmpty={visible.length === 0}
+          emptyState={
+            <EmptyState
+              icon={<FolderTree size={20} />}
+              title={copy.emptyTitle[locale]}
+              description={copy.emptyDescription[locale]}
+              action={
+                <button
+                  type="button"
+                  className="miro-button miro-button-primary"
+                  onClick={() => openCreate()}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  {copy.addCategory[locale]}
+                </button>
+              }
+              compact
+            />
+          }
+          minWidth="61rem"
+          head={
+            <tr>
+              <th scope="col">{copy.colVisual[locale]}</th>
+              <th scope="col">{copy.colNameHe[locale]}</th>
+              <th scope="col">{copy.colNameEn[locale]}</th>
+              <th scope="col">{copy.colSlug[locale]}</th>
+              <th scope="col">{copy.colParent[locale]}</th>
+              <th scope="col">{copy.colProducts[locale]}</th>
+              <th scope="col">{copy.colStatus[locale]}</th>
+              <th scope="col">{copy.colSort[locale]}</th>
+              <th scope="col">{copy.colActions[locale]}</th>
+            </tr>
+          }
+        >
+          {visible.map((row) => {
+            const Icon = FolderTree;
+            const children = categories.filter(
+              (category) => category.parent_id === row.id,
+            );
+            const siblings = categories.filter(
+              (category) => category.parent_id === row.parent_id,
+            );
+            const canDelete = row.product_count === 0 && children.length === 0;
+            return (
+              <tr
+                key={row.id}
+                className={row.parent_id ? styles.childRow : styles.rootRow}
+              >
+                <td>
+                  <span className={styles.visualCell} aria-hidden="true">
+                    {row.icon_image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={row.icon_image_url}
+                        alt=""
+                        className={styles.visualThumb}
+                      />
+                    ) : (
+                      <Icon size={18} />
+                    )}
+                  </span>
+                </td>
+                <td dir="auto">
+                  <span className={styles.categoryName}>{row.name_he}</span>
+                  <small className={styles.categoryLevel}>
+                    {row.parent_id
+                      ? copy.subcategory[locale]
+                      : copy.mainCategory[locale]}
+                    {!row.parent_id && children.length
+                      ? ` · ${children.length} ${copy.subcategories[locale]}`
+                      : ""}
+                  </small>
+                </td>
+                <td dir="auto">
+                  <span className={styles.categoryName}>{row.name_en}</span>
+                </td>
+                <td>
+                  <OverflowText
+                    text={row.slug}
+                    dir="ltr"
+                    className={styles.slugValue}
+                  />
+                </td>
+                <td dir="auto">{categoryName(row.parent_id)}</td>
+                <td>{row.product_count}</td>
+                <td>
+                  <StatusBadge
+                    status={row.is_active ? "active" : "archived"}
+                    size="sm"
+                  >
+                    {row.is_active
+                      ? copy.statusActive[locale]
+                      : copy.statusInactive[locale]}
+                  </StatusBadge>
+                </td>
+                <td>
+                  <span className={styles.sortCell}>
+                    <span className={styles.sortValue}>
+                      {siblings.findIndex(
+                        (category) => category.id === row.id,
+                      ) + 1}
+                    </span>
+                    <button
+                      type="button"
+                      className="mgmt-icon-action"
+                      disabled={reordering || siblings[0]?.id === row.id}
+                      title={copy.sortUp[locale]}
+                      onClick={() => void moveSort(row, -1)}
+                      aria-label={copy.sortUp[locale]}
+                    >
+                      <ChevronUp size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="mgmt-icon-action"
+                      disabled={reordering || siblings.at(-1)?.id === row.id}
+                      title={copy.sortDown[locale]}
+                      onClick={() => void moveSort(row, 1)}
+                      aria-label={copy.sortDown[locale]}
+                    >
+                      <ChevronDown size={14} aria-hidden="true" />
+                    </button>
+                  </span>
+                </td>
+                <td>
+                  <span className={styles.actionsCell}>
+                    {!row.parent_id ? (
+                      <IconAction
+                        label={`${copy.addSubcategory[locale]} · ${he ? row.name_he : row.name_en}`}
+                        onClick={() => openCreate(row.id)}
+                      >
+                        <Plus size={17} aria-hidden="true" />
+                      </IconAction>
+                    ) : null}
+                    <IconAction
+                      label={copy.edit[locale]}
+                      onClick={() => openEdit(row)}
+                    >
+                      <Pencil size={17} aria-hidden="true" />
+                    </IconAction>
+                    <ActivationSwitch
+                      active={row.is_active}
+                      label={`${row.is_active ? copy.statusActive[locale] : copy.statusInactive[locale]} · ${row.is_active ? copy.deactivate[locale] : copy.reactivate[locale]}`}
+                      disabled={activating || deactivating}
+                      onClick={() =>
+                        row.is_active
+                          ? setPendingDeactivate(row)
+                          : void setActive(row, true)
+                      }
+                    />
+                    <IconAction
+                      label={
+                        canDelete
+                          ? copy.delete[locale]
+                          : he
+                            ? "יש להעביר מוצרים ותת־קטגוריות לפני המחיקה"
+                            : "Reassign products and subcategories before deleting"
+                      }
+                      tone="danger"
+                      aria-disabled={!canDelete}
+                      onClick={() => {
+                        if (!canDelete) return;
+                        setPendingDelete(row);
+                        setDeleteConfirmText("");
+                      }}
+                    >
+                      <Trash2 size={17} aria-hidden="true" />
+                    </IconAction>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      </div>
       {/* Create / edit dialog */}
       <Dialog
+        className="mgmt-editor-dialog"
         open={dialogOpen}
         onClose={requestCloseDialog}
         title={
@@ -1115,114 +1122,117 @@ export function CategoriesManager({
             </FormField>
           </div>
 
-          <FormField
-            id="category-icon"
-            label={copy.fieldIcon[locale]}
-            description={copy.fieldIconHint[locale]}
-            error={iconUploadError}
-          >
-            {(control) => (
-              <div className={styles.iconUploadActions}>
-                {/* Current icon preview */}
-                <div className={styles.iconPreviewWrapper} aria-hidden="true">
-                  {form.image_url.trim() ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={form.image_url}
-                      alt={copy.iconPreviewAlt[locale]}
-                      className={styles.iconPreview}
-                    />
-                  ) : (
-                    <span className={styles.noIcon}>{copy.noIcon[locale]}</span>
-                  )}
-                </div>
-
-                {/* Upload button */}
-                <input
-                  type="file"
-                  id="category-icon-upload"
-                  className={styles.iconUploadInput}
-                  accept="image/svg+xml,image/png,image/webp,image/jpeg,image/avif"
-                  onChange={handleFileSelect}
-                  disabled={saving || uploadingIcon}
-                  aria-describedby="category-icon-upload-hint"
-                />
-                <label
-                  htmlFor="category-icon-upload"
-                  className={styles.iconUploadLabel}
-                  aria-disabled={saving || uploadingIcon}
-                >
-                  <Upload size={14} aria-hidden="true" />
-                  {uploadingIcon
-                    ? copy.uploading[locale]
-                    : copy.uploadIcon[locale]}
-                </label>
-
-                {/* Remove icon button */}
-                {form.image_url.trim() && (
-                  <button
-                    type="button"
-                    className={styles.removeIconButton}
-                    onClick={handleIconRemove}
-                    disabled={saving || uploadingIcon}
-                  >
-                    <X size={14} aria-hidden="true" />
-                    {copy.removeIcon[locale]}
-                  </button>
-                )}
-
-                {/* Upload progress */}
-                {uploadingIcon && iconUploadProgress > 0 && (
-                  <div
-                    className={styles.uploadProgress}
-                    role="progressbar"
-                    aria-valuenow={iconUploadProgress}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label={copy.uploading[locale]}
-                  >
-                    <div className={styles.uploadProgressBar}>
-                      <div
-                        className={styles.uploadProgressFill}
-                        style={{ width: `${iconUploadProgress}%` }}
+          <div className={styles.imageFields}>
+            <FormField
+              id="category-icon"
+              label={copy.fieldIcon[locale]}
+              description={copy.fieldIconHint[locale]}
+              error={iconUploadError}
+            >
+              {(control) => (
+                <div className={styles.iconUploadActions}>
+                  {/* Current icon preview */}
+                  <div className={styles.iconPreviewWrapper} aria-hidden="true">
+                    {form.image_url.trim() ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={form.image_url}
+                        alt={copy.iconPreviewAlt[locale]}
+                        className={styles.iconPreview}
                       />
-                    </div>
-                    <span>{iconUploadProgress}%</span>
+                    ) : (
+                      <span className={styles.noIcon}>
+                        {copy.noIcon[locale]}
+                      </span>
+                    )}
                   </div>
-                )}
 
-                {/* Hidden input to sync with form state */}
+                  {/* Upload button */}
+                  <input
+                    type="file"
+                    id="category-icon-upload"
+                    className={styles.iconUploadInput}
+                    accept="image/svg+xml,image/png,image/webp,image/jpeg,image/avif"
+                    onChange={handleFileSelect}
+                    disabled={saving || uploadingIcon}
+                    aria-describedby="category-icon-upload-hint"
+                  />
+                  <label
+                    htmlFor="category-icon-upload"
+                    className={styles.iconUploadLabel}
+                    aria-disabled={saving || uploadingIcon}
+                  >
+                    <Upload size={14} aria-hidden="true" />
+                    {uploadingIcon
+                      ? copy.uploading[locale]
+                      : copy.uploadIcon[locale]}
+                  </label>
+
+                  {/* Remove icon button */}
+                  {form.image_url.trim() && (
+                    <button
+                      type="button"
+                      className={styles.removeIconButton}
+                      onClick={handleIconRemove}
+                      disabled={saving || uploadingIcon}
+                    >
+                      <X size={14} aria-hidden="true" />
+                      {copy.removeIcon[locale]}
+                    </button>
+                  )}
+
+                  {/* Upload progress */}
+                  {uploadingIcon && iconUploadProgress > 0 && (
+                    <div
+                      className={styles.uploadProgress}
+                      role="progressbar"
+                      aria-valuenow={iconUploadProgress}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-label={copy.uploading[locale]}
+                    >
+                      <div className={styles.uploadProgressBar}>
+                        <div
+                          className={styles.uploadProgressFill}
+                          style={{ width: `${iconUploadProgress}%` }}
+                        />
+                      </div>
+                      <span>{iconUploadProgress}%</span>
+                    </div>
+                  )}
+
+                  {/* Hidden input to sync with form state */}
+                  <input
+                    {...control}
+                    type="hidden"
+                    value={form.image_url}
+                    onChange={(e) => setField("image_url", e.target.value)}
+                  />
+                </div>
+              )}
+            </FormField>
+
+            {/* External URL field */}
+            <FormField
+              id="category-image-url"
+              label={copy.fieldImageUrl[locale]}
+              error={fieldErrors.image_url}
+              description={copy.fieldImageUrlHint[locale]}
+            >
+              {(control) => (
                 <input
                   {...control}
-                  type="hidden"
+                  type="url"
+                  className="miro-input"
+                  dir="ltr"
                   value={form.image_url}
+                  maxLength={2000}
                   onChange={(e) => setField("image_url", e.target.value)}
+                  disabled={saving}
                 />
-              </div>
-            )}
-          </FormField>
-
-          {/* External URL field */}
-          <FormField
-            id="category-image-url"
-            label={copy.fieldImageUrl[locale]}
-            error={fieldErrors.image_url}
-            description={copy.fieldImageUrlHint[locale]}
-          >
-            {(control) => (
-              <input
-                {...control}
-                type="url"
-                className="miro-input"
-                dir="ltr"
-                value={form.image_url}
-                maxLength={2000}
-                onChange={(e) => setField("image_url", e.target.value)}
-                disabled={saving}
-              />
-            )}
-          </FormField>
-
+              )}
+            </FormField>
+          </div>
           <label className={styles.checkboxRow} htmlFor="category-is-active">
             <input
               id="category-is-active"

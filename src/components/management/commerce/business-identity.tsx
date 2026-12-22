@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   Building2,
+  BadgeCheck,
   ContactRound,
   ExternalLink,
   FileText,
@@ -276,25 +277,29 @@ export function BusinessIdentity({
       >
         <div className={styles.identity}>
           <div className={styles.fields}>
-            <div className={styles.pair}>
+            <div className={styles.company}>
+              <h3 className={styles.groupTitle}>
+                <BadgeCheck aria-hidden size={18} />
+                {he ? "פרטי רישום" : "Registration details"}
+              </h3>
               {field("legal_name")}
               {field("trade_name")}
-            </div>
-            <div className={styles.triple}>
               {field("entity_kind")}
-              {field("registration_number")}
-              {field("vat_number")}
+              <div className={styles.pair}>
+                {field("registration_number")}
+                {field("vat_number")}
+              </div>
             </div>
-            <h3 className={styles.groupTitle}>
-              <ContactRound aria-hidden size={18} />
-              {he ? "כתובת ופרטי קשר" : "Address and contact"}
-            </h3>
-            <div className={styles.address}>
+            <div className={styles.company}>
+              <h3 className={styles.groupTitle}>
+                <ContactRound aria-hidden size={18} />
+                {he ? "כתובת ופרטי קשר" : "Address and contact"}
+              </h3>
               {field("street")}
-              {field("city")}
-              {field("postal_code")}
-            </div>
-            <div className={styles.pair}>
+              <div className={styles.pair}>
+                {field("city")}
+                {field("postal_code")}
+              </div>
               {field("phone")}
               {field("email")}
             </div>

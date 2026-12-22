@@ -1,5 +1,8 @@
 "use client";
 
+import { useAnimationSettings } from "@/components/motion/animation-provider";
+import { searchCoverage } from "@/lib/report-insights";
+import layout from "./dashboard-layout.module.css";
 import { useMemo, useState } from "react";
 import { AnalyticsInsights } from "./analytics-insights";
 import {
@@ -152,6 +155,7 @@ function RankingCard({
 export function AnalyticsDashboard({ locale }: { locale: Locale }) {
   const he = locale === "he";
 
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const [range, setRange] = useState<DateRangeValue>(() => ({
     preset: "last7",
     ...resolveDateRange("last7"),
@@ -183,10 +187,9 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
     null;
 
   const totals = data?.totals ?? null;
-  const zeroResultRate =
-    totals && totals.searches > 0
-      ? totals.noResultSearches / totals.searches
-      : 0;
+  const zeroResultRate = totals
+    ? searchCoverage(totals.searches, totals.noResultSearches).noResultRate
+    : null;
   const viewToEnquiryRate =
     totals && totals.views > 0 ? totals.productInquiries / totals.views : 0;
   const filteredProducts = (data?.perProduct ?? [])
@@ -245,19 +248,17 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
   ];
   return (
     <section
-      className={`${styles.root} ${report.workspace} insight-report-workspace`}
+      className={`${styles.root} ${report.workspace} ${layout.dashboard} insight-report-workspace`}
       aria-busy={initialLoading}
     >
       <ReportingHeader
         locale={locale}
         section="analytics"
-        title={
-          he ? "מהעניין באתר לפנייה הבאה" : "From interest to your next enquiry"
-        }
+        title={t(locale, analyticsCopy.title)}
         subtitle={
           he
-            ? "הבן מה הלקוחות מחפשים, אילו מוצרים מעניינים אותם ואיך הם יוצרים קשר."
-            : "Understand what customers search for, which products draw attention, and how they get in touch."
+            ? "פעילות באתר, חיפושים ופניות."
+            : "Website activity, product searches and enquiries."
         }
         actions={
           <>
@@ -322,21 +323,22 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
           ]}
         />
       </div>
-      <p className={report.muted}>
-        {he
-          ? "הסינון לפי ערוץ מכירות חל על מדדי מכירות מבוססי הזמנות; מדדי מעורבות הם פעילות אתר ולא מושפעים מהסינון."
-          : "Channel filter applies to order-based sales metrics; engagement metrics are website activity and are not filtered"}
-      </p>
-      <p className={styles.note} role="status">
-        {initialLoading
-          ? he
-            ? "מעדכן נתונים…"
-            : "Updating insights…"
-          : data
-            ? `${rangeLabel} · ${he ? "עודכן" : "Updated"} ${new Date(data.range.generatedAt).toLocaleTimeString(he ? "he-IL" : "en-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" })}`
-            : ""}
-      </p>
-
+      <div className={styles.scope}>
+        <p className={report.muted}>
+          {he
+            ? "סינון ערוץ חל רק על מכירות. נתוני הפעילות כוללים את כל האתר."
+            : "The channel filter applies only to sales. Activity covers the entire website."}
+        </p>
+        <p className={styles.note} role="status">
+          {initialLoading
+            ? he
+              ? "מעדכן נתונים…"
+              : "Updating insights…"
+            : data
+              ? `${rangeLabel} · ${he ? "עודכן" : "Updated"} ${new Date(data.range.generatedAt).toLocaleTimeString(he ? "he-IL" : "en-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit" })}`
+              : ""}
+        </p>
+      </div>
       {refreshError && !data ? (
         <ErrorState
           title={t(locale, analyticsCopy.loadFailedTitle)}
@@ -357,7 +359,7 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
       ) : data ? (
         <>
           <div
-            className={`${styles.headerGrid} motion-content-reveal`}
+            className={`${styles.headerGrid} ${layout.strip} motion-content-reveal`}
             aria-label={t(locale, analyticsCopy.title)}
             aria-busy={!totals}
           >
@@ -371,7 +373,9 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
               icon={<BarChart2 size={18} />}
               label={t(locale, analyticsCopy.metricImpressions)}
               value={totals ? formatCount(totals.impressions, locale) : "—"}
-              footer={t(locale, analyticsCopy.impressionsNote)}
+              footer={
+                enhanced ? undefined : t(locale, analyticsCopy.impressionsNote)
+              }
             />
             <MetricCard
               icon={<Users size={18} />}
@@ -380,7 +384,9 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
               footer={
                 data?.partial.uniqueViewersCapped
                   ? t(locale, analyticsCopy.uniqueViewersCapped)
-                  : t(locale, analyticsCopy.uniqueSessionsNote)
+                  : enhanced
+                    ? undefined
+                    : t(locale, analyticsCopy.uniqueSessionsNote)
               }
             />
             <MetricCard
@@ -388,173 +394,141 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
               label={t(locale, analyticsCopy.metricSearches)}
               value={totals ? formatCount(totals.searches, locale) : "—"}
               footer={
-                totals
-                  ? `${formatCount(totals.noResultSearches, locale)} ${t(locale, analyticsCopy.zeroResultNote)} (${formatPercent(zeroResultRate, locale)})`
+                totals && !enhanced
+                  ? `${formatCount(totals.noResultSearches, locale)} ${t(locale, analyticsCopy.zeroResultNote)} (${zeroResultRate == null ? "—" : formatPercent(zeroResultRate, locale)})`
                   : undefined
               }
             />
-            <MetricCard
-              icon={<MousePointerClick size={18} />}
-              label={t(locale, analyticsCopy.metricContactClicks)}
-              value={
-                totals ? formatCount(totals.contactClicks.total, locale) : "—"
-              }
-              footer={
-                totals ? (
-                  <ul className={styles.breakdown}>
-                    <li>
-                      {t(locale, analyticsCopy.clickCall)}:{" "}
-                      {formatCount(totals.contactClicks.phone, locale)}
-                    </li>
-                    <li>
-                      {t(locale, analyticsCopy.clickWhatsapp)}:{" "}
-                      {formatCount(totals.contactClicks.whatsapp, locale)}
-                    </li>
-                    <li>
-                      {t(locale, analyticsCopy.clickEnquiry)}:{" "}
-                      {formatCount(totals.contactClicks.contact, locale)}
-                    </li>
-                  </ul>
-                ) : undefined
-              }
-            />
-            <MetricCard
-              icon={<MessageSquare size={18} />}
-              label={t(locale, analyticsCopy.metricEnquiriesSubmitted)}
-              value={
-                totals ? formatCount(totals.enquiriesSubmitted, locale) : "—"
-              }
-              footer={t(locale, analyticsCopy.enquiriesSubmittedNote)}
-            />
-            <MetricCard
-              tone="success"
-              icon={<TrendingUp size={18} />}
-              label={t(locale, analyticsCopy.metricConversion)}
-              value={
-                totals
-                  ? totals.views > 0
-                    ? formatPercent(viewToEnquiryRate, locale)
-                    : "—"
-                  : "—"
-              }
-              footer={
-                totals
-                  ? `${formatCount(totals.productInquiries, locale)} ${t(locale, analyticsCopy.enquiryClickCount)} · ${t(locale, analyticsCopy.conversionNote)}`
-                  : undefined
-              }
-            />
-            <MetricCard
-              icon={<Eye size={18} />}
-              label={
-                he ? "מוצרים בקבוצה המובילה" : "Products in the leading cohort"
-              }
-              value={
-                data
-                  ? formatCount(
-                      data.perProduct.filter((product) => product.views > 0)
-                        .length,
-                      locale,
-                    )
-                  : "—"
-              }
-              footer={
-                he
-                  ? "עד עשרת המוצרים המובילים שהוחזרו, ולא כל הקטלוג"
-                  : "Up to ten returned leading products, rather than the complete catalog"
-              }
-            />
-            {/* Sales by channel comparison card */}
-            {channel === "all" && data?.salesByChannel ? (
-              <MetricCard
-                tone="accent"
-                icon={<BarChart2 size={18} />}
-                label={he ? "מכירות לפי ערוץ" : "Sales by channel"}
-                value={he ? "השוואה" : "Comparison"}
-                footer={
-                  <>
-                    <div className={styles.flex}>
-                      <div>
-                        <span>{he ? "קופה" : "POS"}</span>:&#160;
-                        <span dir="ltr">
-                          {formatCount(
-                            data.salesByChannel.pos.orders_count,
-                            locale,
-                          )}{" "}
-                          הזמנות
-                        </span>
-                      </div>
-                      <div>
-                        <span>{he ? "אתר" : "Website"}</span>:&#160;
-                        <span dir="ltr">
-                          {formatCount(
-                            data.salesByChannel.website.orders_count,
-                            locale,
-                          )}{" "}
-                          הזמנות
-                        </span>
-                      </div>
-                    </div>
-                    <div className={styles.flex}>
-                      <div>
-                        <span>{he ? "הכנסה גולמית" : "Gross revenue"}</span>
-                        :&#160;
-                        <span dir="ltr">
-                          {formatCurrency(
-                            data.salesByChannel.pos.gross_total,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                      <div>
-                        <span>{he ? "הכנסה גולמית" : "Gross revenue"}</span>
-                        :&#160;
-                        <span dir="ltr">
-                          {formatCurrency(
-                            data.salesByChannel.website.gross_total,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                    <div className={styles.flex}>
-                      <div>
-                        <span>{he ? "הכנסה נטו" : "Net revenue"}</span>:&#160;
-                        <span dir="ltr">
-                          {formatCurrency(
-                            data.salesByChannel.pos.net_total,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                      <div>
-                        <span>{he ? "הכנסה נטו" : "Net revenue"}</span>:&#160;
-                        <span dir="ltr">
-                          {formatCurrency(
-                            data.salesByChannel.website.net_total,
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                    </div>
-                  </>
-                }
-              />
-            ) : null}
+            {!enhanced && (
+              <>
+                <MetricCard
+                  icon={<MousePointerClick size={18} />}
+                  label={t(locale, analyticsCopy.metricContactClicks)}
+                  value={
+                    totals
+                      ? formatCount(totals.contactClicks.total, locale)
+                      : "—"
+                  }
+                  footer={
+                    totals ? (
+                      <ul className={styles.breakdown}>
+                        <li>
+                          {t(locale, analyticsCopy.clickCall)}:{" "}
+                          {formatCount(totals.contactClicks.phone, locale)}
+                        </li>
+                        <li>
+                          {t(locale, analyticsCopy.clickWhatsapp)}:{" "}
+                          {formatCount(totals.contactClicks.whatsapp, locale)}
+                        </li>
+                        <li>
+                          {t(locale, analyticsCopy.clickEnquiry)}:{" "}
+                          {formatCount(totals.contactClicks.contact, locale)}
+                        </li>
+                      </ul>
+                    ) : undefined
+                  }
+                />
+                <MetricCard
+                  icon={<MessageSquare size={18} />}
+                  label={t(locale, analyticsCopy.metricEnquiriesSubmitted)}
+                  value={
+                    totals
+                      ? formatCount(totals.enquiriesSubmitted, locale)
+                      : "—"
+                  }
+                  footer={t(locale, analyticsCopy.enquiriesSubmittedNote)}
+                />
+                <MetricCard
+                  tone="success"
+                  icon={<TrendingUp size={18} />}
+                  label={t(locale, analyticsCopy.metricConversion)}
+                  value={
+                    totals
+                      ? totals.views > 0
+                        ? formatPercent(viewToEnquiryRate, locale)
+                        : "—"
+                      : "—"
+                  }
+                  footer={
+                    totals
+                      ? `${formatCount(totals.productInquiries, locale)} ${t(locale, analyticsCopy.enquiryClickCount)} · ${t(locale, analyticsCopy.conversionNote)}`
+                      : undefined
+                  }
+                />
+                <MetricCard
+                  icon={<Eye size={18} />}
+                  label={
+                    he
+                      ? "מוצרים בקבוצה המובילה"
+                      : "Products in the leading cohort"
+                  }
+                  value={
+                    data
+                      ? formatCount(
+                          data.perProduct.filter((product) => product.views > 0)
+                            .length,
+                          locale,
+                        )
+                      : "—"
+                  }
+                  footer={
+                    he
+                      ? "עד עשרת המוצרים המובילים שהוחזרו, ולא כל הקטלוג"
+                      : "Up to ten returned leading products, rather than the complete catalog"
+                  }
+                />
+              </>
+            )}
           </div>
 
           {view === "overview" ? (
             <>
-              <AnalyticsInsights data={data} locale={locale} />
-              <section className={styles.insightsGrid}>
+              {!enhanced && <AnalyticsInsights data={data} locale={locale} />}
+              <section
+                className={`${styles.insightsGrid} ${dailyActivity.length ? styles.withChart : ""}`}
+              >
                 <div className={`${styles.cardField} ${styles.activityCard}`}>
-                  <div>
+                  <div className={layout.chartChoices}>
                     <h2 className={styles.sectionTitle}>
                       <Activity size={18} aria-hidden="true" />
                       {t(locale, analyticsCopy.activityTitle)}
                     </h2>
-                    <p className={styles.note}>
-                      {t(locale, analyticsCopy.activityDescription)}
-                    </p>
+                    {dailyActivity.length > 0 && (
+                      <div className={layout.chartChoices}>
+                        <ReportChoices
+                          label={he ? "פעילות בתרשים" : "Chart activity"}
+                          value={activityMetric}
+                          onChange={setActivityMetric}
+                          options={[
+                            {
+                              value: "all",
+                              label: he ? "כל האירועים" : "All events",
+                            },
+                            {
+                              value: "product_view",
+                              label: he ? "צפיות" : "Views",
+                            },
+                            {
+                              value: "product_impression",
+                              label: he ? "חשיפות" : "Impressions",
+                            },
+                            {
+                              value: "product_search",
+                              label: he ? "חיפושים" : "Searches",
+                            },
+                          ]}
+                        />
+                        <ReportChoices
+                          label={he ? "סוג התרשים" : "Chart style"}
+                          value={chartType}
+                          onChange={setChartType}
+                          options={[
+                            { value: "line", label: he ? "קווים" : "Lines" },
+                            { value: "bar", label: he ? "עמודות" : "Bars" },
+                          ]}
+                        />
+                      </div>
+                    )}
                   </div>
                   {dailyActivity.length > 0 ? (
                     <>
@@ -592,46 +566,27 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                           </strong>
                         </div>
                       </div>
-                      <div className={report.panelHeader}>
-                        <ReportChoices
-                          label={he ? "פעילות בתרשים" : "Chart activity"}
-                          value={activityMetric}
-                          onChange={setActivityMetric}
-                          options={[
-                            {
-                              value: "all",
-                              label: he ? "כל האירועים" : "All events",
-                            },
-                            {
-                              value: "product_view",
-                              label: he ? "צפיות" : "Views",
-                            },
-                            {
-                              value: "product_impression",
-                              label: he ? "חשיפות" : "Impressions",
-                            },
-                            {
-                              value: "product_search",
-                              label: he ? "חיפושים" : "Searches",
-                            },
-                          ]}
-                        />
-                        <ReportChoices
-                          label={he ? "סוג התרשים" : "Chart style"}
-                          value={chartType}
-                          onChange={setChartType}
-                          options={[
-                            { value: "line", label: he ? "קווים" : "Lines" },
-                            { value: "bar", label: he ? "עמודות" : "Bars" },
-                          ]}
-                        />
-                      </div>
                       <ActivityChart
                         kind={chartType}
                         days={dailyActivity.map((point) => point.day)}
                         series={[
                           {
-                            label: t(locale, analyticsCopy.events),
+                            label:
+                              activityMetric === "product_view"
+                                ? he
+                                  ? "צפיות"
+                                  : "Views"
+                                : activityMetric === "product_search"
+                                  ? he
+                                    ? "חיפושים"
+                                    : "Searches"
+                                  : activityMetric === "product_impression"
+                                    ? he
+                                      ? "חשיפות"
+                                      : "Impressions"
+                                    : he
+                                      ? "כל האירועים"
+                                      : "All events",
                             values: dailyActivity.map((point) => point.events),
                             tone: "cyan",
                           },
@@ -640,8 +595,8 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                         unit={he ? "מספר אירועים" : "Event count"}
                         note={
                           he
-                            ? "סיכומים יומיים לפי UTC. אין כאן פירוט לפי שעה; ימים ללא אירועים אינם מוצגים."
-                            : "Daily totals in UTC. Hourly detail is not available here; days without recorded events are omitted."
+                            ? "סיכומים יומיים לפי UTC. ימים ללא אירועים שנמדדו אינם מוצגים."
+                            : "UTC daily totals. Days with no recorded events are omitted."
                         }
                       />
                     </>
@@ -657,7 +612,7 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                   description={
                     he
                       ? "חמש שאילתות החיפוש המובילות לפי אירועי חיפוש שנמדדו בטווח שנבחר."
-                      : "Five leading queries by recorded search events in the selected range."
+                      : "Up to five queries ranked by recorded searches."
                   }
                   emptyLabel={t(locale, analyticsCopy.noRankingData)}
                   items={topSearches.map((item) => ({
@@ -672,7 +627,7 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                   description={
                     he
                       ? "חמש הקטגוריות המובילות לפי אירועי צפייה בעמוד קטגוריה, ולא צפיות בפרטי מוצר."
-                      : "Five leading categories by category page view events, separate from product detail views."
+                      : "Up to five categories ranked by category page views."
                   }
                   emptyLabel={t(locale, analyticsCopy.noRankingData)}
                   items={topCategories.map((item, index) => ({
@@ -686,52 +641,100 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                   locale={locale}
                 />
               </section>
-              <section className={report.panel}>
-                <div className={report.panelHeader}>
-                  <h2>{he ? "ערוצי יצירת קשר" : "How customers reach you"}</h2>
-                  <Link
-                    href={`/${locale}/admin/requests`}
-                    className="mgmt-button mgmt-button--secondary"
-                  >
-                    {he ? "פתיחת הפניות" : "Open requests"}
-                    <ArrowUpRight size={16} aria-hidden="true" />
-                  </Link>
-                </div>
-                <dl className={report.ledger}>
-                  {(
-                    [
-                      [
-                        he ? "טלפון" : "Phone clicks",
-                        totals?.contactClicks.phone,
-                      ],
-                      [
-                        he ? "וואטסאפ" : "WhatsApp clicks",
-                        totals?.contactClicks.whatsapp,
-                      ],
-                      [
-                        he ? "טופס יצירת קשר" : "Contact form clicks",
-                        totals?.contactClicks.contact,
-                      ],
-                      [
-                        he ? "פניות שנשלחו" : "Submitted requests",
-                        totals?.enquiriesSubmitted,
-                      ],
-                    ] as const
-                  ).map(([label, count]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
+              {enhanced ? (
+                <>
+                  <dl className={layout.facts}>
+                    <div>
+                      <dt>{t(locale, analyticsCopy.metricContactClicks)}</dt>
                       <dd>
-                        {count === undefined ? "—" : formatCount(count, locale)}
+                        {formatCount(data.totals.contactClicks.total, locale)}
                       </dd>
                     </div>
-                  ))}
-                </dl>
-                <p className={report.muted}>
-                  {he
-                    ? "לחיצות אינן פניות שנשלחו. המדדים מציגים פעילות, ולא משפך של לקוחות ייחודיים."
-                    : "Clicks and submitted requests are separate measures of activity, rather than a funnel of unique customers."}
-                </p>
-              </section>
+                    <div>
+                      <dt>
+                        {t(locale, analyticsCopy.metricEnquiriesSubmitted)}
+                      </dt>
+                      <dd>
+                        {formatCount(data.totals.enquiriesSubmitted, locale)}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t(locale, analyticsCopy.metricConversion)}</dt>
+                      <dd>
+                        {data.totals.views > 0
+                          ? formatPercent(viewToEnquiryRate, locale)
+                          : "—"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>
+                        {he
+                          ? "מוצרים עם צפיות בעשירייה המובילה"
+                          : "Top ten products with views"}
+                      </dt>
+                      <dd>
+                        {formatCount(
+                          data.perProduct.filter((product) => product.views > 0)
+                            .length,
+                          locale,
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <AnalyticsInsights data={data} locale={locale} />
+                </>
+              ) : (
+                <section className={report.panel}>
+                  <div className={report.panelHeader}>
+                    <h2>
+                      {he ? "ערוצי יצירת קשר" : "How customers reach you"}
+                    </h2>
+                    <Link
+                      href={`/${locale}/admin/requests`}
+                      className="mgmt-button mgmt-button--secondary"
+                    >
+                      {he ? "פתיחת הפניות" : "Open requests"}
+                      <ArrowUpRight size={16} aria-hidden="true" />
+                    </Link>
+                  </div>
+                  <dl className={report.ledger}>
+                    {(
+                      [
+                        [
+                          he ? "טלפון" : "Phone clicks",
+                          totals?.contactClicks.phone,
+                        ],
+                        [
+                          he ? "וואטסאפ" : "WhatsApp clicks",
+                          totals?.contactClicks.whatsapp,
+                        ],
+                        [
+                          he ? "טופס יצירת קשר" : "Contact form clicks",
+                          totals?.contactClicks.contact,
+                        ],
+                        [
+                          he ? "פניות שנשלחו" : "Submitted requests",
+                          totals?.enquiriesSubmitted,
+                        ],
+                      ] as const
+                    ).map(([label, count]) => (
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>
+                          {count === undefined
+                            ? "—"
+                            : formatCount(count, locale)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className={report.muted}>
+                    {he
+                      ? "לחיצות אינן פניות שנשלחו. המדדים מציגים פעילות, ולא משפך של לקוחות ייחודיים."
+                      : "Clicks and submitted requests are separate measures of activity, rather than a funnel of unique customers."}
+                  </p>
+                </section>
+              )}
             </>
           ) : (
             <div className={styles.cardField}>
@@ -907,6 +910,60 @@ export function AnalyticsDashboard({ locale }: { locale: Locale }) {
                 })}
               </DataTable>
             </div>
+          )}
+          {data.channel === "all" && data.salesByChannel && (
+            <section className={styles.cardField}>
+              <h2 className={styles.sectionTitle}>
+                {he ? "מכירות לפי ערוץ" : "Sales by channel"}
+              </h2>
+              <DataTable
+                minWidth="34rem"
+                caption={
+                  he ? "השוואת מכירות לפי ערוץ" : "Sales channel comparison"
+                }
+                captionHidden
+                head={
+                  <tr>
+                    <th scope="col">{he ? "ערוץ" : "Channel"}</th>
+                    <th scope="col">{he ? "הזמנות" : "Orders"}</th>
+                    <th scope="col">{he ? "הכנסה גולמית" : "Gross revenue"}</th>
+                    <th scope="col">{he ? "הכנסה נטו" : "Net revenue"}</th>
+                  </tr>
+                }
+              >
+                {(["pos", "website"] as const).map((key) => {
+                  const figures = data.salesByChannel?.[key];
+                  return (
+                    <tr key={key}>
+                      <th scope="row">
+                        {key === "pos"
+                          ? he
+                            ? "קופה"
+                            : "POS"
+                          : he
+                            ? "אתר"
+                            : "Website"}
+                      </th>
+                      <td>
+                        {figures
+                          ? formatCount(figures.orders_count, locale)
+                          : "—"}
+                      </td>
+                      <td dir="ltr">
+                        {figures
+                          ? formatCurrency(figures.gross_total, locale)
+                          : "—"}
+                      </td>
+                      <td dir="ltr">
+                        {figures
+                          ? formatCurrency(figures.net_total, locale)
+                          : "—"}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DataTable>
+            </section>
           )}
         </>
       ) : null}

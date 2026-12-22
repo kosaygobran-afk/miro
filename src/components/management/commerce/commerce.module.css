@@ -41,7 +41,7 @@
 
 :global(:root[data-appearance-version="2"]) {
   .page {
-    gap: 1.5rem;
+    gap: var(--mgmt-stack-gap);
   }
   .sectionNav {
     gap: 0.5rem;
@@ -173,7 +173,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 1rem;
+  padding: var(--mgmt-panel-padding);
+  gap: var(--mgmt-stack-gap);
 }
 :global(html[data-appearance-version="2"])
   .card
@@ -484,4 +485,297 @@
   margin-block: 0.25rem 0;
   line-height: 1.6;
   font-size: 0.9rem;
+}
+
+/* The ledger, editor and receipts share one workspace measure. */
+.documents,
+.draftGrid,
+.filters,
+.previewNotes {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.cardHeader h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1.4;
+}
+.cardHeader h2 > svg,
+.empty svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.cardHeader > div:first-child {
+  min-inline-size: 0;
+}
+.cardHeader p {
+  margin-block-start: 0.25rem;
+  max-width: 90ch;
+}
+.empty {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: clamp(0.9rem, 2vw, 1.4rem) 0.65rem;
+  border: 1px dashed var(--border-subtle);
+  border-radius: 0.7rem;
+  background: color-mix(in srgb, var(--surface-muted) 38%, transparent);
+  font-size: 0.9rem;
+  color: var(--muted-foreground);
+}
+.recordActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.recordActions > button + button {
+  margin-inline-start: 0;
+}
+.card tr[data-selected] td {
+  background-color: color-mix(in srgb, var(--miro-gold) 9%, var(--surface));
+}
+.previewNotes {
+  gap: 0.4rem;
+  padding-block-start: 0.75rem;
+  border-block-start: 1px solid var(--border-subtle);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.previewNotes svg {
+  display: inline;
+  vertical-align: text-bottom;
+}
+.previewNotes a {
+  color: var(--accent-text);
+  text-underline-offset: 0.15rem;
+  text-decoration: underline;
+}
+.draftTitle {
+  scroll-margin-block-start: 1rem;
+}
+.draftTitle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 0.3rem;
+}
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: 0.7rem;
+}
+.filters > .toolbarField {
+  min-width: 0;
+}
+.draftGrid > *,
+.reportSummary > *,
+.documents > * {
+  min-inline-size: 0;
+}
+.reportSummary {
+  display: grid;
+  gap: 1rem;
+}
+:global(html[data-appearance-version="2"]) {
+  .page {
+    container: commerce / inline-size;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page .card {
+    border-radius: 0.95rem;
+    gap: 1rem;
+  }
+  .page :is(.fieldInput, .fieldSelect, .fieldTextarea) {
+    border-radius: 0.65rem;
+    font-size: 0.94rem;
+    background: var(--background);
+  }
+  .cardHeader {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 0.65rem;
+  }
+  .cardHeader h2 {
+    font-size: 1.125rem;
+  }
+  .cardHeader p {
+    font-size: 0.875rem;
+  }
+  .operations {
+    align-items: start;
+  }
+  .operationForm .grid3 {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  .draftGrid :global(.mgmt-form-section),
+  .operationForm :global(.mgmt-form-section) {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+    padding: 0;
+  }
+  .draftGrid :global(.mgmt-form-section__header),
+  .operationForm :global(.mgmt-form-section__header) {
+    padding: 0.5rem 0;
+    background: transparent;
+    border: 0;
+  }
+  .draftGrid :global(.mgmt-form-section__body),
+  .operationForm :global(.mgmt-form-section__body) {
+    padding: 0.3rem 0 0;
+  }
+  .draftGrid .fieldset {
+    gap: 0.75rem;
+    align-content: start;
+  }
+  .draftGrid .fieldset :global(.mgmt-form-section) {
+    border-block-start: 1px solid var(--border-subtle);
+  }
+  .draftGrid > :global(.mgmt-form-section) {
+    border-radius: 0.75rem;
+    padding: 0.65rem 1rem 1rem;
+    background: var(--surface-muted);
+    align-self: start;
+  }
+  .draftGrid output {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .expenseDraft .actionRow {
+    border-block-start: 1px solid var(--border-subtle);
+    padding-block-start: 0.9rem;
+  }
+  .helpText {
+    line-height: 1.5;
+    font-size: 0.85rem;
+    padding: 0.75rem 0.9rem;
+    border-inline-start-width: 2px;
+    border-radius: 0.4rem;
+  }
+  .reportSummary .reportGroup {
+    border-block-start: 1px solid var(--border-subtle);
+    padding-block-start: 0.85rem;
+    align-content: start;
+  }
+  .reportSummary .reportGroup h3 {
+    color: var(--accent-text);
+  }
+  .reportSummary .metricRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+  .reportSummary .metric {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    column-gap: 0.6rem;
+    background: none;
+    padding: 0;
+    border: none;
+  }
+  .reportSummary .metric dd {
+    margin: 0;
+  }
+  .reportSummary .metricValue {
+    font-size: 1.04rem;
+  }
+  .reportSummary .metric[data-wide] {
+    display: block;
+  }
+  .reportSummary .metricLabel {
+    font-size: 0.875rem;
+  }
+  .reportSummary .reportGroup[data-wide] .metricRow {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+    gap: 0.65rem 1rem;
+  }
+  .reportSummary .reportGroup[data-wide] .metric {
+    display: grid;
+    justify-content: start;
+  }
+}
+
+@container commerce (min-width: 40rem) {
+  .filters {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .filters button {
+    grid-column: 1/-1;
+    justify-self: end;
+  }
+  .reportSummary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem 2rem;
+  }
+  .reportSummary .reportGroup[data-wide] {
+    grid-column: 1/-1;
+  }
+}
+@container commerce (min-width: 60rem) {
+  .filters {
+    grid-template-columns:
+      minmax(0, 1.25fr) repeat(3, minmax(0, 1fr)) repeat(2, minmax(9.4rem, 1fr))
+      auto;
+  }
+  .filters button {
+    grid-column: auto;
+  }
+  .draftGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(16.5rem, 0.4fr);
+    gap: 1.5rem;
+  }
+  .draftGrid .grid4 {
+    grid-template-columns: minmax(0, 1.65fr) repeat(3, minmax(0, 1fr));
+  }
+  .documents {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+  }
+  .documents > .stack {
+    display: contents;
+  }
+  .documents .card:not(.tester, .createDocument) {
+    grid-column: 1/-1;
+  }
+  .tester .grid4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .documents .createDocument .formActionGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .documents .createDocument .formActionGrid button {
+    justify-self: start;
+  }
+  .operations:has(.operationForm) {
+    grid-template-columns: minmax(0, 1fr) minmax(21rem, 0.65fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .operations .operationForm {
+    grid-column: 2;
+    grid-row: 1/3;
+  }
+  .operations .operationForm .grid3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .operations .operationForm [type="datetime-local"] {
+    min-inline-size: 0;
+  }
+  .operations .operationForm :global(.mgmt-field):has([type="datetime-local"]) {
+    grid-column: 1/-1;
+  }
+  .operations
+    .operationForm
+    :global(.mgmt-field):has([type="datetime-local"])
+    + :global(.mgmt-field) {
+    grid-column: 1/-1;
+  }
 }

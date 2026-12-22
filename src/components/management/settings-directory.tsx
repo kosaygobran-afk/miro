@@ -1,12 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowDown,
   ArrowUpRight,
   Globe,
   Landmark,
-  Search,
   ShieldCheck,
   ShoppingBag,
 } from "lucide-react";
@@ -17,6 +16,7 @@ import {
   mgmtNavItems,
   type MgmtNavItemKey,
 } from "./shell/nav-config";
+import { SearchField } from "./ui/search-field";
 import styles from "./settings-directory.module.css";
 
 type Localized = Record<Locale, string>;
@@ -41,8 +41,7 @@ const groups: {
     icon: Globe,
     destinations: [
       {
-        path: "admin/settings/page-copy",
-        label: { he: "טקסטים בעמודי האתר", en: "Website page text" },
+        key: "pageCopy",
         keywords: {
           he: "כותרות פתיחה תוכן בית חנות אודות שירותים יצירת קשר",
           en: "headings copy introduction hero home store about services contact",
@@ -310,8 +309,35 @@ export function SettingsDirectory({
 }) {
   const he = locale === "he";
   const [query, setQuery] = useState("");
+  const [current, setCurrent] = useState("");
+  useEffect(() => {
+    const sections = Array.from(
+      document.querySelectorAll<HTMLElement>(
+        ".mgmt-shell section[id^='settings-']",
+      ),
+    );
+    const bar = document.querySelector(".mgmt-topbar");
+    const update = () => {
+      const start = (bar?.getBoundingClientRect().bottom ?? 0) + 48;
+      const active = sections.find((section) => {
+        const bounds = section.getBoundingClientRect();
+        return bounds.top < window.innerHeight && bounds.bottom > start;
+      });
+      setCurrent(active ? "#" + active.id : "");
+    };
+    const observer = new ResizeObserver(update);
+    sections.forEach((section) => observer.observe(section));
+    window.addEventListener("scroll", update, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", update);
+    };
+  }, []);
   const terms = normalizeSearch(query).split(/\s+/).filter(Boolean);
-  const visible = matchingSettings(locale, isCeo, terms);
+  const [topic, setTopic] = useState("");
+  const visible = matchingSettings(locale, isCeo, terms).filter(
+    (group) => !topic || group.id === topic,
+  );
   const resultCount = visible.reduce(
     (count, group) => count + group.destinations.length,
     0,
@@ -322,23 +348,51 @@ export function SettingsDirectory({
       className={styles.directory}
       aria-label={he ? "מדריך ההגדרות" : "Settings directory"}
     >
-      <label className={styles.search}>
-        <span>{he ? "חיפוש בהגדרות" : "Search settings"}</span>
-        <span className={styles.searchField}>
-          <Search size={18} aria-hidden="true" />
-          <input
-            type="search"
-            className="mgmt-input"
+      <div className={styles.controls}>
+        <div className={styles.search}>
+          <SearchField
+            placeholder={he ? "חיפוש בהגדרות" : "Search settings"}
+            label={he ? "חיפוש בהגדרות" : "Search settings"}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onValueChange={setQuery}
           />
-        </span>
-      </label>
+        </div>
+        <label className={styles.search}>
+          <span className="sr-only">{he ? "נושא" : "Topic"}</span>
+          <select
+            className="mgmt-input"
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+          >
+            <option value="">{he ? "כל הנושאים" : "All topics"}</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.label[locale]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="mgmt-button mgmt-button--ghost"
+          type="button"
+          disabled={!topic && !query}
+          onClick={() => {
+            setQuery("");
+            setTopic("");
+          }}
+        >
+          {he ? "איפוס" : "Reset"}
+        </button>
+      </div>
       <p role="status" className={styles.matchCount}>
-        {terms.length > 0 && resultCount > 0
-          ? he
-            ? `${resultCount} תוצאות`
-            : `${resultCount} results`
+        {(topic || terms.length > 0) && resultCount > 0
+          ? resultCount === 1
+            ? he
+              ? "תוצאה אחת"
+              : "1 result"
+            : he
+              ? `${resultCount} תוצאות`
+              : `${resultCount} results`
           : ""}
       </p>
       {visible.length > 0 ? (
@@ -350,14 +404,19 @@ export function SettingsDirectory({
               aria-labelledby={`settings-directory-${id}`}
             >
               <h2 id={`settings-directory-${id}`}>
-                <Icon size={20} aria-hidden="true" />
+                <Icon size={17} aria-hidden="true" />
                 {label[locale]}
+                <span aria-hidden="true">{destinations.length}</span>
               </h2>
               <ul>
                 {destinations.map(({ href, label, local }) => (
                   <li key={href}>
                     {local ? (
-                      <a href={href} className={styles.destination}>
+                      <a
+                        href={href}
+                        aria-current={current === href ? "location" : undefined}
+                        className={styles.destination}
+                      >
                         <span>{label}</span>
                         <ArrowDown size={16} aria-hidden="true" />
                       </a>

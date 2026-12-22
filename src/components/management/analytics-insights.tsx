@@ -85,11 +85,11 @@ export function AnalyticsInsights({
   return (
     <div className="insight-analytics-stack motion-content-reveal">
       <InsightSectionHeader
-        title={he ? "מה הנתונים אומרים עכשיו" : "What the figures say now"}
+        title={he ? "עיקרי הפעילות" : "Activity highlights"}
         description={
           he
-            ? "שלוש נקודות לקריאה מהירה, עם המספרים וההקשר שמאחוריהן."
-            : "Three signals for a quick read, with the figures and context behind them."
+            ? "שינויים בפעילות, חיפושים והעדפות יצירת קשר."
+            : "Changes in activity, searches and contact preferences."
         }
         icon={<Activity />}
       />

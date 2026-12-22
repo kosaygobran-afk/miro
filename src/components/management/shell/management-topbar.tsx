@@ -11,7 +11,7 @@ import {
 import Link from "@/components/motion/motion-link";
 import { usePathname } from "next/navigation";
 import { useRouter } from "@/components/motion/use-motion-router";
-import { Menu, Store, Pause, Play, Ellipsis } from "lucide-react";
+import { Menu, Store, Pause, Play, Ellipsis, House } from "lucide-react";
 import { roleLabel, type AppRole } from "@/lib/roles";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { switchNavigationLocale } from "@/components/layout/switch-navigation-locale";
@@ -203,7 +203,8 @@ export function ManagementTopbar({
                   href={withLocale(locale, "admin")}
                   className="mgmt-topbar__breadcrumb-link"
                 >
-                  {mgmtShellCopy.breadcrumbRoot[locale]}
+                  <House className="mgmt-topbar__home" size={17} aria-hidden />
+                  <span>{mgmtShellCopy.breadcrumbRoot[locale]}</span>
                 </Link>
               </li>
               {!isOverview ? (

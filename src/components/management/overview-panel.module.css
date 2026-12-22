@@ -222,138 +222,333 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
 
-/* Shape-only overview refinement; keep the established theme tokens. */
 :global(html[data-appearance-version="2"]) .root {
-  gap: 1.75rem;
+  container-name: overview;
+  --panel-pad: clamp(0.9rem, 1.3vw, 1.25rem);
+  container-type: inline-size;
   min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+  gap: var(--mgmt-stack-gap, 1rem);
 }
-:global(html[data-appearance-version="2"]) .rowTitle {
-  text-align: center;
-  letter-spacing: 0;
-  font-weight: 600;
+
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 1rem;
 }
-:global(html[data-appearance-version="2"]) .panelTitle,
-:global(html[data-appearance-version="2"]) .panelNote {
-  text-align: center;
-  line-height: 1.7;
-}
-:global(html[data-appearance-version="2"]) .panelCard {
-  gap: 1.25rem;
-  border-radius: 1.35rem;
-}
-:global(html[data-appearance-version="2"]) .metricLink {
-  block-size: 100%;
-}
-:global(html[data-appearance-version="2"])
-  .metricLink
-  :global(.mgmt-metric-card) {
-  block-size: 100%;
-}
-:global(html[data-appearance-version="2"]) .moverItem {
-  align-items: center;
-  padding-block: 0.9rem;
-}
-:global(html[data-appearance-version="2"]) .activityItem {
-  align-items: center;
+.salesPanel,
+.attentionPanel {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 0 var(--panel-pad);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   border-radius: 1rem;
 }
-@media (max-width: 40rem) {
-  :global(html[data-appearance-version="2"]) .panelCard {
-    padding: 1.1rem;
-  }
-  :global(html[data-appearance-version="2"]) .root {
-    gap: 1.35rem;
-  }
+.salesPanel {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--miro-gold) 7%, var(--surface)),
+    var(--surface) 72%
+  );
 }
-
-/* Metric values shrink with their tight cells; tabular numbers must not
-   split mid-digit to fit, and grid cells must never be forced wider. */
-:global(html[data-appearance-version="2"])
-  .cardGrid
-  :global(.mgmt-metric-card__value) {
-  font-size: clamp(1.02rem, 3.9cqw, 2.3rem);
+.panelHeader,
+.detailHeader {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 0.75rem;
 }
-:global(html[data-appearance-version="2"])
-  .innerGrid
-  :global(.mgmt-metric-card__value) {
-  font-size: clamp(1.02rem, 7.6cqw, 2.3rem);
+.panelHeader {
+  min-block-size: 3.4rem;
+  border-block-end: 1px solid var(--border-subtle);
 }
-
-:global(html[data-appearance-version="2"]) .root {
-  container-type: inline-size;
+.detailHeader {
+  margin-block-start: 0.35rem;
+  justify-content: start;
+  gap: 0.75rem 1rem;
 }
-:global(html[data-appearance-version="2"]) .root .rowTitle {
-  text-align: start;
+.panelHeader :is(h2, h3),
+.detailHeader h2 {
+  margin: 0;
   font-size: 1.05rem;
-  text-transform: none;
+  font-weight: 700;
+  line-height: 1.3;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.detailHeader h2 {
+  font-size: 1.2rem;
+}
+.panelHeader svg {
+  color: var(--accent-text);
+}
+.panelHeader a,
+.detailHeader a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--accent-text);
+  min-block-size: 2.75rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+.detailHeader a {
+  margin-inline-start: auto;
+}
+.panelHeader a:hover,
+.detailHeader a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.panelHeader a:focus-visible,
+.detailHeader a:focus-visible,
+.taskList a:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 0.5rem;
+}
+.summary {
+  display: grid;
+  align-content: space-between;
+  flex: 1;
+  gap: 1rem;
+  padding-block: 1.1rem;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.periods {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.period {
+  min-inline-size: 0;
+  container-type: inline-size;
+  padding-inline-end: var(--panel-pad);
+}
+.period + .period {
+  padding-inline: var(--panel-pad) 0;
+  border-inline-start: 1px solid var(--border-subtle);
+}
+.period h3 {
+  font-size: 0.92rem;
+  font-weight: 550;
+  line-height: 1.4;
+  margin: 0;
+}
+.period > strong {
+  display: block;
+  text-align: match-parent;
+  margin-block: 0.3rem 0.75rem;
+  font-size: clamp(1.35rem, 13cqi, 2.65rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.period:first-child > strong {
+  color: var(--accent-text);
+}
+.period dl {
+  margin: 0;
+  display: grid;
+  gap: 0.36rem;
+}
+.period dl > div,
+.share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.2rem 0.7rem;
+  color: var(--muted-foreground);
+}
+.period dd,
+.share strong {
+  margin: 0;
+  font-weight: 650;
   color: var(--foreground);
 }
-:global(html[data-appearance-version="2"])
-  .root
-  .cardGrid
-  :global(.mgmt-metric-card) {
-  padding: 1rem;
-  gap: 0.65rem;
+.share {
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: 0.75rem;
+  row-gap: 0.55rem;
 }
-:global(html[data-appearance-version="2"]) .root .kpis {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+.track {
+  grid-column: 1/-1;
+  inline-size: 100%;
+  block-size: 0.375rem;
+  border-radius: 1rem;
+  background: var(--border-subtle);
 }
-@container (max-width: 55rem) {
-  :global(html[data-appearance-version="2"]) .root .kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.track > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--accent-text);
+}
+.taskList {
+  list-style: none;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(2.8rem, 1fr));
+  margin: 0;
+  padding: 0.25rem 0;
+  flex: 1;
+}
+.taskList li + li {
+  border-block-start: 1px solid var(--border-subtle);
+}
+.taskList a {
+  --task-accent: var(--accent-text);
+  --task-fill: var(--miro-tint);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.7rem;
+  block-size: 100%;
+  margin-inline: -0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.55rem;
+  font-size: 0.92rem;
+  font-weight: 550;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+}
+.taskList a[data-tone="danger"] {
+  --task-accent: var(--miro-danger);
+  --task-fill: var(--miro-danger-bg);
+}
+.taskList a[data-tone="warning"] {
+  --task-accent: var(--miro-warning);
+  --task-fill: var(--miro-warning-bg);
+}
+.taskList a[data-active="true"] {
+  color: var(--foreground);
+}
+.taskList strong {
+  min-inline-size: 2.2rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.52rem;
+  text-align: center;
+  background: var(--surface-muted);
+}
+.taskList a[data-active="true"] > strong {
+  background: var(--task-fill);
+  color: var(--task-accent);
+}
+.taskList a[data-active="true"] > svg:first-child {
+  color: var(--task-accent);
+}
+.taskList a:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  color: var(--foreground);
+}
+.taskList a:dir(rtl) > svg:last-child {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-motion-micro-interactions="true"]) .taskList a {
+    transition:
+      color 130ms,
+      background-color 130ms;
   }
-  :global(html[data-appearance-version="2"]) .root .attentionGrid {
-    grid-template-columns: 1fr;
-    gap: 0.6rem;
+}
+:global(html[data-appearance-version="2"]) .root {
+  .opsGrid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
   }
-  :global(html[data-appearance-version="2"])
-    .root
-    .attentionGrid
-    :global(.mgmt-metric-card:has(.mgmt-metric-card__icon)) {
-    grid-template-areas: "icon content footer";
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto;
-    align-items: center;
+  .panelCard {
+    padding: 0 var(--panel-pad) var(--panel-pad);
+    border-radius: 1rem;
+    gap: 0.85rem;
+  }
+  .panelTitle,
+  .panelNote {
     text-align: start;
-    padding: 0.75rem;
   }
-  :global(html[data-appearance-version="2"])
-    .root
-    .attentionGrid
-    :global(.mgmt-metric-card__content) {
-    grid-template-columns: minmax(0, 1fr) auto;
-    justify-items: start;
-    align-items: center;
+  .innerGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-block-end: 1px solid var(--border-subtle);
+    padding-block-end: 0.85rem;
   }
-  :global(html[data-appearance-version="2"])
-    .root
-    .attentionGrid
-    :global(.mgmt-metric-card__footer) {
+  .innerGrid :global(.mgmt-metric-card:has(.mgmt-metric-card__icon)) {
+    background: none;
+    border: 0;
+    box-shadow: none;
     padding: 0;
-    margin: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: start;
+    align-items: start;
+    gap: 0.45rem;
+  }
+  .innerGrid :global(.mgmt-metric-card__icon) {
+    display: none;
+  }
+  .innerGrid :global(.mgmt-metric-card__content) {
+    justify-items: start;
+  }
+  .innerGrid :global(.mgmt-metric-card__value) {
+    font-size: clamp(1.05rem, 6.2cqi, 1.6rem);
+    overflow-wrap: anywhere;
+  }
+  .moverItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.7rem;
+    padding-block: 0.65rem;
     border: 0;
   }
+  .moverItem .track > span {
+    background: var(--secondary-accent);
+  }
+  .activityList {
+    padding-block-start: 0.5rem;
+    gap: 0;
+  }
+  .activityItem {
+    padding: 0.65rem 0;
+    gap: 0.45rem 0.85rem;
+    border-radius: 0;
+    border: none;
+    background: none;
+    align-items: center;
+  }
+  .activityItem + .activityItem {
+    border-block-start: 1px solid var(--border-subtle);
+  }
+  .activityItem::before {
+    content: "";
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    background: var(--accent-text);
+    border-radius: 50%;
+  }
+  .activityText {
+    flex-basis: 12rem;
+    overflow-wrap: anywhere;
+  }
 }
-@container (max-width: 35rem) {
-  :global(html[data-appearance-version="2"]) .root .kpis {
-    gap: 0.6rem;
-  }
-  :global(html[data-appearance-version="2"])
-    .root
-    .kpis
-    :global(.mgmt-metric-card) {
-    padding: 0.8rem 0.55rem;
-    gap: 0.5rem;
-  }
-  :global(html[data-appearance-version="2"])
-    .root
-    .kpis
-    :global(.mgmt-metric-card__value) {
-    font-size: clamp(1.05rem, 5cqi, 1.5rem);
+@container (max-width: 54rem) {
+  .overviewGrid,
+  :global(html[data-appearance-version="2"]) .root .opsGrid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
-@container (max-width: 19rem) {
-  :global(html[data-appearance-version="2"]) .root .kpis {
-    grid-template-columns: 1fr;
+@container overview (max-width: 26rem) {
+  .period dl > div {
+    display: grid;
+    gap: 0.1rem;
+  }
+  .period dt {
+    font-size: 0.78rem;
+  }
+  .period h3 {
+    min-block-size: 2lh;
+    font-size: 0.85rem;
+  }
+  .period dd {
+    text-align: match-parent;
   }
 }

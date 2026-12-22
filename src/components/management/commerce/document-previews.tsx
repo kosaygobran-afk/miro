@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, FileDown, Printer } from "lucide-react";
+import { Eye, FileDown, Printer, PanelsTopLeft } from "lucide-react";
 import { FormField } from "../ui";
 import { SectionCard, StatusText, type CommerceRow } from "./commerce-common";
 import { formatDocumentTimestamp } from "@/lib/commerce/documents/format";
@@ -132,6 +132,8 @@ export function DocumentPreviewTester({ locale }: { locale: Locale }) {
   const base = `/api/management/commerce/documents/sample?${query}`;
   return (
     <SectionCard
+      icon={PanelsTopLeft}
+      className={styles.tester}
       title={he ? "בדיקת תבניות מסמכים" : "Test document templates"}
       description={
         he
@@ -220,20 +222,22 @@ export function DocumentPreviewTester({ locale }: { locale: Locale }) {
           {he ? "הורדת PDF לדוגמה" : "Download sample PDF"}
         </a>
       </div>
-      <p className={styles.helpText}>
-        <Printer size={15} aria-hidden="true" />{" "}
-        {he
-          ? "בתצוגה החדשה ניתן להדפיס דרך הדפדפן. להדפסה מדויקת: PDF, קנה מידה 100%, גודל הנייר שנבחר וללא כותרות דפדפן. דוגמה בלבד - לא מסמך מס."
-          : "Use the browser Print command in the preview tab. For exact output: PDF, 100% scale, the selected paper size, and no browser headers. Sample only - not a tax document."}
-      </p>
-      <p className={styles.helpText}>
-        {he
-          ? "כל פתיחה עם פרטי העסק קוראת את הפרטים האחרונים שנשמרו. מסמכים שכבר נשמרו שומרים את צילום המצב שלהם. "
-          : "Each business preview reads the latest saved details. Existing saved documents retain their own snapshot. "}
-        <a href={`/${locale}/admin/integrations`}>
-          {he ? "עדכון פרטי העסק" : "Update business details"}
-        </a>
-      </p>
+      <div className={styles.previewNotes}>
+        <p>
+          <Printer size={15} aria-hidden="true" />{" "}
+          {he
+            ? "בתצוגה החדשה ניתן להדפיס דרך הדפדפן. להדפסה מדויקת: PDF, קנה מידה 100%, גודל הנייר שנבחר וללא כותרות דפדפן. דוגמה בלבד - לא מסמך מס."
+            : "For exact printing, use the PDF at 100% on the selected paper size with browser headers off. Samples have no tax validity."}
+        </p>
+        <p>
+          {he
+            ? "כל פתיחה עם פרטי העסק קוראת את הפרטים האחרונים שנשמרו. מסמכים שכבר נשמרו שומרים את צילום המצב שלהם. "
+            : "Each business preview reads the latest saved details. Existing saved documents retain their own snapshot. "}
+          <a href={`/${locale}/admin/integrations`}>
+            {he ? "עדכון פרטי העסק" : "Update business details"}
+          </a>
+        </p>
+      </div>
     </SectionCard>
   );
 }

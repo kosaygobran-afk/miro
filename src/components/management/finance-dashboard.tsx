@@ -1,5 +1,7 @@
 "use client";
 
+import { useAnimationSettings } from "@/components/motion/animation-provider";
+import layout from "./dashboard-layout.module.css";
 import { useState } from "react";
 import {
   Banknote,
@@ -68,6 +70,7 @@ type FinanceData = {
 
 export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
   const he = locale === "he";
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const [range, setRange] = useState<DateRangeValue>(() => ({
     preset: "last7",
     ...resolveDateRange("last7"),
@@ -170,19 +173,98 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
     ratios?.averageOrder != null && previousRatios?.averageOrder != null
       ? periodChange(ratios.averageOrder, previousRatios.averageOrder)
       : null;
+  const ratiosPanel = data ? (
+    <div className="insight-finance-context">
+      <InsightSectionHeader
+        title={he ? "ממוצעי הזמנות ושיעור רווח" : "Order averages and margin"}
+        description={
+          he
+            ? "לפי ההזמנות שנרשמו בתקופה שנבחרה."
+            : "Based on recorded orders in the selected period."
+        }
+        icon={<TrendingUp />}
+      />
+      <div className="insight-summary-grid">
+        <InsightCard
+          title={he ? "ערך הזמנה ממוצע" : "Average order value"}
+          value={
+            ratios?.averageOrder == null ? "—" : currency(ratios.averageOrder)
+          }
+          icon={<ShoppingBag />}
+          description={
+            he
+              ? `${number(data.totals.orderCount)} הזמנות שנרשמו. הכנסה כולל מע״מ חלקי מספר ההזמנות.`
+              : `${number(data.totals.orderCount)} recorded orders. Revenue including VAT divided by order count.`
+          }
+          detail={
+            !compare
+              ? he
+                ? "השוואת התקופות כבויה באפשרויות הדוח."
+                : "Period comparison is turned off in report options."
+              : averageOrderChange != null
+                ? `${averageOrderChange > 0 ? "+" : ""}${percent(averageOrderChange)} · ${he ? "מול ערך ההזמנה הממוצע בתקופה הקודמת" : "versus average order value in the previous period"}`
+                : he
+                  ? "כשהתקופה הקודמת ריקה או ערכה אפס, אין בסיס לאחוז שינוי."
+                  : "An empty previous period or zero average does not provide a percentage-change baseline."
+          }
+        />
+        <InsightCard
+          title={he ? "יחידות להזמנה" : "Units per order"}
+          value={
+            ratios?.unitsPerOrder == null ? "—" : number(ratios.unitsPerOrder)
+          }
+          icon={<Package />}
+          description={
+            he
+              ? `${number(data.totals.unitsSold)} יחידות שנמכרו חלקי ${number(data.totals.orderCount)} הזמנות. זהו ממוצע, ולא כמות בכל הזמנה.`
+              : `${number(data.totals.unitsSold)} units sold divided by ${number(data.totals.orderCount)} orders. This is the mean number of units per order.`
+          }
+          action={{
+            href: `/${locale}/admin/sales`,
+            label: he ? "עיון בהזמנות" : "Review orders",
+          }}
+        />
+        <InsightCard
+          title={
+            he
+              ? "יחס הרווח הגולמי להכנסה נטו"
+              : "Gross profit / net revenue ratio"
+          }
+          value={
+            ratios?.grossMargin == null ? "—" : percent(ratios.grossMargin)
+          }
+          icon={<Banknote />}
+          description={
+            he
+              ? "רווח גולמי חלקי הכנסה ללא מע״מ. עלות המכר כבר נוכתה, והוצאות תפעול טרם נוכו."
+              : "Gross profit divided by revenue excluding VAT. Gross profit deducts only the cost of goods."
+          }
+          detail={
+            he
+              ? "אין כאן חישוב רווח נקי, תזרים מזומנים או אישור חשבונאי."
+              : "Net income and cash flow require separate accounting reports."
+          }
+          action={{
+            href: `/${locale}/admin/settings`,
+            label: he ? "בדיקת הגדרות הכספים" : "Review finance settings",
+          }}
+        />
+      </div>
+    </div>
+  ) : null;
   return (
     <section
-      className={`${s.workspace} insight-report-workspace`}
+      className={`${s.workspace} ${layout.dashboard} insight-report-workspace`}
       aria-busy={loading}
     >
       <ReportingHeader
         locale={locale}
         section="finance"
-        title={he ? "התמונה הפיננסית" : "Your financial picture"}
+        title={he ? "כספים" : "Finance"}
         subtitle={
           he
-            ? "מהמכירה בחנות עד הרווח הגולמי. תמונה ברורה של העסק שלך."
-            : "From store sales to gross profit. A clearer view of your business."
+            ? "הכנסות, רווח גולמי והזמנות לפי ערוץ מכירות."
+            : "Revenue, gross profit and orders by sales channel."
         }
         actions={
           <>
@@ -272,8 +354,10 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
           label={he ? "טוען נתונים פיננסיים…" : "Loading finance data…"}
         />
       ) : data ? (
-        <div className={`${s.contentStack} motion-content-reveal`}>
-          <div className={`${s.metrics} ${s.metricsFinance}`}>
+        <div
+          className={`${s.contentStack} ${layout.reportBody} motion-content-reveal`}
+        >
+          <div className={`${s.metrics} ${s.metricsFinance} ${layout.strip}`}>
             {cards.map((card) => {
               const change =
                 totals && data && card.key !== "inventoryValue"
@@ -336,130 +420,49 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
           </div>
           {view === "overview" ? (
             <>
-              <div className="insight-finance-context">
-                <InsightSectionHeader
-                  title={
-                    he ? "מבט נוסף על כל מכירה" : "A closer look at each sale"
-                  }
-                  description={
-                    he
-                      ? "יחסים מחושבים מתוך ההזמנות שנרשמו. אותה תקופת דיווח, עם הסבר ברור לכל מספר."
-                      : "Ratios calculated from recorded orders. The same reporting period, with a clear explanation for every figure."
-                  }
-                  icon={<TrendingUp />}
-                />
-                <div className="insight-summary-grid">
-                  <InsightCard
-                    title={he ? "ערך הזמנה ממוצע" : "Average order value"}
-                    value={
-                      ratios?.averageOrder == null
-                        ? "—"
-                        : currency(ratios.averageOrder)
-                    }
-                    icon={<ShoppingBag />}
-                    description={
-                      he
-                        ? `${number(data.totals.orderCount)} הזמנות שנרשמו. הכנסה כולל מע״מ חלקי מספר ההזמנות.`
-                        : `${number(data.totals.orderCount)} recorded orders. Revenue including VAT divided by order count.`
-                    }
-                    detail={
-                      !compare
-                        ? he
-                          ? "השוואת התקופות כבויה באפשרויות הדוח."
-                          : "Period comparison is turned off in report options."
-                        : averageOrderChange != null
-                          ? `${averageOrderChange > 0 ? "+" : ""}${percent(averageOrderChange)} · ${he ? "מול ערך ההזמנה הממוצע בתקופה הקודמת" : "versus average order value in the previous period"}`
-                          : he
-                            ? "כשהתקופה הקודמת ריקה או ערכה אפס, אין בסיס לאחוז שינוי."
-                            : "An empty previous period or zero average does not provide a percentage-change baseline."
-                    }
-                  />
-                  <InsightCard
-                    title={he ? "יחידות להזמנה" : "Units per order"}
-                    value={
-                      ratios?.unitsPerOrder == null
-                        ? "—"
-                        : number(ratios.unitsPerOrder)
-                    }
-                    icon={<Package />}
-                    description={
-                      he
-                        ? `${number(data.totals.unitsSold)} יחידות שנמכרו חלקי ${number(data.totals.orderCount)} הזמנות. זהו ממוצע, ולא כמות בכל הזמנה.`
-                        : `${number(data.totals.unitsSold)} units sold divided by ${number(data.totals.orderCount)} orders. This is an average, rather than the quantity in every order.`
-                    }
-                    action={{
-                      href: `/${locale}/admin/sales`,
-                      label: he ? "עיון בהזמנות" : "Review orders",
-                    }}
-                  />
-                  <InsightCard
-                    title={
-                      he
-                        ? "יחס הרווח הגולמי להכנסה נטו"
-                        : "Gross profit / net revenue ratio"
-                    }
-                    value={
-                      ratios?.grossMargin == null
-                        ? "—"
-                        : percent(ratios.grossMargin)
-                    }
-                    icon={<Banknote />}
-                    description={
-                      he
-                        ? "רווח גולמי חלקי הכנסה ללא מע״מ. עלות המכר כבר נוכתה, והוצאות תפעול טרם נוכו."
-                        : "Gross profit divided by revenue excluding VAT. Cost of goods is already deducted; operating expenses are still excluded."
-                    }
-                    detail={
-                      he
-                        ? "אין כאן חישוב רווח נקי, תזרים מזומנים או אישור חשבונאי."
-                        : "This is not net profit, cash flow or an accounting approval."
-                    }
-                    action={{
-                      href: `/${locale}/admin/settings`,
-                      label: he
-                        ? "בדיקת הגדרות הכספים"
-                        : "Review finance settings",
-                    }}
-                  />
-                </div>
-              </div>
-              <div className={s.split}>
+              {!enhanced && ratiosPanel}
+              <div className={`${s.split} ${layout.split}`}>
                 <section
-                  className={s.panel}
+                  className={`${s.panel} ${layout.chartPanel}`}
                   aria-labelledby="finance-trend-title"
                 >
                   <div className={s.panelHeader}>
                     <div>
                       <h2 id="finance-trend-title">
-                        {he
-                          ? "ביצועי העסק לאורך זמן"
-                          : "Business performance over time"}
+                        {he ? "מכירות לפי יום" : "Daily sales"}
                       </h2>
-                      <p className={s.muted}>
-                        {he
-                          ? "נתונים יומיים מהמכירות שנרשמו"
-                          : "Daily figures from recorded sales"}
-                      </p>
+                      {!enhanced && (
+                        <p className={s.muted}>
+                          {he
+                            ? "נתונים יומיים מהמכירות שנרשמו"
+                            : "Daily figures from recorded sales"}
+                        </p>
+                      )}
                     </div>
-                    <ReportChoices
-                      label={he ? "מדד התרשים" : "Chart metric"}
-                      value={chartMetric}
-                      onChange={setChartMetric}
-                      options={[
-                        { value: "revenue", label: he ? "הכנסות" : "Revenue" },
-                        { value: "orders", label: he ? "הזמנות" : "Orders" },
-                      ]}
-                    />
+                    <div className={layout.chartChoices}>
+                      <ReportChoices
+                        label={he ? "מדד התרשים" : "Chart metric"}
+                        value={chartMetric}
+                        onChange={setChartMetric}
+                        options={[
+                          {
+                            value: "revenue",
+                            label: he ? "הכנסות" : "Revenue",
+                          },
+                          { value: "orders", label: he ? "הזמנות" : "Orders" },
+                        ]}
+                      />
+                      <ReportChoices
+                        label={he ? "סוג התרשים" : "Chart style"}
+                        value={chartType}
+                        onChange={setChartType}
+                        options={[
+                          { value: "line", label: he ? "קווים" : "Lines" },
+                          { value: "bar", label: he ? "עמודות" : "Bars" },
+                        ]}
+                      />
+                    </div>
                   </div>
-                  <ReportChoices
-                    label={he ? "סוג התרשים" : "Chart style"}
-                    value={chartType}
-                    onChange={setChartType}
-                    options={[
-                      { value: "line", label: he ? "קווים" : "Lines" },
-                      { value: "bar", label: he ? "עמודות" : "Bars" },
-                    ]}
-                  />
                   {daily.length ? (
                     <>
                       {/* Prepare per-channel series when channel is 'all' */}
@@ -619,13 +622,34 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
                   )}
                 </section>
                 <section
-                  className={s.panel}
+                  className={`${s.panel} ${layout.profitPanel}`}
                   aria-labelledby="finance-profit-title"
                 >
                   <h2 id="finance-profit-title">
                     {he ? "מההכנסה לרווח" : "From revenue to profit"}
                   </h2>
-                  <dl className={s.ledger}>
+                  {enhanced && (
+                    <div className={layout.margin}>
+                      <span>{he ? "שיעור רווח גולמי" : "Gross margin"}</span>
+                      <strong dir="ltr">
+                        {ratios?.grossMargin != null
+                          ? percent(ratios.grossMargin)
+                          : "—"}
+                      </strong>
+                      {ratios?.grossMargin != null &&
+                        ratios.grossMargin >= 0 &&
+                        ratios.grossMargin <= 1 && (
+                          <span aria-hidden="true" className={layout.track}>
+                            <span
+                              style={{
+                                inlineSize: `${ratios.grossMargin * 100}%`,
+                              }}
+                            />
+                          </span>
+                        )}
+                    </div>
+                  )}
+                  <dl className={`${s.ledger} ${layout.profitLedger}`}>
                     {(
                       [
                         [
@@ -669,40 +693,65 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
                   </button>
                 </section>
               </div>
-              <div className={`${s.metrics} ${s.metricsFinance}`}>
-                {details.map((item) => (
+              {enhanced && ratiosPanel}
+              {enhanced ? (
+                <dl className={layout.facts}>
+                  {details
+                    .filter(
+                      (item) =>
+                        item.key === "discounts" || item.key === "unitsSold",
+                    )
+                    .map((item) => (
+                      <div key={item.key}>
+                        <dt>{item.label}</dt>
+                        <dd dir="ltr">{item.format(data.totals[item.key])}</dd>
+                      </div>
+                    ))}
+                  <div>
+                    <dt>
+                      {he
+                        ? "יחידות במלאי בכל החנות"
+                        : "Units in stock across the store"}
+                    </dt>
+                    <dd>{number(data.totals.inventoryUnits)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <div className={`${s.metrics} ${s.metricsFinance}`}>
+                  {details.map((item) => (
+                    <MetricCard
+                      key={item.key}
+                      label={<OverflowText text={item.label} />}
+                      value={
+                        totals ? (
+                          <span dir="ltr">{item.format(totals[item.key])}</span>
+                        ) : (
+                          "—"
+                        )
+                      }
+                    />
+                  ))}
                   <MetricCard
-                    key={item.key}
-                    label={<OverflowText text={item.label} />}
+                    label={
+                      he ? "הזמנה ממוצעת כולל מע״מ" : "Average order incl. VAT"
+                    }
                     value={
-                      totals ? (
-                        <span dir="ltr">{item.format(totals[item.key])}</span>
-                      ) : (
-                        "—"
-                      )
+                      totals?.orderCount
+                        ? currency(totals.revenueGross / totals.orderCount)
+                        : "—"
                     }
                   />
-                ))}
-                <MetricCard
-                  label={
-                    he ? "הזמנה ממוצעת כולל מע״מ" : "Average order incl. VAT"
-                  }
-                  value={
-                    totals?.orderCount
-                      ? currency(totals.revenueGross / totals.orderCount)
-                      : "—"
-                  }
-                />
-                <MetricCard
-                  label={he ? "יחידות במלאי כעת" : "Units currently in stock"}
-                  value={totals ? number(totals.inventoryUnits) : "—"}
-                  footer={
-                    he
-                      ? "הערה: שווי המלאי הוא חנות-רחב ולא מושפע מסינון ערוץ מכירות."
-                      : "Note: Inventory value is store-wide and not affected by sales channel filter."
-                  }
-                />
-              </div>
+                  <MetricCard
+                    label={he ? "יחידות במלאי כעת" : "Units currently in stock"}
+                    value={totals ? number(totals.inventoryUnits) : "—"}
+                    footer={
+                      he
+                        ? "הערה: שווי המלאי הוא חנות-רחב ולא מושפע מסינון ערוץ מכירות."
+                        : "Note: Inventory value is store-wide and not affected by sales channel filter."
+                    }
+                  />
+                </div>
+              )}
             </>
           ) : (
             <section className={s.panel}>
@@ -825,8 +874,8 @@ export function FinanceDashboard({ locale }: { locale: "he" | "en" }) {
             <>
               <p className={s.muted}>
                 {he
-                  ? "המלאי הוא צילום מצב נוכחי, ולא יתרה היסטורית לפי טווח התאריכים."
-                  : "Inventory reflects current stock, rather than a historical balance for the selected dates."}
+                  ? "המלאי משקף את מצב החנות כולה ברגע זה, ללא קשר לערוץ המכירה או לטווח התאריכים."
+                  : "Inventory reflects current stock across the store, independent of the selected dates and sales channel."}
               </p>
               <dl className={s.ledger}>
                 <div>

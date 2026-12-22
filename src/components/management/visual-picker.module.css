@@ -113,3 +113,32 @@
   font-size: 0.75rem;
   color: var(--muted-foreground);
 }
+
+@media (min-width: 48rem) {
+  :global(html[data-appearance-version="2"] .mgmt-editor-dialog) {
+    .grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+      gap: 0.5rem;
+    }
+    .option {
+      flex-direction: row;
+      padding: 0.45rem 0.6rem;
+      border-radius: 0.625rem;
+      text-align: start;
+      min-block-size: 2.75rem;
+    }
+    .preview {
+      background: none;
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+      flex: none;
+    }
+    .preview svg {
+      inline-size: 1.15rem;
+    }
+    .optionLabel {
+      font-weight: 540;
+      line-height: 1.4;
+    }
+  }
+}

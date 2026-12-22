@@ -1,10 +1,11 @@
 "use client";
 
 import { TableSkeleton, FormSkeleton } from "./ui/skeleton";
+import { AccountIdentity } from "./ui/account-identity";
 import { Pager } from "./pager";
 import { useCollectionPage } from "./use-collection-page";
 
-import { SearchField, OverflowText, PageHeader, Drawer } from "./ui";
+import { Toolbar, OverflowText, PageHeader, Drawer } from "./ui";
 
 import { useDirectory } from "./use-directory";
 import { CollectionSummary, DirectoryProgress } from "./ui/collection-summary";
@@ -376,6 +377,7 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
         }
       />
       <CollectionSummary
+        kind="customers"
         items={[
           {
             label: he ? "לקוחות שנטענו" : "Loaded customers",
@@ -409,55 +411,35 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
         busy={busy}
         onLoadMore={loadMore}
       />
-      <ReportChoices
-        label={he ? "מצב חשבון" : "Account status"}
-        value={statusFilter}
-        onChange={setStatusFilter}
-        options={[
-          { value: "all", label: he ? "כל הלקוחות" : "All customers" },
-          { value: "active", label: he ? "פעילים" : "Active" },
-          { value: "suspended", label: he ? "מושהים" : "Suspended" },
-          { value: "blocked", label: he ? "חסומים" : "Blocked" },
-        ]}
-      />
-      {/* Main Customers Table */}
-      <div className="miro-card">
-        <div className="border-b border-border-subtle p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-black">
-                {he ? "ספר הלקוחות" : "Customer directory"}
-              </h2>
-              <p className="mt-1 text-muted-foreground">
-                {he
-                  ? "צפייה וניהול פרטי לקוחות, הזמנות ופעילות"
-                  : "View and manage customer details, orders, and activity"}
-              </p>
-            </div>
-          </div>
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchLabel={he ? "חיפוש לקוחות" : "Search customers"}
+          searchPlaceholder={
+            he
+              ? "חיפוש לפי שם, אימייל או טלפון…"
+              : "Search by name, email or phone…"
+          }
+        >
+          <ReportChoices
+            label={he ? "מצב חשבון" : "Account status"}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={[
+              { value: "all", label: he ? "כל הלקוחות" : "All customers" },
+              { value: "active", label: he ? "פעילים" : "Active" },
+              { value: "suspended", label: he ? "מושהים" : "Suspended" },
+              { value: "blocked", label: he ? "חסומים" : "Blocked" },
+            ]}
+          />
 
-          <div className="mt-4 flex flex-wrap gap-3">
-            <SearchField
-              className="mgmt-toolbar__search"
-              value={searchQuery}
-              onValueChange={setSearchQuery}
-              label={he ? "חיפוש לקוחות" : "Search customers"}
-              placeholder={
-                he
-                  ? "חיפוש לפי שם, אימייל או טלפון…"
-                  : "Search by name, email or phone…"
-              }
-              clearLabel={he ? "ניקוי חיפוש" : "Clear search"}
-            />
-
-            <span className="text-sm text-muted-foreground">
-              {he
-                ? `מוצגים ${filteredCustomers.length} מתוך ${customers.length} לקוחות`
-                : `Showing ${filteredCustomers.length} of ${customers.length} customers`}
-            </span>
-          </div>
-        </div>
-
+          <span className="sr-only" role="status">
+            {he
+              ? `מוצגים ${filteredCustomers.length} מתוך ${customers.length} לקוחות`
+              : `Showing ${filteredCustomers.length} of ${customers.length} customers`}
+          </span>
+        </Toolbar>
         {filteredCustomers.length === 0 ? (
           <div
             className="customers-manager__empty p-8 text-center"
@@ -521,14 +503,11 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
                       className="customers-manager__row"
                     >
                       <td className="customers-manager__td">
-                        <div className="customers-manager__user-info">
-                          <p className="customers-manager__user-name">
-                            {customer.full_name || (he ? "ללא שם" : "No name")}
-                          </p>
-                          <p className="customers-manager__user-id">
-                            {customer.id.slice(0, 8)}…
-                          </p>
-                        </div>
+                        <AccountIdentity
+                          name={customer.full_name}
+                          id={customer.id}
+                          fallback={he ? "ללא שם" : "No name"}
+                        />
                       </td>
                       <td className="customers-manager__td">
                         <a
@@ -686,9 +665,8 @@ export function CustomersManager({ locale }: { locale: "he" | "en" }) {
             </div>
           </>
         )}
+        <Pager {...pager} locale={locale} busy={loading} />
       </div>
-
-      <Pager {...pager} locale={locale} busy={loading} />
 
       {/* Customer Detail Drawer */}
       <Drawer

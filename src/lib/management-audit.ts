@@ -69,6 +69,10 @@ export function auditSearchExpression(search: string): string {
     (column) => `${column}.ilike.${quoted}`,
   );
   if (z.uuid().safeParse(search).success)
-    clauses.push(`entity_id.eq.${search}`, `user_id.eq.${search}`);
+    clauses.push(
+      `id.eq.${search}`,
+      `entity_id.eq.${search}`,
+      `user_id.eq.${search}`,
+    );
   return clauses.join(",");
 }

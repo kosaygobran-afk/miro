@@ -198,11 +198,11 @@ for (const section of ["documents", "payments"] as const) {
       await page.goto("/en/admin/commerce-reports");
       await page.getByLabel("From", { exact: true }).fill("2026-12-01");
       await expect(
-        page.getByRole("button", { name: "CSV", exact: true }),
+        page.getByRole("button", { name: "Download CSV", exact: true }),
       ).toBeDisabled();
       await page.getByRole("button", { name: "Refresh report" }).click();
       await expect(
-        page.getByRole("button", { name: "CSV", exact: true }),
+        page.getByRole("button", { name: "Download CSV", exact: true }),
       ).toBeEnabled();
       await page.getByRole("tab", { name: "Payments & refunds" }).click();
     } else await page.goto("/en/admin/documents");

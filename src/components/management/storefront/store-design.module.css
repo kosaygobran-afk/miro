@@ -1,6 +1,6 @@
 .page {
   display: grid;
-  gap: 1.5rem;
+  gap: var(--mgmt-stack-gap, 1.5rem);
   min-width: 0;
 }
 .editor {
@@ -8,7 +8,7 @@
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 1.5rem;
+  gap: var(--mgmt-stack-gap, 1.5rem);
   min-width: 0;
 }
 .notice {
@@ -30,7 +30,7 @@
 .options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 1rem;
+  gap: var(--mgmt-stack-gap, 1rem);
   margin-bottom: 1.4rem;
   align-items: end;
 }
@@ -127,7 +127,7 @@
 .brands {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
-  gap: 1rem;
+  gap: var(--mgmt-stack-gap, 1rem);
   margin-bottom: 1.2rem;
 }
 .brand {
@@ -180,5 +180,125 @@
   .slides,
   .brands {
     grid-template-columns: 1fr;
+  }
+}
+
+:global(html[data-appearance-version="2"])
+  .editor
+  :global(.mgmt-form-section + .mgmt-form-section) {
+  margin-block-start: 0;
+}
+:global(html[data-appearance-version="2"]) .options {
+  margin-block-end: 0;
+}
+:global(html[data-appearance-version="2"]) .cardFields {
+  padding: 0.75rem;
+  gap: 0.625rem;
+}
+
+.jumpLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+.jumpLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.625rem;
+  padding-inline: 0.5rem;
+  color: var(--foreground);
+  font-size: 0.9rem;
+  font-weight: 650;
+  border-radius: 0.625rem;
+}
+.jumpLinks bdi {
+  font-size: 0.825rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.jumpLinks a:last-child {
+  margin-inline-start: auto;
+  color: var(--accent-text);
+}
+.jumpLinks a:is(:hover, :focus-visible) {
+  background: var(--surface-muted);
+}
+:global(html[data-appearance-version="2"]) .page {
+  padding-block-start: 1rem;
+  .notice {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    gap: 0.5rem;
+  }
+  .options {
+    gap: 0.875rem;
+    padding-block-end: 0.95rem;
+    border-block-end: 1px solid var(--border-subtle);
+  }
+  .editor label {
+    font-weight: 650;
+    font-size: 0.825rem;
+    min-inline-size: 0;
+  }
+  .toggle input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    flex: none;
+  }
+  .slides,
+  .brands {
+    gap: 0.875rem;
+    margin-block-end: 0;
+  }
+  .slide,
+  .brand {
+    min-inline-size: 0;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.875rem;
+    background: var(--surface-muted);
+  }
+  .cardActions {
+    flex-wrap: wrap;
+  }
+  .cardActions button {
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+  }
+  .cardActions button:is(:focus-visible, :hover):enabled {
+    color: var(--accent-text);
+    border-color: currentColor;
+  }
+  .brand {
+    gap: 0.625rem;
+    padding: 0.85rem;
+  }
+  .editor input[type="file"] {
+    padding: 0.4rem;
+  }
+}
+@media (min-width: 55rem) {
+  :global(html[data-appearance-version="2"]) .page {
+    .slides {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    }
+    .brands {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    }
+    .brand {
+      align-items: center;
+      grid-template-columns: 9rem minmax(0, 1fr);
+    }
+    .mark {
+      grid-row: span 2;
+      block-size: 100%;
+      min-block-size: 6rem;
+    }
+    .brand > :is(label:has(input[type="file"]), .cardActions) {
+      grid-column: 1/-1;
+    }
   }
 }

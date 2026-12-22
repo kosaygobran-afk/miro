@@ -23,12 +23,19 @@ import {
   Users,
   Wrench,
   FileText,
+  TextCursorInput,
   type LucideIcon,
 } from "lucide-react";
 import type { Locale } from "@/lib/i18n";
 
 export type MgmtNavSectionKey =
-  "overview" | "commerce" | "operations" | "insights" | "governance";
+  | "overview"
+  | "selling"
+  | "website"
+  | "commerce"
+  | "operations"
+  | "insights"
+  | "governance";
 
 export type MgmtNavItemKey =
   | "overview"
@@ -54,6 +61,7 @@ export type MgmtNavItemKey =
   | "audit"
   | "settings"
   | "storefrontMerchandising"
+  | "pageCopy"
   | "storeDesign";
 
 export type MgmtNavItem = {
@@ -110,13 +118,6 @@ export const mgmtNavSections: MgmtNavSection[] = [
         ceoOnly: false,
       },
       {
-        key: "services",
-        href: "/admin/services",
-        section: "commerce",
-        icon: Wrench,
-        ceoOnly: false,
-      },
-      {
         key: "inventory",
         href: "/admin/inventory",
         section: "commerce",
@@ -131,31 +132,57 @@ export const mgmtNavSections: MgmtNavSection[] = [
         ceoOnly: false,
       },
       {
+        key: "services",
+        href: "/admin/services",
+        section: "commerce",
+        icon: Wrench,
+        ceoOnly: false,
+      },
+    ],
+  },
+  {
+    key: "selling",
+    items: [
+      {
+        key: "pos",
+        href: "/admin/pos",
+        section: "selling",
+        icon: Store,
+        ceoOnly: false,
+      },
+      {
         key: "sales",
         href: "/admin/sales",
-        section: "commerce",
+        section: "selling",
         icon: ShoppingCart,
         ceoOnly: false,
       },
       {
         key: "posAccounts",
         href: "/admin/accounts",
-        section: "commerce",
+        section: "selling",
         icon: ContactRound,
+        ceoOnly: false,
+      },
+      {
+        key: "cash",
+        href: "/admin/cash",
+        section: "selling",
+        icon: Banknote,
         ceoOnly: false,
       },
       {
         key: "customers",
         href: "/admin/customers",
-        section: "commerce",
+        section: "selling",
         icon: Users,
         ceoOnly: false,
       },
       {
-        key: "storefrontMerchandising",
-        href: "/admin/storefront-merchandising",
-        section: "commerce",
-        icon: GripHorizontal,
+        key: "requests",
+        href: "/admin/requests",
+        section: "selling",
+        icon: Inbox,
         ceoOnly: false,
       },
     ],
@@ -163,13 +190,6 @@ export const mgmtNavSections: MgmtNavSection[] = [
   {
     key: "operations",
     items: [
-      {
-        key: "pos",
-        href: "/admin/pos",
-        section: "operations",
-        icon: Store,
-        ceoOnly: false,
-      },
       {
         key: "expenses",
         href: "/admin/expenses",
@@ -185,25 +205,11 @@ export const mgmtNavSections: MgmtNavSection[] = [
         ceoOnly: false,
       },
       {
-        key: "cash",
-        href: "/admin/cash",
-        section: "operations",
-        icon: Banknote,
-        ceoOnly: false,
-      },
-      {
         key: "recurring",
         href: "/admin/recurring",
         section: "operations",
         icon: Repeat2,
         ceoOnly: true,
-      },
-      {
-        key: "requests",
-        href: "/admin/requests",
-        section: "operations",
-        icon: Inbox,
-        ceoOnly: false,
       },
     ],
   },
@@ -234,8 +240,41 @@ export const mgmtNavSections: MgmtNavSection[] = [
     ],
   },
   {
+    key: "website",
+    items: [
+      {
+        key: "storeDesign",
+        href: "/admin/settings/website-images",
+        section: "website",
+        icon: Palette,
+        ceoOnly: true,
+      },
+      {
+        key: "pageCopy",
+        href: "/admin/settings/page-copy",
+        section: "website",
+        icon: TextCursorInput,
+        ceoOnly: true,
+      },
+      {
+        key: "storefrontMerchandising",
+        href: "/admin/storefront-merchandising",
+        section: "website",
+        icon: GripHorizontal,
+        ceoOnly: false,
+      },
+    ],
+  },
+  {
     key: "governance",
     items: [
+      {
+        key: "settings",
+        href: "/admin/settings",
+        section: "governance",
+        icon: Settings,
+        ceoOnly: false,
+      },
       {
         key: "integrations",
         href: "/admin/integrations",
@@ -257,20 +296,6 @@ export const mgmtNavSections: MgmtNavSection[] = [
         icon: ScrollText,
         ceoOnly: false,
       },
-      {
-        key: "settings",
-        href: "/admin/settings",
-        section: "governance",
-        icon: Settings,
-        ceoOnly: false,
-      },
-      {
-        key: "storeDesign",
-        href: "/admin/settings/website-images",
-        section: "governance",
-        icon: Palette,
-        ceoOnly: false,
-      },
     ],
   },
 ];
@@ -283,10 +308,12 @@ type LocalizedText = Record<Locale, string>;
 
 const sectionLabels: Record<MgmtNavSectionKey, LocalizedText> = {
   overview: { he: "סקירה", en: "Overview" },
-  commerce: { he: "מסחר", en: "Commerce" },
+  commerce: { he: "קטלוג ומלאי", en: "Catalog & stock" },
+  selling: { he: "מכירות ולקוחות", en: "Sales & customers" },
+  website: { he: "אתר", en: "Website" },
   operations: { he: "תפעול", en: "Operations" },
   insights: { he: "תובנות", en: "Insights" },
-  governance: { he: "ממשל", en: "Governance" },
+  governance: { he: "הגדרות וגישה", en: "Administration" },
 };
 
 const itemLabels: Record<MgmtNavItemKey, LocalizedText> = {
@@ -312,6 +339,7 @@ const itemLabels: Record<MgmtNavItemKey, LocalizedText> = {
   users: { he: "משתמשים", en: "Users" },
   audit: { he: "יומן פעולות", en: "Audit" },
   settings: { he: "הגדרות", en: "Settings" },
+  pageCopy: { he: "טקסטים בעמודי האתר", en: "Website page text" },
   storeDesign: { he: "תמונות האתר", en: "Website images" },
   storefrontMerchandising: { he: "מוצרים בבר הזז", en: "Moving product rail" },
 };
@@ -404,6 +432,10 @@ const itemSubtitles: Record<MgmtNavItemKey, LocalizedText> = {
   settings: {
     he: "הגדרות סביבת העבודה והעסק.",
     en: "Workspace and business settings.",
+  },
+  pageCopy: {
+    he: "כותרות ופתיחים בעברית ובאנגלית.",
+    en: "Headings and introductions in Hebrew and English.",
   },
   storeDesign: {
     he: "גלריות, רקעים, תמונות שירותים וסמלי חברות.",

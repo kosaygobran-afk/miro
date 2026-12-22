@@ -386,18 +386,21 @@ test("summary-only product rows retain default price, active stock and gallery c
   client.mount();
   await tick();
   const content = client.render();
-  assert.equal(
-    findElement(
-      content,
-      (element) => element.props.className === "font-mono font-medium",
-    ).props.children,
-    7,
-  );
-  assert.match(
-    findElement(content, (element) => element.props.className === "font-medium")
-      .props.children,
-    /80/,
-  );
+  // Resolve values by their column headings so a typography change does not
+  // break the pricing and active-variant stock contract.
+  const header = findElement(content, (element) => element.type === "thead");
+  const body = findElement(content, (element) => element.type === "tbody");
+  const columns = findElement(header, (element) => element.type === "tr").props
+    .children;
+  const cells = findElement(body, (element) => element.type === "tr").props
+    .children;
+  const valueFor = (heading) => {
+    const index = columns.findIndex((cell) => cell.props.children === heading);
+    assert.ok(index >= 0, heading);
+    return cells[index].props.children.props.children;
+  };
+  assert.equal(valueFor("Total stock"), 7);
+  assert.match(valueFor("Effective price"), /80/);
   assert.equal(
     findElement(
       content,

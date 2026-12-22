@@ -1,0 +1,288 @@
+/* Shared report layout. Keep the previous appearance's own metric geometry. */
+.chartChoices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+  align-items: center;
+}
+:global(html[data-appearance-version="2"]) .dashboard {
+  container: dashboard / inline-size;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  --report-pad: clamp(0.875rem, 1.2vw, 1.125rem);
+
+  .reportBody {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1.5rem;
+  }
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 1rem;
+    gap: 0;
+  }
+  .strip > :global(.mgmt-metric-card:has(.mgmt-metric-card__icon)) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "content" "footer";
+    grid-template-rows: auto auto;
+    align-content: start;
+    min-inline-size: 0;
+    text-align: start;
+    gap: 0;
+    padding: var(--report-pad);
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+    background: transparent;
+    container-type: inline-size;
+  }
+  .strip > :global(.mgmt-metric-card) + :global(.mgmt-metric-card) {
+    border-inline-start: 1px solid var(--border-subtle);
+  }
+  .strip :global(.mgmt-metric-card__icon) {
+    display: none;
+  }
+  .strip :global(.mgmt-metric-card__content) {
+    justify-items: start;
+    gap: 0.45rem;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .strip :global(.mgmt-metric-card__label) {
+    color: var(--muted-foreground);
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+  .strip > :global(.mgmt-metric-card) :global(.mgmt-metric-card__value) {
+    font-size: clamp(1.25rem, 12.5cqi, 2rem);
+    line-height: 1.2;
+    letter-spacing: -0.025em;
+    color: var(--foreground);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    max-inline-size: 100%;
+  }
+  .strip
+    > :global(.mgmt-metric-card):first-child
+    :global(.mgmt-metric-card__value) {
+    color: var(--accent-text);
+  }
+  .strip :global(.mgmt-metric-card__delta) {
+    font-size: 0.78rem;
+    line-height: 1.45;
+    justify-content: start;
+  }
+  .strip :global(.mgmt-metric-card__footer) {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+  }
+  .strip :global(.mgmt-metric-card__footer) button {
+    min-block-size: 2rem;
+    padding: 0.25rem 0;
+    font-size: 0.8rem;
+    background: none;
+    border-color: transparent;
+    color: var(--accent-text);
+    box-shadow: none;
+  }
+  .strip :global(.mgmt-metric-card__footer) button:hover {
+    text-decoration: underline;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+  }
+  .chartPanel,
+  .profitPanel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.95rem;
+    padding: var(--report-pad);
+    border-radius: 1rem;
+  }
+  .chartPanel h2,
+  .profitPanel h2 {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .profitLedger {
+    gap: 0.75rem;
+  }
+  .profitLedger > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-block-end: 0.65rem;
+    gap: 0.4rem;
+  }
+  .profitLedger dd {
+    overflow-wrap: anywhere;
+  }
+  .profitLedger > div:last-child {
+    font-size: 1.15rem;
+  }
+  .margin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem;
+    padding-block: 0.75rem 0.35rem;
+    align-items: center;
+    border-block-start: 1px solid var(--border-subtle);
+    font-size: 0.87rem;
+  }
+  .margin strong {
+    color: var(--secondary-accent);
+    font-size: 1.45rem;
+  }
+  .track {
+    grid-column: 1 / -1;
+    height: 0.45rem;
+    background: var(--border-subtle);
+    border-radius: 1rem;
+  }
+  .track > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--secondary-accent);
+  }
+  .facts {
+    margin: 0;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    border-block: 1px solid var(--border-subtle);
+  }
+  .facts > div {
+    padding: var(--report-pad);
+    overflow-wrap: anywhere;
+  }
+  .facts dt {
+    color: var(--muted-foreground);
+    font-size: 0.83rem;
+  }
+  .facts dd {
+    margin: 0.25rem 0 0;
+    font-weight: 650;
+    font-size: 1.25rem;
+    text-align: match-parent;
+  }
+  :global(.insight-section-heading:not(:has(> :nth-child(2)))) {
+    justify-content: start;
+  }
+  :global(.insight-section-heading:not(:has(> :nth-child(2)))) > div {
+    gap: 0.6rem;
+    text-align: start;
+  }
+  :global(.insight-section-heading:not(:has(> :nth-child(2)))) p {
+    margin: 0.15rem 0 0;
+    line-height: 1.45;
+  }
+  :global(.insight-icon) {
+    inline-size: auto;
+    block-size: auto;
+    background: none;
+    border: 0;
+    align-self: start;
+    margin-block-start: 0.15rem;
+  }
+  :global(.insight-card) {
+    border-radius: 1rem;
+    padding: var(--report-pad);
+    gap: 0.6rem;
+    text-align: start;
+  }
+  :global(.insight-card-heading) {
+    display: flex;
+    gap: 0.6rem;
+    align-items: start;
+  }
+  :global(.insight-card-link) {
+    align-self: start;
+    padding-inline-start: 0;
+  }
+  :global(.insight-card-value) {
+    overflow-wrap: anywhere;
+  }
+  :global(.insight-card) p,
+  :global(.insight-card-detail) {
+    line-height: 1.5;
+  }
+  :global(.insight-activity-cell) {
+    background: none;
+    border: 0;
+    border-block-start: 1px solid var(--border-subtle);
+    border-radius: 0;
+    padding-inline: 0;
+    padding-block: 0.6rem;
+    text-align: start;
+    justify-items: start;
+    gap: 0.15rem;
+    overflow-wrap: anywhere;
+  }
+}
+@container dashboard (max-width: 56rem) {
+  :global(html[data-appearance-version="2"]) .dashboard {
+    .split {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .strip > :global(.mgmt-metric-card):nth-child(odd) {
+      border-inline-start: 0;
+    }
+    .strip > :global(.mgmt-metric-card):nth-child(n + 3) {
+      border-block-start: 1px solid var(--border-subtle);
+    }
+  }
+}
+@container dashboard (max-width: 38rem) {
+  :global(html[data-appearance-version="2"]) .dashboard {
+    .facts {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .strip > :global(.mgmt-metric-card:has(.mgmt-metric-card__icon)) {
+      padding: 0.7rem;
+    }
+    .strip :global(.mgmt-metric-card__label) {
+      font-size: 0.8rem;
+    }
+  }
+}
+@media (pointer: coarse) {
+  :global(html[data-appearance-version="2"])
+    .dashboard
+    .strip
+    :global(.mgmt-metric-card__footer)
+    button {
+    min-block-size: 2.75rem;
+  }
+}
+
+:global(html[data-appearance-version="2"]) .dashboard .chartChoices {
+  gap: 0.55rem;
+}
+@media (pointer: fine) {
+  :global(html[data-appearance-version="2"])
+    .dashboard
+    .chartChoices
+    [role="group"] {
+    padding: 0.15rem;
+    border-radius: 0.7rem;
+    gap: 0.15rem;
+  }
+  :global(html[data-appearance-version="2"]) .dashboard .chartChoices button {
+    min-block-size: 2rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 0.55rem;
+  }
+}

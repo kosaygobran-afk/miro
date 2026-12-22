@@ -15,7 +15,6 @@ import {
 import type { Locale } from "@/lib/i18n";
 import type { AppRole } from "@/lib/roles";
 import { Dialog } from "../ui/dialog";
-import { Drawer } from "../ui/drawer";
 import { SearchField } from "../ui/search-field";
 import { matchingSettings, normalizeSearch } from "../settings-directory";
 import { usePathname } from "next/navigation";
@@ -29,7 +28,7 @@ import {
 } from "./nav-config";
 
 const storageKey = "miro.mgmt.density";
-let densityFallback: "comfortable" | "compact" = "comfortable";
+let densityFallback: "comfortable" | "compact" = "compact";
 function subscribe(callback: () => void) {
   window.addEventListener("miro:mgmt-density", callback);
   window.addEventListener("storage", callback);
@@ -40,9 +39,9 @@ function subscribe(callback: () => void) {
 }
 function readDensity() {
   try {
-    return localStorage.getItem(storageKey) === "compact"
-      ? "compact"
-      : "comfortable";
+    return localStorage.getItem(storageKey) === "comfortable"
+      ? "comfortable"
+      : "compact";
   } catch {
     return densityFallback;
   }
@@ -228,7 +227,7 @@ export function WorkspaceTools({
         aria-label={he ? "חיפוש עמוד בסביבת העבודה" : "Find a workspace page"}
       >
         <Search size={17} aria-hidden="true" />
-        <span>{he ? "מעבר לעמוד…" : "Go to a page…"}</span>
+        <span>{he ? "חיפוש בסביבת העבודה" : "Search workspace"}</span>
         <kbd>⌘ K</kbd>
       </button>
       {/* POS and Calculator buttons */}
@@ -249,7 +248,8 @@ export function WorkspaceTools({
       <Dialog
         open={searchOpen}
         onClose={closeFinder}
-        title={he ? "לאן מתקדמים?" : "Where would you like to go?"}
+        title={he ? "חיפוש עמודים והגדרות" : "Find pages and settings"}
+        className="mgmt-finder-dialog"
         closeLabel={he ? "סגירה" : "Close"}
         size="md"
       >
@@ -365,11 +365,7 @@ export function WorkspaceTools({
 export function WorkspaceDisplay({ locale }: { locale: Locale }) {
   const he = locale === "he";
   const [preferencesOpen, setPreferencesOpen] = useState(false);
-  const density = useSyncExternalStore(
-    subscribe,
-    readDensity,
-    () => "comfortable",
-  );
+  const density = useSyncExternalStore(subscribe, readDensity, () => "compact");
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>(".mgmt-shell");
     if (shell) shell.dataset.density = density;
@@ -383,11 +379,11 @@ export function WorkspaceDisplay({ locale }: { locale: Locale }) {
       >
         <SlidersHorizontal size={18} aria-hidden="true" />
       </IconAction>
-      <Drawer
+      <Dialog
         open={preferencesOpen}
         onClose={() => setPreferencesOpen(false)}
-        title={he ? "סביבת עבודה שמתאימה לך" : "Make the workspace yours"}
-        side="end"
+        title={he ? "תצוגת סביבת העבודה" : "Workspace display"}
+        className="mgmt-display-dialog"
         closeLabel={he ? "סגירה" : "Close"}
       >
         <fieldset className="mgmt-workspace-preferences">
@@ -411,6 +407,15 @@ export function WorkspaceDisplay({ locale }: { locale: Locale }) {
             ] as const
           ).map(([value, label, description]) => (
             <label key={value} className="mgmt-workspace-preferences__choice">
+              <span
+                className="mgmt-density-preview"
+                data-sample={value}
+                aria-hidden="true"
+              >
+                {Array.from({ length: value === "compact" ? 5 : 3 }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </span>
               <input
                 type="radio"
                 name="workspace-density"
@@ -430,7 +435,7 @@ export function WorkspaceDisplay({ locale }: { locale: Locale }) {
             ? "שנה ערכת צבעים בסרגל העליון. לחצן ההשהיה עוצר טקסט נע בכל סביבת העבודה."
             : "Choose a theme in the top bar. Its pause control stops moving text across the workspace."}
         </p>
-      </Drawer>
+      </Dialog>
     </>
   );
 }

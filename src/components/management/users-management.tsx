@@ -1,6 +1,7 @@
 "use client";
 
 import { TableSkeleton } from "./ui/skeleton";
+import { AccountIdentity } from "./ui/account-identity";
 import { Pager } from "./pager";
 
 import { useEffect, useState } from "react";
@@ -308,13 +309,13 @@ export function UsersManagement({
   const adminOnly = !canControlAdmins;
 
   return (
-    <div className="users-management space-y-6">
+    <div className="users-management mgmt-page-stack">
       <PageHeader
         title={he ? "אנשים והרשאות" : "People and permissions"}
         subtitle={
           he
-            ? "צפייה בחשבונות ובתפקידים, עם שליטה ברורה בהתאם להרשאות שלך."
-            : "A clear view of accounts and roles, with controls that respect your permissions."
+            ? "ניהול תפקידים וגישה לחשבונות."
+            : "Review roles and manage account access."
         }
         actions={
           <button
@@ -329,6 +330,7 @@ export function UsersManagement({
         }
       />
       <CollectionSummary
+        kind="users"
         items={[
           {
             label: he ? "חשבונות שנטענו" : "Loaded accounts",
@@ -350,102 +352,87 @@ export function UsersManagement({
               .length,
           },
         ]}
-        scope={
-          he
-            ? "סיכום החשבונות שנטענו לתצוגה."
-            : "Summary of accounts loaded into this view."
-        }
       />
-      <Toolbar
-        searchValue={query}
-        onSearchChange={(value) => {
-          setQuery(value);
-          setOffset(0);
-        }}
-        searchLabel={he ? "חיפוש חשבונות" : "Search accounts"}
-        searchPlaceholder={
-          he ? "שם, אימייל או טלפון…" : "Name, email or phone…"
-        }
-      >
-        <label className="mgmt-filter-field">
-          {he ? "תפקיד" : "Role"}
-          <select
-            className="mgmt-select"
-            value={roleFilter}
-            onChange={(event) => {
-              setRoleFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="all">{he ? "כל התפקידים" : "All roles"}</option>
-            {(["customer", "worker", "admin", "ceo"] as const).map((role) => (
-              <option key={role} value={role}>
-                {roleLabel(role, locale)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="mgmt-filter-field">
-          {he ? "מצב" : "Status"}
-          <select
-            className="mgmt-select"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="all">{he ? "כל המצבים" : "All statuses"}</option>
-            <option value="active">{he ? "פעיל" : "Active"}</option>
-            <option value="suspended">{he ? "מושהה" : "Suspended"}</option>
-            <option value="blocked">{he ? "חסום" : "Blocked"}</option>
-          </select>
-        </label>
-      </Toolbar>
-      <div className="miro-card">
-        <div className="border-b border-border-subtle p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 className="text-2xl font-black">
-                {he ? "ספר החשבונות" : "Account directory"}
-              </h2>
-              <p className="mt-1 text-muted-foreground">
-                {he
-                  ? "צפייה וניהול חשבונות משתמשים במערכת"
-                  : "View and manage user accounts in the system"}
-              </p>
-            </div>
+      <div className="mgmt-records">
+        <Toolbar
+          searchValue={query}
+          onSearchChange={(value) => {
+            setQuery(value);
+            setOffset(0);
+          }}
+          searchLabel={he ? "חיפוש חשבונות" : "Search accounts"}
+          searchPlaceholder={
+            he ? "שם, אימייל או טלפון…" : "Name, email or phone…"
+          }
+        >
+          <label className="mgmt-filter-field">
+            {he ? "תפקיד" : "Role"}
+            <select
+              className="mgmt-select"
+              value={roleFilter}
+              onChange={(event) => {
+                setRoleFilter(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="all">{he ? "כל התפקידים" : "All roles"}</option>
+              {(["customer", "worker", "admin", "ceo"] as const).map((role) => (
+                <option key={role} value={role}>
+                  {roleLabel(role, locale)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mgmt-filter-field">
+            {he ? "מצב" : "Status"}
+            <select
+              className="mgmt-select"
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="all">{he ? "כל המצבים" : "All statuses"}</option>
+              <option value="active">{he ? "פעיל" : "Active"}</option>
+              <option value="suspended">{he ? "מושהה" : "Suspended"}</option>
+              <option value="blocked">{he ? "חסום" : "Blocked"}</option>
+            </select>
+          </label>
+        </Toolbar>
+        {(adminOnly || message) && (
+          <div className="mgmt-records__notice">
             {adminOnly && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-muted-foreground/10 text-muted-foreground">
                 <Eye className="h-3 w-3" aria-hidden="true" />
                 {he ? "מצב צפייה בלבד" : "View only"}
               </span>
             )}
+            {message && (
+              <p className="mt-3 text-sm" role="status" aria-live="polite">
+                <span
+                  className={`users-management__message ${
+                    messageType === "success"
+                      ? "users-management__message--success"
+                      : "users-management__message--error"
+                  }`}
+                >
+                  {messageType === "success" ? (
+                    <UserCheck className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <AlertCircle className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {message}
+                </span>
+              </p>
+            )}
           </div>
-          {message && (
-            <p className="mt-3 text-sm" role="status" aria-live="polite">
-              <span
-                className={`users-management__message ${
-                  messageType === "success"
-                    ? "users-management__message--success"
-                    : "users-management__message--error"
-                }`}
-              >
-                {messageType === "success" ? (
-                  <UserCheck className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <AlertCircle className="h-4 w-4" aria-hidden="true" />
-                )}
-                {message}
-              </span>
-            </p>
-          )}
-        </div>
+        )}
 
         {loading ? (
           <TableSkeleton
             columnWidths={["18%", "23%", "10%", "12%", "37%"]}
-            minWidth="74rem"
+            minWidth="61rem"
             columns={
               he
                 ? ["משתמש", "פרטי קשר", "תפקיד", "סטטוס", "פעולות"]
@@ -508,18 +495,11 @@ export function UsersManagement({
                   {users.map((user) => (
                     <tr key={user.id}>
                       <td className="users-management__td">
-                        <div className="users-management__user-info">
-                          <p className="users-management__user-name">
-                            <OverflowText
-                              text={
-                                user.full_name || (he ? "ללא שם" : "No name")
-                              }
-                            />
-                          </p>
-                          <p className="users-management__user-id">
-                            {user.id.slice(0, 8)}…
-                          </p>
-                        </div>
+                        <AccountIdentity
+                          name={user.full_name}
+                          id={user.id}
+                          fallback={he ? "ללא שם" : "No name"}
+                        />
                       </td>
                       <td className="users-management__td">
                         <a

@@ -51,17 +51,25 @@ export function RailList({
   const he = locale === "he";
   const copy = storefrontMerchandisingCopy[locale];
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
   const [pending, setPending] = useState<string | null>(null);
   const search = query.trim().toLowerCase();
   const matches = items
     .map((item, index) => ({ item, index }))
-    .filter(
-      ({ item: { products: p } }) =>
+    .filter(({ item }) => {
+      if (filter === "enabled" && !item.is_active) return false;
+      if (filter === "disabled" && item.is_active) return false;
+      if (filter === "promotion" && !item.promotion?.is_active) return false;
+      if (filter === "missingBadge" && item.productBadges.length) return false;
+      const p = item.products;
+      return (
         !search ||
         [p?.name_en, p?.name_he, p?.slug].some((value) =>
           value?.toLowerCase().includes(search),
-        ),
-    );
+        )
+      );
+    });
+  const filtered = !!search || filter !== "all";
   const searchLabel = he ? "חיפוש מוצרים בפס" : "Search rail products";
   const visibility = he ? "הצגה בפס" : "On rail";
   const busy = reordering || pending !== null;
@@ -94,23 +102,55 @@ export function RailList({
           <h2 id="rail-heading">{copy.railSectionTitle}</h2>
           <p>{copy.railSectionSubtitle}</p>
         </div>
-        <SearchField
-          value={query}
-          onValueChange={setQuery}
-          label={searchLabel}
-          placeholder={searchLabel}
-          className={styles.search}
-        />
+        <div className={styles.filters}>
+          <SearchField
+            value={query}
+            onValueChange={setQuery}
+            label={searchLabel}
+            placeholder={searchLabel}
+            className={styles.search}
+          />
+          <select
+            className="mgmt-select"
+            value={filter}
+            aria-label={he ? "סינון מוצרי הפס" : "Filter rail products"}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">{he ? "כל המוצרים" : "All products"}</option>
+            <option value="enabled">
+              {he ? "מופעלים בפס" : "Enabled entries"}
+            </option>
+            <option value="disabled">
+              {he ? "כבויים בפס" : "Disabled entries"}
+            </option>
+            <option value="promotion">
+              {he ? "מבצע מופעל" : "Promotion enabled"}
+            </option>
+            <option value="missingBadge">
+              {he ? "ללא מדבקה" : "No badge"}
+            </option>
+          </select>
+        </div>
       </div>
-      {search && (
+      {filtered && (
         <p role="status" className={styles.results}>
           {matches.length === 0
             ? he
               ? "לא נמצאו מוצרים בפס."
               : "No matching rail products."
             : he
-              ? `נמצאו ${matches.length} מתוך ${items.length}. נקו את החיפוש כדי לשנות סדר.`
-              : `${matches.length} of ${items.length} products. Clear search to reorder.`}
+              ? `נמצאו ${matches.length} מתוך ${items.length}. נקו את הסינון כדי לשנות סדר.`
+              : `${matches.length} of ${items.length} products. Clear filters to reorder.`}{" "}
+          <button
+            type="button"
+            className="mgmt-button mgmt-button--ghost"
+            onClick={() => {
+              setQuery("");
+              setFilter("all");
+            }}
+          >
+            {he ? "ניקוי מסננים" : "Clear filters"}
+          </button>
         </p>
       )}
       {matches.length > 0 && (
@@ -155,7 +195,7 @@ export function RailList({
                       type="button"
                       aria-label={label(copy.moveUp)}
                       title={copy.moveUp}
-                      disabled={busy || !!search || index === 0}
+                      disabled={busy || filtered || index === 0}
                       onClick={() => move(item, -1)}
                     >
                       <ChevronUp size={18} />
@@ -164,7 +204,7 @@ export function RailList({
                       type="button"
                       aria-label={label(copy.moveDown)}
                       title={copy.moveDown}
-                      disabled={busy || !!search || index === items.length - 1}
+                      disabled={busy || filtered || index === items.length - 1}
                       onClick={() => move(item, 1)}
                     >
                       <ChevronDown size={18} />

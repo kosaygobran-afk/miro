@@ -307,17 +307,17 @@
   }
   .mgmt-sidebar__nav {
     margin-block-start: 0.75rem;
-    padding: 0.75rem 0.75rem 1rem;
+    padding: 0.25rem 0.125rem 1rem;
     scroll-padding-block: 1rem;
     overscroll-behavior: contain;
     scrollbar-gutter: stable both-edges;
   }
   .mgmt-nav {
     padding-inline: 0.25rem;
-    gap: 1.25rem;
+    gap: 0.75rem;
   }
   .mgmt-nav__section {
-    gap: 0.5rem;
+    gap: 0.125rem;
   }
   .mgmt-nav__section-label {
     margin: 0;
@@ -330,55 +330,51 @@
     letter-spacing: normal;
   }
   .mgmt-nav__list {
-    gap: 0.25rem;
+    gap: 0.0625rem;
   }
-  .mgmt-nav__link {
-    min-block-size: 3rem;
-    gap: 0.625rem;
-    padding: 0.5rem 0.625rem;
-    border-radius: 0.75rem;
+  .mgmt-nav .mgmt-nav__link {
+    min-block-size: 2.875rem;
+    gap: 0.75rem;
+    padding: 0.4rem 0.65rem;
+    border-radius: 0.65rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    background: var(--surface);
+    color: var(--muted-foreground);
+    border: 1px solid transparent;
+    box-shadow: none;
   }
   .mgmt-nav__label {
     white-space: normal;
     overflow-wrap: anywhere;
-    line-height: 1.45;
+    line-height: 1.35;
   }
-  .mgmt-nav__icon {
-    box-sizing: border-box;
-    flex: 0 0 1.75rem;
-    inline-size: 1.75rem;
-    block-size: 1.75rem;
-    padding: 0.25rem;
-    border: 1px solid
-      color-mix(in srgb, var(--accent-text) 20%, var(--border-subtle));
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--accent-text) 6%, var(--surface-muted));
-    color: color-mix(in srgb, var(--accent-text) 55%, var(--muted-foreground));
+  .mgmt-nav .mgmt-nav__link .mgmt-nav__icon {
+    flex: 0 0 1.2rem;
+    inline-size: 1.2rem;
+    block-size: 1.2rem;
+    padding: 0;
+    border: none;
+    background-color: inherit;
+    color: inherit;
+    stroke-width: 1.7;
   }
-  .mgmt-nav__link--active {
-    border-inline-start-width: 1px;
+  .mgmt-nav .mgmt-nav__link:is(:hover, :focus-visible) {
+    background: var(--miro-hover);
+    color: var(--foreground);
   }
-  .mgmt-nav__link:is(:hover, :focus-visible) .mgmt-nav__icon {
-    border-color: color-mix(
-      in srgb,
-      var(--accent-text) 45%,
-      var(--border-subtle)
-    );
-    background: color-mix(in srgb, var(--primary) 9%, var(--surface));
-    color: var(--accent-text);
+  .mgmt-nav .mgmt-nav__link[aria-current] {
+    background: var(--miro-gold);
+    color: var(--miro-on-gold);
+    font-weight: 720;
   }
-  .mgmt-nav__link--active .mgmt-nav__icon {
-    background: color-mix(in srgb, var(--accent-text) 10%, var(--surface));
-    border-color: color-mix(
-      in srgb,
-      var(--accent-text) 45%,
-      var(--border-subtle)
-    );
-    color: var(--accent-text);
+  .mgmt-nav .mgmt-nav__link[aria-current] .mgmt-nav__badge {
+    background: var(--miro-tint);
+    color: var(--miro-on-gold);
   }
   .mgmt-nav__link:focus-visible {
     outline: 2px solid var(--focus-ring);
-    outline-offset: -2px;
+    outline-offset: 1px;
   }
   .mgmt-sidebar__footer {
     display: flex;
@@ -570,18 +566,6 @@
   .mgmt-page-header__title:dir(rtl) {
     letter-spacing: normal;
   }
-  .mgmt-page-header__symbol {
-    flex: none;
-    display: grid;
-    place-items: center;
-    inline-size: 2.6rem;
-    block-size: 2.6rem;
-    color: var(--accent-text);
-    border: 1px solid
-      color-mix(in srgb, var(--accent-text) 25%, var(--border-subtle));
-    border-radius: 0.8rem;
-    background: color-mix(in srgb, var(--accent-text) 8%, var(--surface));
-  }
   .mgmt-page-header__subtitle {
     margin-block: 0.2rem 0;
     line-height: 1.55;
@@ -729,4 +713,589 @@
 .mgmt-scroll-region__rail button:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* Keep the selected branch in view. Only inactive sections can be folded. */
+.mgmt-nav__list[hidden] {
+  display: none;
+}
+.mgmt-nav .mgmt-nav__section-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding-inline: 0.6rem;
+  border-radius: 0.55rem;
+  text-align: start;
+}
+.mgmt-nav__fold {
+  cursor: pointer;
+}
+.mgmt-nav__fold[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+.mgmt-nav__fold[aria-expanded="false"]:dir(rtl) svg {
+  transform: rotate(90deg);
+}
+.mgmt-nav__fold:is(:hover, :focus-visible) {
+  background: var(--surface-muted);
+  color: var(--accent-text);
+}
+.mgmt-nav__fold:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.mgmt-nav .mgmt-nav__current {
+  color: var(--accent-text);
+}
+@media (pointer: coarse) {
+  .mgmt-nav__section .mgmt-nav__fold {
+    min-block-size: 2.75rem;
+  }
+}
+
+:root[data-appearance-version="2"] {
+  .mgmt-shell {
+    --navbar-content-height: 4rem;
+    --mgmt-content-padding: clamp(0.75rem, 1.8vw, 2rem);
+    --mgmt-sidebar-width: 15.5rem;
+    --mgmt-stack-gap: 1.25rem;
+    --mgmt-panel-padding: 1.25rem;
+    --mgmt-radius-card: 1rem;
+  }
+  .mgmt-shell:not([data-density="comfortable"]) {
+    --mgmt-stack-gap: 0.95rem;
+    --mgmt-panel-padding: clamp(0.75rem, 1vw, 1rem);
+    --mgmt-field-gap: 0.75rem;
+  }
+  .mgmt-shell .mgmt-shell__main {
+    padding: var(--mgmt-content-padding);
+  }
+  .mgmt-shell
+    :is(
+      .mgmt-page-stack,
+      .insight-report-workspace,
+      .insight-analytics-stack,
+      .insight-finance-context,
+      .mgmt-form-section__body
+    ) {
+    gap: var(--mgmt-stack-gap);
+  }
+  .mgmt-shell
+    :is(
+      .mgmt-form-section__header,
+      .mgmt-form-section__body,
+      .mgmt-toolbar,
+      .insight-card,
+      .mgmt-list-footer
+    ) {
+    padding: var(--mgmt-panel-padding);
+  }
+  .mgmt-shell .mgmt-page-header__title {
+    font-size: clamp(1.65rem, 2.15vw, 2.25rem);
+    font-weight: 730;
+    line-height: 1.15;
+  }
+  .mgmt-shell .mgmt-page-header__title:dir(ltr) {
+    letter-spacing: -0.035em;
+  }
+  .mgmt-shell .mgmt-page-header__subtitle {
+    margin: 0.3rem 0 0;
+    color: var(--miro-subtle);
+    font-size: 0.9rem;
+    line-height: 1.4;
+  }
+  .mgmt-shell .mgmt-form-section__title {
+    font-size: 1.05rem;
+    line-height: 1.4;
+  }
+  .mgmt-shell .mgmt-form-section__description {
+    line-height: 1.45;
+  }
+  .mgmt-shell
+    :is(
+      .mgmt-toolbar__row,
+      .mgmt-toolbar__filters,
+      .accounts-filter-row,
+      .mgmt-page-header__row
+    ) {
+    gap: 0.65rem;
+  }
+  .mgmt-shell :is(.mgmt-field, .mgmt-filter-field, .mgmt-date-range--labelled) {
+    gap: 0.3rem;
+  }
+  .mgmt-shell .mgmt-page-summary {
+    gap: 0.625rem;
+  }
+  .mgmt-shell .mgmt-page-summary__scope {
+    text-align: start;
+    margin: 0;
+  }
+  .mgmt-shell .mgmt-table__caption {
+    padding: 0.55rem 0.875rem;
+    font-weight: 650;
+  }
+  .mgmt-shell .mgmt-table__head th {
+    padding-block: 0.65rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .mgmt-shell:not([data-density="comfortable"])
+    :is(.mgmt-table__body td, .users-management__td, .customers-manager__td) {
+    padding-block: 0.5rem;
+  }
+  .mgmt-shell .mgmt-metric-card {
+    padding: var(--mgmt-panel-padding);
+    gap: 0.4rem;
+    border-radius: 0.9rem;
+  }
+  .mgmt-shell .mgmt-metric-card .mgmt-metric-card__icon {
+    min-inline-size: 2.125rem;
+    min-block-size: 2.125rem;
+    inline-size: 2.125rem;
+    block-size: 2.125rem;
+    border-radius: 0.65rem;
+  }
+  .mgmt-shell .mgmt-metric-card__content {
+    gap: 0.18rem;
+  }
+  .mgmt-shell .mgmt-metric-card__label {
+    font-size: 0.825rem;
+    line-height: 1.4;
+  }
+  .mgmt-shell .mgmt-metric-card__footer {
+    padding-block-start: 0.4rem;
+    margin: 0;
+  }
+  .mgmt-shell
+    .mgmt-page-summary
+    .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+    padding: 0.7rem;
+  }
+  .mgmt-shell .mgmt-page-summary .mgmt-metric-card__value {
+    font-size: 1.4rem;
+  }
+  :is(.mgmt-shell, #mgmt-overlay-portal-host) {
+    :is(.mgmt-button, .mgmt-icon-action, .mgmt-search-field) {
+      border-radius: 0.7rem;
+    }
+    .mgmt-button {
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .mgmt-button--ghost:not(:disabled):hover {
+      color: var(--accent-text);
+      border-color: var(--accent-text);
+    }
+    :is(.mgmt-button, .mgmt-icon-action):focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .mgmt-activation-switch[aria-checked="true"]
+      .mgmt-activation-switch__track {
+      background: var(--miro-success-bg);
+      border-color: var(--success-text);
+    }
+    .mgmt-workspace-preferences__choice:has(input:checked) {
+      background: color-mix(in srgb, var(--miro-gold) 10%, var(--surface));
+      border-color: var(--accent-text);
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-appearance-version="2"][data-motion-micro-interactions="true"]
+    :is(.mgmt-shell, #mgmt-overlay-portal-host) {
+    .mgmt-nav__fold svg {
+      transition: transform 150ms ease;
+    }
+    :is(.mgmt-button, .mgmt-icon-action, .mgmt-nav__fold, .mgmt-nav__link) {
+      transition:
+        background-color 140ms ease,
+        border-color 140ms ease,
+        color 140ms ease,
+        scale 110ms ease;
+    }
+    :is(
+        .mgmt-button,
+        .mgmt-icon-action,
+        .mgmt-nav__fold,
+        .mgmt-nav__link
+      ):active:not(:disabled, [aria-disabled="true"]) {
+      scale: 0.98;
+    }
+  }
+}
+
+/* On narrow screens the dialog retains IDs and full details. Keep the
+   timestamp, action, actor and open control together on every row. */
+.mgmt-audit-page .mgmt-table {
+  container-type: inline-size;
+}
+.mgmt-audit-actor {
+  display: none;
+}
+.mgmt-shell .mgmt-audit-records :is(td, th):last-child {
+  width: 3.75rem;
+  padding-inline: 0.25rem;
+}
+.mgmt-shell .mgmt-audit-records :is(td, .mgmt-status-badge) {
+  overflow-wrap: anywhere;
+}
+@container (max-width:60rem) {
+  .mgmt-shell .mgmt-audit-records {
+    :is(td, th):nth-child(5) {
+      display: none;
+    }
+    :is(td, th):not(:last-child) {
+      width: auto;
+      padding-inline: 0.45rem;
+    }
+    time {
+      white-space: normal;
+    }
+  }
+}
+@container (max-width:38rem) {
+  .mgmt-shell .mgmt-audit-records {
+    :is(td, th):is(:nth-child(2), :nth-child(4)) {
+      display: none;
+    }
+    .mgmt-audit-actor {
+      display: block;
+      color: var(--muted-foreground);
+      font-size: 0.8rem;
+      margin-block-start: 0.15rem;
+    }
+    .mgmt-status-badge {
+      white-space: normal;
+      max-inline-size: 100%;
+    }
+    time {
+      font-size: 0.8rem;
+    }
+  }
+}
+.mgmt-audit-details {
+  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.mgmt-audit-details > div {
+  padding-block-end: 0.55rem;
+  min-inline-size: 0;
+}
+.mgmt-audit-details > div:last-child {
+  grid-column: 1/-1;
+}
+.mgmt-audit-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: isolate;
+}
+
+:root[data-appearance-version="2"] .mgmt-shell {
+  .mgmt-products-page {
+    gap: var(--mgmt-stack-gap);
+  }
+  .mgmt-page-summary,
+  .mgmt-directory-progress {
+    margin-block: 0;
+  }
+  .users-management .miro-card > .border-b {
+    padding: var(--mgmt-panel-padding);
+  }
+  .users-management .users-management__table {
+    min-inline-size: 61rem;
+  }
+  .users-management .users-management__actions .users-management__select {
+    flex-basis: 8.25rem;
+    inline-size: 8.25rem;
+  }
+  .mgmt-page-stack > .mgmt-form-section + .mgmt-form-section {
+    margin-block-start: 0;
+  }
+}
+:root[data-appearance-version="2"]
+  #mgmt-overlay-portal-host
+  :is(
+    .mgmt-dialog__header,
+    .mgmt-drawer__header,
+    .mgmt-dialog__body,
+    .mgmt-drawer__body
+  ) {
+  padding: clamp(0.9rem, 1.45vw, 1.25rem);
+}
+
+/* Leave the shallow landscape viewport to the field and software keyboard.
+   The topbar stays in the normal document flow while a page input is active. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  :root:has(.mgmt-shell__main :is(input, textarea):focus) {
+    scroll-padding-top: 0;
+  }
+  .mgmt-shell:has(.mgmt-shell__main :is(input, textarea):focus) {
+    .mgmt-topbar {
+      position: relative;
+    }
+    .mgmt-shell__main :is(input, textarea):focus {
+      scroll-margin-block-start: calc(
+        var(--mgmt-stickybar-height, 0px) + 0.1rem
+      );
+    }
+  }
+}
+
+.mgmt-audit-filters {
+  display: contents;
+}
+@media (width > 40rem) {
+  .mgmt-shell .mgmt-audit-page .mgmt-toolbar .mgmt-button.mgmt-audit-toggle {
+    display: none;
+  }
+}
+@media (width <= 40rem) {
+  .mgmt-audit-toggle[aria-expanded="false"] + .mgmt-audit-filters {
+    display: none;
+  }
+}
+
+.mgmt-shell .mgmt-categories-table :is(td, th) {
+  padding-inline: 0.4rem;
+  overflow-wrap: anywhere;
+}
+@media (width <= 40rem) {
+  :root[data-appearance-version="2"]
+    .mgmt-shell:not([data-density="comfortable"])
+    .mgmt-page-summary {
+    gap: 0.4rem;
+    .mgmt-metric-card:has(.mgmt-metric-card__icon) {
+      padding: 0.45rem;
+      min-block-size: 0;
+    }
+    .mgmt-metric-card__content {
+      grid-template-columns: minmax(0, 1fr) auto;
+      justify-items: start;
+      align-items: center;
+      gap: 0.4rem;
+      text-align: start;
+    }
+    .mgmt-metric-card__value {
+      font-size: 1.125rem;
+      max-inline-size: 6ch;
+      overflow-wrap: anywhere;
+    }
+  }
+  :root[data-appearance-version="2"]
+    .mgmt-shell
+    :is(.mgmt-topbar, .mgmt-topbar__start) {
+    gap: 0.375rem;
+  }
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar__title {
+    font-size: 0.8125rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* A workspace title is outside its data panels, including with the optional finish. */
+:root[data-appearance-version="2"]
+  :is(.mgmt-shell-root, #mgmt-overlay-portal-host)
+  .mgmt-shell
+  .mgmt-page-header.mgmt-workspace-header {
+  background: none;
+  box-shadow: none;
+  border: none;
+  padding: 0;
+  gap: 0;
+}
+
+/* Align modal workspaces with the record lists. Keep long forms independently
+   scrollable between their heading and actions on desktop. */
+:root[data-appearance-version="2"] #mgmt-overlay-portal-host {
+  :is(.mgmt-dialog, .mgmt-drawer) {
+    border-radius: 1rem;
+    color: var(--foreground);
+  }
+  :is(.mgmt-dialog__header, .mgmt-drawer__header) {
+    padding: 0.75rem 1.125rem;
+    border-block-end: 1px solid var(--border-subtle);
+    background: var(--surface-muted);
+  }
+  :is(.mgmt-dialog__title, .mgmt-drawer__title) {
+    font-size: 1.125rem;
+    font-weight: 670;
+  }
+  :is(.mgmt-dialog__close, .mgmt-drawer__close) {
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.625rem;
+    min-inline-size: 2.5rem;
+    min-block-size: 2.5rem;
+  }
+  :is(.mgmt-dialog__close, .mgmt-drawer__close):is(:hover, :focus-visible) {
+    color: var(--accent-text);
+    border-color: currentColor;
+  }
+  .mgmt-dialog__description {
+    padding: 0.875rem 1.125rem 0;
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+  .mgmt-dialog__body {
+    padding: 1rem 1.125rem;
+    min-inline-size: 0;
+  }
+  .mgmt-dialog__footer {
+    padding: 0.75rem 1.125rem;
+    background: var(--surface-muted);
+  }
+  .mgmt-audit-dialog,
+  .mgmt-finder-dialog {
+    max-inline-size: 43rem;
+  }
+  .mgmt-audit-details {
+    gap: 0.7rem 1.25rem;
+  }
+  .mgmt-audit-details > div {
+    gap: 0.2rem;
+  }
+  .mgmt-audit-details dt {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: none;
+  }
+  .mgmt-audit-details dd {
+    font-variant-numeric: tabular-nums;
+  }
+  .mgmt-audit-details > div:last-child {
+    border-block-end: none;
+    gap: 0.45rem;
+    padding: 0;
+  }
+  .mgmt-audit-details > div:last-child dd {
+    background: var(--background);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.7rem;
+    padding: 0.875rem;
+    font:
+      0.825rem/1.55 ui-monospace,
+      monospace;
+  }
+  .mgmt-workspace-finder__results {
+    gap: 0.1rem;
+    border-block-start: 1px solid var(--border-subtle);
+  }
+  .mgmt-workspace-finder__link {
+    min-block-size: 3.125rem;
+    border: none;
+    padding: 0.375rem 0.65rem;
+    border-radius: 0.55rem;
+    background: transparent;
+    color: var(--foreground);
+    font-size: 0.9rem;
+  }
+  .mgmt-workspace-finder__link:is(:hover, :focus-visible),
+  .mgmt-workspace-finder:has(input:focus)
+    .mgmt-workspace-finder__link:first-child {
+    background: var(--miro-tint);
+    color: var(--accent-text);
+  }
+  .mgmt-workspace-finder__link:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .mgmt-workspace-finder__icon {
+    inline-size: 2rem;
+    block-size: 2rem;
+    border-radius: 0.55rem;
+  }
+  .mgmt-workspace-finder__text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem 0.75rem;
+    justify-content: space-between;
+  }
+  .mgmt-workspace-finder__text > span {
+    font-size: 0.8rem;
+  }
+  .mgmt-workspace-note {
+    margin: 1rem 0 0;
+  }
+  .mgmt-density-preview {
+    align-content: space-evenly;
+    gap: 0;
+    block-size: 4.5rem;
+    background: var(--background);
+    border: 1px solid var(--border-subtle);
+    padding: 0.35rem 0.6rem;
+    border-radius: 0.55rem;
+  }
+  .mgmt-density-preview i {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20%;
+    gap: 20%;
+    block-size: 4px;
+  }
+  .mgmt-density-preview i::before,
+  .mgmt-density-preview i::after {
+    content: "";
+    border-radius: 2px;
+    background: var(--miro-control-border);
+  }
+  .mgmt-density-preview i::after {
+    background: var(--accent-text);
+  }
+  .mgmt-density-preview i:nth-child(2n)::before {
+    width: 70%;
+  }
+  .mgmt-workspace-preferences__choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    border-radius: 0.85rem;
+    align-content: start;
+    align-items: start;
+    padding: 0.875rem;
+    gap: 0.7rem;
+  }
+  .mgmt-workspace-preferences__choice > .mgmt-density-preview {
+    grid-column: 1 / -1;
+  }
+  .mgmt-workspace-preferences__choice strong {
+    font-size: 0.95rem;
+  }
+  .mgmt-workspace-preferences__choice input {
+    margin-block-start: 0.125rem;
+  }
+  @media (min-width: 36rem) {
+    .mgmt-workspace-preferences {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 60rem) and (min-height: 38rem) {
+    .mgmt-editor-dialog {
+      max-inline-size: 58rem;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+    .mgmt-editor-dialog .mgmt-dialog__body {
+      min-block-size: 0;
+      overflow: auto;
+      overscroll-behavior: contain;
+    }
+    .mgmt-dialog .mgmt-field {
+      gap: 0.35rem;
+    }
+    .mgmt-dialog .mgmt-field :is(select, input.miro-input):not([type="file"]) {
+      min-block-size: 2.5rem;
+      padding-block: 0.5rem;
+      border-radius: 0.625rem;
+    }
+    .mgmt-dialog .mgmt-field__description {
+      line-height: 1.4;
+    }
+  }
 }

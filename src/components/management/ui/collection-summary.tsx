@@ -1,25 +1,59 @@
-import { Boxes, CheckCircle2, Layers3, CircleDashed } from "lucide-react";
+import {
+  Boxes,
+  CheckCircle2,
+  Layers3,
+  CircleDashed,
+  ShieldCheck,
+  Users,
+  UserRoundX,
+  Archive,
+  FilePenLine,
+  Clock3,
+  PackageOpen,
+  ContactRound,
+  Warehouse,
+  FolderTree,
+  ScrollText,
+  ListChecks,
+  Tags,
+  Wrench,
+  Truck,
+  ArchiveX,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { MetricCard } from "./metric-card";
-import { OverflowText } from "./overflow-text";
+
+const summaryIcons = {
+  products: [Boxes, CheckCircle2, FilePenLine, Archive],
+  categories: [FolderTree, CheckCircle2, CircleDashed, PackageOpen],
+  services: [Wrench, CheckCircle2, CircleDashed],
+  inventory: [Layers3, Warehouse, PackageOpen, ArchiveX],
+  suppliers: [Truck, CheckCircle2, CircleDashed, ContactRound],
+  users: [Users, CheckCircle2, ShieldCheck, UserRoundX],
+  customers: [Users, CheckCircle2, Clock3, UserRoundX],
+  audit: [ScrollText, ListChecks, Layers3, Tags],
+  rail: [Boxes, CheckCircle2, Layers3, Tags],
+};
 
 /** Counts must declare their scope: a loaded collection is not the whole database. */
 export function CollectionSummary({
   items,
   scope,
+  kind = "rail",
 }: {
   items: { label: string; value: ReactNode }[];
   scope?: string;
+  kind?: keyof typeof summaryIcons;
 }) {
-  const icons = [Boxes, CheckCircle2, Layers3, CircleDashed];
+  const icons = summaryIcons[kind];
   return (
-    <div className="mgmt-page-summary">
+    <div className="mgmt-page-summary" data-summary={kind}>
       {items.map((item, index) => {
         const Icon = icons[index % icons.length];
         return (
           <MetricCard
             key={item.label}
-            label={<OverflowText text={item.label} />}
+            label={item.label}
             value={item.value}
             icon={<Icon size={19} />}
           />

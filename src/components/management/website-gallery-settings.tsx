@@ -565,7 +565,7 @@ export function WebsiteGalleryEditor({
     ? "הדביקו קישור HTTPS ישיר לתמונה."
     : "Paste a direct HTTPS link to an image.";
   const previewTitle = he ? "בדיקת הגלריה" : "Test gallery";
-  const heading = he ? "תמונות האתר" : "Website images";
+  const heading = he ? "גלריות ותמונות בעמודים" : "Galleries and page photos";
   const locations: Array<readonly [GalleryKey | "other", string]> =
     WEBSITE_GALLERY_KEYS.map((key) => [key, locationLabel[key]] as const);
   if (slots.length) locations.push(["other", locationLabel.other]);
@@ -626,20 +626,17 @@ export function WebsiteGalleryEditor({
         )}
         {draft && (
           <fieldset className={styles.editor} disabled={Boolean(request)}>
-            <SelectField
-              label={he ? "מיקום באתר" : "Website placement"}
-              value={placement}
-              items={locations}
-              onChange={(value) => {
-                setPlacement(value);
-                setImageIndex(0);
-              }}
-            />
-            {gallery && (
-              <>
-                {placement !== "other" && (
-                  <p className={styles.hint}>{placementHint[placement]}</p>
-                )}
+            <div className={styles.placement}>
+              <SelectField
+                label={he ? "מיקום באתר" : "Website placement"}
+                value={placement}
+                items={locations}
+                onChange={(value) => {
+                  setPlacement(value);
+                  setImageIndex(0);
+                }}
+              />
+              {gallery && (
                 <div className={styles.toolbar}>
                   <button
                     type="button"
@@ -667,201 +664,176 @@ export function WebsiteGalleryEditor({
                     {he ? "שחזור ברירת המחדל" : "Restore placement defaults"}
                   </button>
                 </div>
-                <div className={styles.fields}>
-                  <SelectField
-                    label={he ? "מעבר בין תמונות" : "Image transition"}
-                    description={
-                      he
-                        ? "התנועה באתר כפופה להגדרה הכללית ולהעדפת הפחתת תנועה."
-                        : "Public transitions follow the site’s motion settings and the visitor’s reduced-motion preference."
-                    }
-                    value={gallery.animation}
-                    items={[
-                      [
-                        "flip-up",
-                        he
-                          ? "התמזגות עם זום עדין"
-                          : "Dissolve with subtle zoom",
-                      ],
-                      [
-                        "swipe-left",
-                        he
-                          ? "התמזגות עם הסטה קלה"
-                          : "Dissolve with subtle drift",
-                      ],
-                      ["fade", he ? "התמזגות" : "Dissolve"],
-                      ["none", he ? "החלפה מיידית" : "Instant change"],
-                    ]}
-                    onChange={(animation) => updateGallery({ animation })}
-                  />
-                  <SelectField
-                    label={he ? "עיבוד צבע" : "Color effect"}
-                    value={gallery.effect}
-                    items={[
-                      ["natural", he ? "טבעי" : "Natural"],
-                      ["warm", he ? "חם" : "Warm"],
-                      ["mono", he ? "שחור ולבן" : "Monochrome"],
-                    ]}
-                    onChange={(effect) => updateGallery({ effect })}
-                  />
-                  <SelectField
-                    label={he ? "דפדוף בין תמונות" : "Image playback"}
-                    description={
-                      he
-                        ? "הדפדוף הידני זמין תמיד בחצים ובמגע."
-                        : "Visitors can always use arrows or touch to browse."
-                    }
-                    value={gallery.autoplay ? "automatic" : "manual"}
-                    items={[
-                      ["automatic", he ? "אוטומטי" : "Automatic"],
-                      ["manual", he ? "ידני" : "Manual"],
-                    ]}
-                    onChange={(value) =>
-                      updateGallery({ autoplay: value === "automatic" })
-                    }
-                  />
-                  {gallery.autoplay && (
-                    <RangeField
-                      label={
-                        he ? "זמן בין תמונות בשניות" : "Seconds between images"
-                      }
-                      min={5}
-                      max={30}
-                      value={gallery.interval}
-                      units=""
-                      onChange={(interval) => updateGallery({ interval })}
-                    />
-                  )}
-                  <RangeField
-                    label={he ? "עיגול פינות" : "Corner radius"}
-                    min={0}
-                    max={32}
-                    value={gallery.radius}
-                    units=" px"
-                    onChange={(radius) => updateGallery({ radius })}
-                  />
-                  <RangeField
-                    label={he ? "עובי מסגרת" : "Border width"}
-                    min={0}
-                    max={6}
-                    value={gallery.border}
-                    units=" px"
-                    onChange={(border) => updateGallery({ border })}
-                  />
-                </div>
+              )}
+            </div>
+            {gallery && (
+              <>
+                {placement !== "other" && (
+                  <p className={styles.hint}>{placementHint[placement]}</p>
+                )}
                 <div className={styles.imageEditor}>
-                  <div className={styles.toolbar}>
-                    <button
-                      type="button"
-                      className={secondary}
-                      disabled={
-                        gallery.images.length >= MAX_WEBSITE_GALLERY_IMAGES
-                      }
-                      ref={addImageRef}
-                      onClick={() => {
-                        updateGallery({
-                          images: [...gallery.images, emptyImage],
-                        });
-                        setImageIndex(gallery.images.length);
-                      }}
-                    >
-                      <Plus size={17} aria-hidden="true" />{" "}
-                      {he ? "הוספת תמונה" : "Add image"}
-                    </button>
-                    <span className={styles.hint}>
-                      {he ? "תמונות בגלריה" : "Gallery images"}{" "}
-                      <bdi>
-                        {gallery.images.length} / {MAX_WEBSITE_GALLERY_IMAGES}
-                      </bdi>
-                    </span>
+                  <div className={styles.assets}>
+                    {gallery.images.length > 0 && (
+                      <div
+                        role="group"
+                        aria-label={
+                          he ? "בחירת תמונה לעריכה" : "Select a gallery image"
+                        }
+                        className={styles.thumbnails}
+                      >
+                        {gallery.images.map((item, index) => {
+                          const photo = websiteImageUrlSchema.safeParse(
+                            item.url,
+                          );
+                          const label =
+                            (he ? item.altHe : item.altEn) ||
+                            (he ? "תמונה חדשה" : "New image");
+                          return (
+                            <button
+                              type="button"
+                              key={index}
+                              aria-label={`${index + 1}. ${label}`}
+                              title={label}
+                              aria-pressed={index === imageIndex}
+                              onClick={() => setImageIndex(index)}
+                            >
+                              {photo.success ? (
+                                <Image
+                                  src={photo.data}
+                                  alt=""
+                                  width={52}
+                                  height={52}
+                                  unoptimized
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <Images size={20} aria-hidden="true" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <div className={styles.toolbar}>
+                      <button
+                        type="button"
+                        className={secondary}
+                        disabled={
+                          gallery.images.length >= MAX_WEBSITE_GALLERY_IMAGES
+                        }
+                        ref={addImageRef}
+                        onClick={() => {
+                          updateGallery({
+                            images: [...gallery.images, emptyImage],
+                          });
+                          setImageIndex(gallery.images.length);
+                        }}
+                      >
+                        <Plus size={17} aria-hidden="true" />{" "}
+                        {he ? "הוספת תמונה" : "Add image"}
+                      </button>
+                      <span className={styles.hint}>
+                        {he ? "תמונות בגלריה" : "Gallery images"}{" "}
+                        <bdi>
+                          {gallery.images.length} / {MAX_WEBSITE_GALLERY_IMAGES}
+                        </bdi>
+                      </span>
+                    </div>
                   </div>
                   {image ? (
-                    <>
-                      <div className={styles.imageToolbar}>
-                        <SelectField
-                          label={he ? "תמונה לעריכה" : "Image to edit"}
-                          value={String(imageIndex)}
-                          items={gallery.images.map((item, index) => [
-                            String(index),
-                            `${index + 1}. ${(he ? item.altHe : item.altEn) || (he ? "תמונה חדשה" : "New image")}`,
-                          ])}
-                          onChange={(value) => setImageIndex(Number(value))}
-                        />
-                        <div className={styles.toolbar}>
-                          <button
-                            type="button"
-                            className={secondary}
-                            aria-label={
-                              he ? "העברה למיקום קודם" : "Move image earlier"
-                            }
-                            disabled={imageIndex === 0}
-                            onClick={() => moveImage(-1)}
-                          >
-                            <ArrowUp size={17} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className={secondary}
-                            aria-label={
-                              he ? "העברה למיקום הבא" : "Move image later"
-                            }
-                            disabled={imageIndex >= gallery.images.length - 1}
-                            onClick={() => moveImage(1)}
-                          >
-                            <ArrowDown size={17} aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            className="mgmt-button mgmt-button--danger"
-                            onClick={removeImage}
-                          >
-                            <Trash2 size={17} aria-hidden="true" />{" "}
-                            {he ? "הסרה" : "Remove"}
-                          </button>
-                        </div>
+                    <div className={styles.workbench}>
+                      <div className={styles.preview}>
+                        <h3>
+                          {he ? "תצוגת מסגרת" : "Framing preview"}
+                          <bdi dir="ltr">
+                            {imageIndex + 1} / {gallery.images.length}
+                          </bdi>
+                        </h3>
+                        {canPreviewImage ? (
+                          <WebsiteGallery
+                            key={image.url}
+                            gallery={{ ...gallery, images: [image] }}
+                            locale={locale}
+                            preview
+                          />
+                        ) : (
+                          <p className={styles.hint}>
+                            {he
+                              ? "בחרו קובץ או הזינו כתובת כדי לראות את המסגרת."
+                              : "Choose a file or enter a URL to preview the framing."}
+                          </p>
+                        )}
                       </div>
-                      <details key={placement} className={styles.movePanel}>
-                        <summary>
-                          {he ? "העברה לגלריה אחרת" : "Move to another gallery"}
-                        </summary>
-                        <div className={styles.toolbar}>
-                          {WEBSITE_GALLERY_KEYS.filter(
-                            (key) => key !== placement,
-                          ).map((key) => (
+                      <div className={styles.imageFields}>
+                        <div className={styles.imageToolbar}>
+                          <SelectField
+                            label={he ? "תמונה לעריכה" : "Image to edit"}
+                            value={String(imageIndex)}
+                            items={gallery.images.map((item, index) => [
+                              String(index),
+                              `${index + 1}. ${(he ? item.altHe : item.altEn) || (he ? "תמונה חדשה" : "New image")}`,
+                            ])}
+                            onChange={(value) => setImageIndex(Number(value))}
+                          />
+                          <div className={styles.toolbar}>
                             <button
-                              key={key}
                               type="button"
                               className={secondary}
-                              disabled={
-                                draft.galleries[key].images.length >=
-                                MAX_WEBSITE_GALLERY_IMAGES
+                              aria-label={
+                                he ? "העברה למיקום קודם" : "Move image earlier"
                               }
-                              onClick={() => moveToGallery(key)}
+                              disabled={imageIndex === 0}
+                              onClick={() => moveImage(-1)}
                             >
-                              {locationLabel[key]}
+                              <ArrowUp size={17} aria-hidden="true" />
                             </button>
-                          ))}
+                            <button
+                              type="button"
+                              className={secondary}
+                              aria-label={
+                                he ? "העברה למיקום הבא" : "Move image later"
+                              }
+                              disabled={imageIndex >= gallery.images.length - 1}
+                              onClick={() => moveImage(1)}
+                            >
+                              <ArrowDown size={17} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className="mgmt-button mgmt-button--danger"
+                              onClick={removeImage}
+                            >
+                              <Trash2 size={17} aria-hidden="true" />{" "}
+                              {he ? "הסרה" : "Remove"}
+                            </button>
+                          </div>
                         </div>
-                      </details>
-                      <div className={styles.workbench}>
-                        <div className={styles.preview}>
-                          <h3>{he ? "תצוגת מסגרת" : "Framing preview"}</h3>
-                          {canPreviewImage ? (
-                            <WebsiteGallery
-                              key={image.url}
-                              gallery={{ ...gallery, images: [image] }}
-                              locale={locale}
-                              preview
-                            />
-                          ) : (
-                            <p className={styles.hint}>
-                              {he
-                                ? "בחרו קובץ או הזינו כתובת כדי לראות את המסגרת."
-                                : "Choose a file or enter a URL to preview the framing."}
-                            </p>
-                          )}
-                        </div>
-                        <div className={styles.imageFields}>
+                        <details key={placement} className={styles.movePanel}>
+                          <summary>
+                            {he
+                              ? "העברה לגלריה אחרת"
+                              : "Move to another gallery"}
+                          </summary>
+                          <div className={styles.toolbar}>
+                            {WEBSITE_GALLERY_KEYS.filter(
+                              (key) => key !== placement,
+                            ).map((key) => (
+                              <button
+                                key={key}
+                                type="button"
+                                className={secondary}
+                                disabled={
+                                  draft.galleries[key].images.length >=
+                                  MAX_WEBSITE_GALLERY_IMAGES
+                                }
+                                onClick={() => moveToGallery(key)}
+                              >
+                                {locationLabel[key]}
+                              </button>
+                            ))}
+                          </div>
+                        </details>
+                        <div className={styles.fields}>
                           <TextField
                             label={urlLabel}
                             description={urlHelp}
@@ -879,88 +851,78 @@ export function WebsiteGalleryEditor({
                               )
                             }
                           />
-                          <div className={styles.fields}>
-                            <TextField
-                              label={
-                                he ? "תיאור בעברית" : "Hebrew alternative text"
-                              }
-                              dir="rtl"
-                              lang="he"
-                              value={image.altHe}
-                              onChange={(altHe) => updateImage({ altHe })}
-                            />
-                            <TextField
-                              label={
-                                he
-                                  ? "תיאור באנגלית"
-                                  : "English alternative text"
-                              }
-                              dir="ltr"
-                              lang="en"
-                              value={image.altEn}
-                              onChange={(altEn) => updateImage({ altEn })}
-                            />
-                            <SelectField
-                              label={he ? "התאמה למסגרת" : "Fit to frame"}
-                              description={
-                                he
-                                  ? "מילוי חותך את השוליים לפי הצורך. להצגה מלאה של התמונה בחרו זום 1×."
-                                  : "Fill crops the edges as needed. To keep the whole image visible, set zoom to 1×."
-                              }
-                              value={image.fit}
-                              items={[
-                                ["cover", he ? "מילוי המסגרת" : "Fill frame"],
-                                [
-                                  "contain",
-                                  he ? "הצגת תמונה מלאה" : "Show whole image",
-                                ],
-                              ]}
-                              onChange={(fit) =>
-                                updateImage({
-                                  fit,
-                                  ...(fit === "contain" ? { zoom: 1 } : {}),
-                                })
-                              }
-                            />
-                            <RangeField
-                              label={he ? "זום" : "Zoom"}
-                              min={1}
-                              max={2}
-                              step={0.05}
-                              value={image.zoom}
-                              units="×"
-                              onChange={(zoom) => updateImage({ zoom })}
-                            />
-                            <RangeField
-                              label={
-                                he ? "מוקד אופקי" : "Horizontal crop position"
-                              }
-                              description={
-                                he ? "משמאל לימין." : "Left to right."
-                              }
-                              min={0}
-                              max={100}
-                              value={image.x}
-                              units="%"
-                              onChange={(x) => updateImage({ x })}
-                            />
-                            <RangeField
-                              label={
-                                he ? "מוקד אנכי" : "Vertical crop position"
-                              }
-                              description={
-                                he ? "מלמעלה למטה." : "Top to bottom."
-                              }
-                              min={0}
-                              max={100}
-                              value={image.y}
-                              units="%"
-                              onChange={(y) => updateImage({ y })}
-                            />
-                          </div>
+                          <TextField
+                            label={
+                              he ? "תיאור בעברית" : "Hebrew alternative text"
+                            }
+                            dir="rtl"
+                            lang="he"
+                            value={image.altHe}
+                            onChange={(altHe) => updateImage({ altHe })}
+                          />
+                          <TextField
+                            label={
+                              he ? "תיאור באנגלית" : "English alternative text"
+                            }
+                            dir="ltr"
+                            lang="en"
+                            value={image.altEn}
+                            onChange={(altEn) => updateImage({ altEn })}
+                          />
+                          <SelectField
+                            label={he ? "התאמה למסגרת" : "Fit to frame"}
+                            description={
+                              he
+                                ? "מילוי חותך את השוליים לפי הצורך. להצגה מלאה של התמונה בחרו זום 1×."
+                                : "Fill crops the edges as needed. To keep the whole image visible, set zoom to 1×."
+                            }
+                            value={image.fit}
+                            items={[
+                              ["cover", he ? "מילוי המסגרת" : "Fill frame"],
+                              [
+                                "contain",
+                                he ? "הצגת תמונה מלאה" : "Show whole image",
+                              ],
+                            ]}
+                            onChange={(fit) =>
+                              updateImage({
+                                fit,
+                                ...(fit === "contain" ? { zoom: 1 } : {}),
+                              })
+                            }
+                          />
+                          <RangeField
+                            label={he ? "זום" : "Zoom"}
+                            min={1}
+                            max={2}
+                            step={0.05}
+                            value={image.zoom}
+                            units="×"
+                            onChange={(zoom) => updateImage({ zoom })}
+                          />
+                          <RangeField
+                            label={
+                              he ? "מוקד אופקי" : "Horizontal crop position"
+                            }
+                            description={he ? "משמאל לימין." : "Left to right."}
+                            min={0}
+                            max={100}
+                            value={image.x}
+                            units="%"
+                            onChange={(x) => updateImage({ x })}
+                          />
+                          <RangeField
+                            label={he ? "מוקד אנכי" : "Vertical crop position"}
+                            description={he ? "מלמעלה למטה." : "Top to bottom."}
+                            min={0}
+                            max={100}
+                            value={image.y}
+                            units="%"
+                            onChange={(y) => updateImage({ y })}
+                          />
                         </div>
                       </div>
-                    </>
+                    </div>
                   ) : (
                     <p className={styles.hint}>
                       {he
@@ -968,6 +930,95 @@ export function WebsiteGalleryEditor({
                         : "An empty gallery is hidden on the page after publication."}
                     </p>
                   )}
+                </div>
+                <div className={styles.playback}>
+                  <h3>
+                    {he ? "מעברים, צבע ומסגרת" : "Playback, color and frame"}
+                  </h3>
+                  <div className={styles.fields}>
+                    <SelectField
+                      label={he ? "מעבר בין תמונות" : "Image transition"}
+                      description={
+                        he
+                          ? "התנועה באתר כפופה להגדרה הכללית ולהעדפת הפחתת תנועה."
+                          : "Public transitions follow the site’s motion settings and the visitor’s reduced-motion preference."
+                      }
+                      value={gallery.animation}
+                      items={[
+                        [
+                          "flip-up",
+                          he
+                            ? "התמזגות עם זום עדין"
+                            : "Dissolve with subtle zoom",
+                        ],
+                        [
+                          "swipe-left",
+                          he
+                            ? "התמזגות עם הסטה קלה"
+                            : "Dissolve with subtle drift",
+                        ],
+                        ["fade", he ? "התמזגות" : "Dissolve"],
+                        ["none", he ? "החלפה מיידית" : "Instant change"],
+                      ]}
+                      onChange={(animation) => updateGallery({ animation })}
+                    />
+                    <SelectField
+                      label={he ? "עיבוד צבע" : "Color effect"}
+                      value={gallery.effect}
+                      items={[
+                        ["natural", he ? "טבעי" : "Natural"],
+                        ["warm", he ? "חם" : "Warm"],
+                        ["mono", he ? "שחור ולבן" : "Monochrome"],
+                      ]}
+                      onChange={(effect) => updateGallery({ effect })}
+                    />
+                    <SelectField
+                      label={he ? "דפדוף בין תמונות" : "Image playback"}
+                      description={
+                        he
+                          ? "הדפדוף הידני זמין תמיד בחצים ובמגע."
+                          : "Visitors can always use arrows or touch to browse."
+                      }
+                      value={gallery.autoplay ? "automatic" : "manual"}
+                      items={[
+                        ["automatic", he ? "אוטומטי" : "Automatic"],
+                        ["manual", he ? "ידני" : "Manual"],
+                      ]}
+                      onChange={(value) =>
+                        updateGallery({ autoplay: value === "automatic" })
+                      }
+                    />
+                    {gallery.autoplay && (
+                      <RangeField
+                        label={
+                          he
+                            ? "זמן בין תמונות בשניות"
+                            : "Seconds between images"
+                        }
+                        min={5}
+                        max={30}
+                        value={gallery.interval}
+                        units=""
+                        onChange={(interval) => updateGallery({ interval })}
+                      />
+                    )}
+                    <RangeField
+                      label={he ? "עיגול פינות" : "Corner radius"}
+                      min={0}
+                      max={32}
+                      value={gallery.radius}
+                      units=" px"
+                      onChange={(radius) => updateGallery({ radius })}
+                    />
+                    <RangeField
+                      label={he ? "עובי מסגרת" : "Border width"}
+                      min={0}
+                      max={6}
+                      value={gallery.border}
+                      units=" px"
+                      onChange={(border) => updateGallery({ border })}
+                    />
+                  </div>
                 </div>
               </>
             )}

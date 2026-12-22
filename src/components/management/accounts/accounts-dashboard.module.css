@@ -1,0 +1,143 @@
+.summary {
+  display: grid;
+  gap: var(--mgmt-stack-gap, 1rem);
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+.stats,
+.methods {
+  margin: 0;
+  padding: var(--mgmt-panel-padding, 1rem);
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border-radius: 1rem;
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+.stats {
+  border-block-start: 3px solid var(--miro-gold);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+.stats div {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  align-self: center;
+}
+.stats dt {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--muted-foreground);
+  font-size: 0.9rem;
+}
+.stats dt span {
+  color: var(--accent-text);
+}
+.stats dd {
+  margin: 0.35rem 0 0;
+  font-size: clamp(1.35rem, 2.4cqi, 2rem);
+  line-height: 1.12;
+  font-weight: 750;
+}
+.methods {
+  align-content: start;
+  gap: 0.65rem;
+}
+.methods h2 {
+  font-size: 1rem;
+  font-weight: 650;
+  margin: 0;
+}
+.methods dl {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+}
+.methods dl div {
+  display: grid;
+  grid-template-columns: minmax(5.2rem, 1fr) minmax(0, 2fr);
+  align-items: center;
+  gap: 0.7rem;
+  font-size: 0.875rem;
+}
+.methods dt {
+  color: var(--muted-foreground);
+}
+.methods dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.85rem;
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.track {
+  flex: 1;
+  min-inline-size: 0;
+  height: 0.4rem;
+  background: var(--surface-muted);
+  border-radius: 0.2rem;
+}
+.track span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--miro-gold);
+}
+@container (min-width: 56rem) {
+  .stats:has(+ .methods) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .methods {
+    grid-column: 2;
+    grid-row: 1;
+    inline-size: clamp(20rem, 40cqi, 34rem);
+  }
+}
+
+.receipt:global(.mgmt-drawer) {
+  width: min(37rem, 100vw);
+}
+.receiptBody {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.receiptBody > div {
+  padding: 0.95rem;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.7rem 0.85rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fields + .fields {
+  margin-block-start: 0.85rem;
+  border-block-start: 1px solid var(--border-subtle);
+  padding-block-start: 0.85rem;
+}
+.fields > div {
+  min-width: 0;
+}
+.fields dt {
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+}
+.fields dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.fields dd:is([dir="ltr"], [dir="auto"]) {
+  text-align: match-parent;
+}
+.fields .amount {
+  color: var(--accent-text);
+}

@@ -419,19 +419,13 @@
   border-block-end: 1px solid var(--border-subtle);
 }
 .mgmt-products-table table {
-  min-inline-size: 88rem;
+  min-inline-size: 56rem;
 }
-.mgmt-products-table :is(th, td):nth-child(2) {
-  min-inline-size: 17rem;
-  max-inline-size: 17rem;
-  text-align: start;
+.mgmt-products-table td:nth-child(7) time {
+  white-space: normal;
 }
-.mgmt-products-table :is(th, td):nth-child(3) {
-  min-inline-size: 10rem;
-}
-.mgmt-products-table :is(th, td):nth-child(4) {
-  min-inline-size: 13rem;
-  max-inline-size: 13rem;
+.mgmt-products-table .product-management__actions {
+  gap: 0;
 }
 .mgmt-products-table td:nth-child(2) > div {
   display: grid;
@@ -492,7 +486,8 @@
   min-inline-size: 70rem;
 }
 .mgmt-shell .inventory-manager__table {
-  min-inline-size: 86rem;
+  min-inline-size: 60rem;
+  table-layout: fixed;
 }
 .mgmt-shell .mgmt-table-cell-stack {
   display: grid;
@@ -847,7 +842,7 @@
   color: var(--accent-text);
 }
 .mgmt-products-page .mgmt-toolbar__filters {
-  flex: 0 1 14rem;
+  flex: 0 1 auto;
 }
 [data-text-motion="paused"]
   .mgmt-overflow-text[data-overflow]

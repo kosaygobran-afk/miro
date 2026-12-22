@@ -9,6 +9,7 @@ import "@/styles/console-evolution.css";
 import "@/styles/insights-refinement.css";
 import "@/styles/management-navbar.css";
 import "@/styles/management-refinement.css";
+import "@/styles/management-records.css";
 
 // Keep long identifiers and SKUs intact in Safari. Explicit tel: links still work.
 export const metadata = { formatDetection: { telephone: false } };

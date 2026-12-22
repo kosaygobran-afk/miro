@@ -159,3 +159,24 @@
     margin-inline-start: 0;
   }
 }
+
+@container (min-width: 58rem) {
+  .methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.35rem;
+  }
+  .method {
+    align-content: start;
+    gap: 0.6rem;
+    margin-block-start: 0.5rem;
+  }
+  .method + .method:nth-of-type(2) {
+    border-block-start: none;
+  }
+  .toggle {
+    margin-inline-start: auto;
+  }
+  .limit {
+    grid-column: 1/-1;
+  }
+}

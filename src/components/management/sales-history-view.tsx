@@ -44,6 +44,7 @@ export function SalesHistoryView({
   const [error, setError] = useState("");
   const [offset, setOffset] = useState(0);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [attempt, setAttempt] = useState(0);
   const [resolvedKey, setResolvedKey] = useState("");
 
   const fetchKey = useMemo(
@@ -53,8 +54,9 @@ export function SalesHistoryView({
         dateRange?.to ?? "",
         offset,
         reloadKey,
+        attempt,
       ]),
-    [dateRange, offset, reloadKey],
+    [dateRange, offset, reloadKey, attempt],
   );
   const loading = resolvedKey !== fetchKey;
 
@@ -123,44 +125,50 @@ export function SalesHistoryView({
     <FormSection
       title={t(copy.sectionTitle)}
       description={t(copy.sectionDescription)}
-    >
-      <div className={styles.historyFilters}>
-        {dateRange ? (
-          <>
-            <DateRangePicker
-              value={dateRange}
-              onChange={(next) => setFilter(() => setDateRange(next))}
-              labels={dateRangeLabels(locale)}
-            />
+      className={styles.history}
+      icon={<ReceiptText size={19} aria-hidden />}
+      actions={
+        <div className={styles.historyFilters}>
+          {dateRange ? (
+            <>
+              <DateRangePicker
+                value={dateRange}
+                onChange={(next) => setFilter(() => setDateRange(next))}
+                labels={dateRangeLabels(locale)}
+              />
+              <button
+                type="button"
+                className="mgmt-button mgmt-button--ghost"
+                onClick={() => setFilter(() => setDateRange(null))}
+              >
+                {t(copy.clearDates)}
+              </button>
+            </>
+          ) : (
             <button
               type="button"
               className="mgmt-button mgmt-button--ghost"
-              onClick={() => setFilter(() => setDateRange(null))}
+              onClick={() =>
+                setFilter(() =>
+                  setDateRange({
+                    preset: "last7",
+                    ...resolveDateRange("last7"),
+                  }),
+                )
+              }
             >
-              {t(copy.clearDates)}
+              <CalendarDays size={15} aria-hidden="true" />
+              {dateRangeLabels(locale).groupLabel}
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="mgmt-button mgmt-button--ghost"
-            onClick={() =>
-              setFilter(() =>
-                setDateRange({ preset: "last7", ...resolveDateRange("last7") }),
-              )
-            }
-          >
-            <CalendarDays size={15} aria-hidden="true" />
-            {dateRangeLabels(locale).groupLabel}
-          </button>
-        )}
-      </div>
-
+          )}
+        </div>
+      }
+    >
       {error ? (
         <ErrorState
           title={copy.errorTitle[locale]}
           description={error === copy.errorTitle[locale] ? undefined : error}
-          onRetry={() => setFilter(() => setOffset(0))}
+          onRetry={() => setAttempt((value) => value + 1)}
           retryLabel={t(copy.retry)}
         />
       ) : showSkeleton ? (
@@ -183,10 +191,12 @@ export function SalesHistoryView({
             <DataTable
               tableClassName="mgmt-sales-table"
               caption={t(copy.tableCaption)}
+              captionHidden
               minWidth="56rem"
               isEmpty={orders.length === 0}
               emptyState={
                 <EmptyState
+                  compact
                   icon={<ReceiptText size={22} aria-hidden="true" />}
                   title={t(copy.emptyTitle)}
                   description={t(copy.emptyDescription)}

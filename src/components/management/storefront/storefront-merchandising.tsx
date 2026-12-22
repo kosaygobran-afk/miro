@@ -11,6 +11,9 @@ import {
 import {
   ChevronDown,
   ChevronUp,
+  GalleryHorizontal,
+  ListOrdered,
+  Pencil,
   Loader2,
   Package,
   Plus,
@@ -1046,14 +1049,21 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         ]}
       />
       <nav
-        className="mgmt-section-switcher"
+        className={enhanced ? styles.jumpLinks : "mgmt-section-switcher"}
         aria-label={he ? "ניהול תצוגת החנות" : "Store presentation sections"}
       >
         <a href="#merchandising-rail">
+          {enhanced && <ListOrdered size={17} aria-hidden="true" />}
           {he ? "מוצרים וסדר" : "Products & order"}
         </a>
-        <a href="#merchandising-preview">{he ? "תצוגה מקדימה" : "Preview"}</a>
+        {(!enhanced || sortedRailItems.length > 0) && (
+          <a href="#merchandising-preview">
+            {enhanced && <GalleryHorizontal size={17} aria-hidden="true" />}
+            {he ? "תצוגה מקדימה" : "Preview"}
+          </a>
+        )}
         <a href="#merchandising-badges">
+          {enhanced && <Tag size={17} aria-hidden="true" />}
           {he ? "עיצוב מדבקות" : "Badge styles"}
         </a>
       </nav>
@@ -1061,12 +1071,33 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
       {/* Moving Rail Section */}
       <section
         id="merchandising-rail"
+        tabIndex={-1}
         className={styles.section}
         aria-label={
           he ? "הגדרות פס מוצרי החנות" : "Store product rail configuration"
         }
       >
-        {enhanced && sortedRailItems.length > 0 ? (
+        {enhanced && sortedRailItems.length === 0 ? (
+          <div className={styles.blank}>
+            <Package aria-hidden="true" size={30} />
+            <div>
+              <h2 className={styles.sectionTitle}>
+                {copy[locale].railEmptyTitle}
+              </h2>
+              <p className={styles.sectionSubtitle}>
+                {copy[locale].railEmptyDescription}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="mgmt-button mgmt-button--secondary"
+              onClick={() => setAddProductDialogOpen(true)}
+            >
+              <Plus size={16} aria-hidden="true" />
+              {copy[locale].addProduct}
+            </button>
+          </div>
+        ) : enhanced ? (
           <RailList
             locale={locale}
             items={sortedRailItems}
@@ -1328,111 +1359,127 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
         )}
 
         {/* Configured order, including disabled and scheduled entries */}
-        <div
-          className={styles.previewSection}
-          id="merchandising-preview"
-          aria-labelledby="preview-heading"
-        >
-          <h3 id="preview-heading" className={styles.previewTitle}>
-            {copy[locale].previewTitle}
-          </h3>
-          {enhanced && sortedRailItems.length > 0 && (
-            <p className={styles.sectionSubtitle}>
-              {he
-                ? "סדר המוצרים ומחירי הבסיס, כולל מוצרים כבויים ומתוזמנים."
-                : "Saved order and base prices, including disabled and scheduled products."}
-            </p>
-          )}
+        {(!enhanced || sortedRailItems.length > 0) && (
           <div
-            className={styles.previewRail}
-            role="region"
-            tabIndex={0}
-            aria-label={copy[locale].previewAriaLabel}
+            className={styles.previewSection}
+            tabIndex={-1}
+            id="merchandising-preview"
+            aria-labelledby="preview-heading"
           >
-            {(enhanced ? sortedRailItems : sortedRailItems.slice(0, 5)).map(
-              (item, index) => (
-                <div key={item.id} className={styles.previewCard}>
-                  {enhanced && (
-                    <div className={styles.previewHeader}>
-                      <strong>
-                        <bdi dir="ltr">#{index + 1}</bdi>
-                      </strong>
-                      <StatusBadge
-                        size="sm"
-                        status={item.is_active ? "active" : "archived"}
+            <h3 id="preview-heading" className={styles.previewTitle}>
+              {copy[locale].previewTitle}
+            </h3>
+            {enhanced && sortedRailItems.length > 0 && (
+              <p className={styles.sectionSubtitle}>
+                {he
+                  ? "סדר המוצרים ומחירי הבסיס, כולל מוצרים כבויים ומתוזמנים."
+                  : "Saved order and base prices, including disabled and scheduled products."}
+              </p>
+            )}
+            <div
+              className={styles.previewRail}
+              role="region"
+              tabIndex={0}
+              aria-label={copy[locale].previewAriaLabel}
+            >
+              {(enhanced ? sortedRailItems : sortedRailItems.slice(0, 5)).map(
+                (item, index) => (
+                  <div key={item.id} className={styles.previewCard}>
+                    {enhanced && (
+                      <div className={styles.previewHeader}>
+                        <strong>
+                          <bdi dir="ltr">#{index + 1}</bdi>
+                        </strong>
+                        <StatusBadge
+                          size="sm"
+                          status={item.is_active ? "active" : "archived"}
+                        >
+                          {item.is_active
+                            ? copy[locale].statusActive
+                            : copy[locale].statusInactive}
+                        </StatusBadge>
+                      </div>
+                    )}
+                    {isAllowedProductImageSource(item.products?.image_url) ? (
+                      <RevealImage
+                        src={item.products.image_url}
+                        alt=""
+                        width={240}
+                        height={160}
+                        unoptimized
+                        className={styles.previewImage}
+                        loading="lazy"
+                      />
+                    ) : enhanced ? (
+                      <div className={styles.previewFallback}>
+                        <Package size={32} aria-hidden="true" />
+                      </div>
+                    ) : null}
+                    <div className={styles.previewContent}>
+                      {enhanced ? (
+                        <button
+                          type="button"
+                          className={styles.previewEdit}
+                          onClick={() => openRailEditor(item)}
+                        >
+                          <Pencil size={15} aria-hidden="true" />
+                          <span className="sr-only">{copy[locale].edit} </span>
+                          <bdi>{productName(item.products)}</bdi>
+                        </button>
+                      ) : (
+                        <span className={styles.previewName} dir="auto">
+                          {productName(item.products)}
+                        </span>
+                      )}
+                      <div
+                        className={
+                          enhanced ? styles.previewAmounts : styles.promoCell
+                        }
                       >
-                        {item.is_active
-                          ? copy[locale].statusActive
-                          : copy[locale].statusInactive}
-                      </StatusBadge>
-                    </div>
-                  )}
-                  {isAllowedProductImageSource(item.products?.image_url) ? (
-                    <RevealImage
-                      src={item.products.image_url}
-                      alt=""
-                      width={240}
-                      height={160}
-                      unoptimized
-                      className={styles.previewImage}
-                      loading="lazy"
-                    />
-                  ) : enhanced ? (
-                    <div className={styles.previewFallback}>
-                      <Package size={32} aria-hidden="true" />
-                    </div>
-                  ) : null}
-                  <div className={styles.previewContent}>
-                    <span className={styles.previewName} dir="auto">
-                      {productName(item.products)}
-                    </span>
-                    <div
-                      className={
-                        enhanced ? styles.previewAmounts : styles.promoCell
-                      }
-                    >
-                      <bdi dir="ltr" className={styles.previewPrice}>
-                        {item.products?.price != null
-                          ? formatPrice(item.products.price)
-                          : "—"}
-                      </bdi>
-                      {item.promotion &&
-                        (!enhanced || item.promotion.is_active) && (
-                          <span dir="ltr" className={styles.previewPromo}>
-                            {item.promotion.promotion_type === "percent"
-                              ? `-${item.promotion.value}%`
-                              : `-${formatPrice(item.promotion.value)}`}
-                          </span>
-                        )}
-                    </div>
-                    <div className={styles.previewBadges}>
-                      {item.productBadges.map((pb) => {
-                        const bt =
-                          pb.promo_badge_types ||
-                          getBadgeType(pb.badge_type_id);
-                        return bt ? (
-                          <Fragment key={pb.id}>
-                            {renderPreviewBadge(bt)}
-                          </Fragment>
-                        ) : null;
-                      })}
+                        <bdi dir="ltr" className={styles.previewPrice}>
+                          {item.products?.price != null
+                            ? formatPrice(item.products.price)
+                            : "—"}
+                        </bdi>
+                        {item.promotion &&
+                          (!enhanced || item.promotion.is_active) && (
+                            <span dir="ltr" className={styles.previewPromo}>
+                              {item.promotion.promotion_type === "percent"
+                                ? `-${item.promotion.value}%`
+                                : `-${formatPrice(item.promotion.value)}`}
+                            </span>
+                          )}
+                      </div>
+                      <div className={styles.previewBadges}>
+                        {item.productBadges.map((pb) => {
+                          const bt =
+                            pb.promo_badge_types ||
+                            getBadgeType(pb.badge_type_id);
+                          return bt ? (
+                            <Fragment key={pb.id}>
+                              {renderPreviewBadge(bt)}
+                            </Fragment>
+                          ) : null;
+                        })}
+                      </div>
                     </div>
                   </div>
+                ),
+              )}
+              {sortedRailItems.length === 0 && (
+                <div className={styles.previewEmpty}>
+                  {copy[locale].previewEmpty}
                 </div>
-              ),
-            )}
-            {sortedRailItems.length === 0 && (
-              <div className={styles.previewEmpty}>
-                {copy[locale].previewEmpty}
-              </div>
-            )}
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Badge Library Section */}
       <section
         id="merchandising-badges"
+        tabIndex={-1}
         className={styles.section}
         aria-labelledby="badges-heading"
       >
@@ -1457,7 +1504,19 @@ export function StorefrontMerchandising({ locale }: { locale: "he" | "en" }) {
           {copy[locale].badgeSectionSubtitle}
         </p>
 
-        {enhanced && badgeTypes.length > 0 ? (
+        {enhanced && badgeTypes.length === 0 ? (
+          <div className={styles.blank}>
+            <Tag aria-hidden="true" size={26} />
+            <div>
+              <h3 className={styles.previewTitle}>
+                {copy[locale].badgeEmptyTitle}
+              </h3>
+              <p className={styles.sectionSubtitle}>
+                {copy[locale].badgeEmptyDescription}
+              </p>
+            </div>
+          </div>
+        ) : enhanced ? (
           <ul
             className={styles.badgeLibrary}
             aria-label={copy[locale].badgeTableCaption}

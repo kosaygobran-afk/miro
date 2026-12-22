@@ -28,6 +28,7 @@ const category = {
   name_en: "Fixture cameras",
   name_he: "מצלמות בדיקה",
   parent_id: null,
+  is_active: true,
 };
 const product = {
   id: "00000000-0000-4000-8000-000000000022",
@@ -74,6 +75,20 @@ const accounts = new Map(
     },
   ]),
 );
+const auditRows = Array.from({ length: 27 }, (_, index) => ({
+  id: `90000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+  action: index === 0 ? "website_image_uploaded" : "product_updated",
+  user_id:
+    index === 26 ? null : accounts.get("management-admin@example.test").id,
+  entity_type: index === 0 ? "website_images" : "product",
+  entity_id: index === 0 ? null : product.id,
+  details: {
+    slug: index === 0 ? "home-gallery" : product.slug,
+    revision: 27 - index,
+  },
+  created_at: new Date(Date.UTC(2026, 11, 18, 12, -index)).toISOString(),
+}));
+
 const user = (email) => ({
   id: accounts.get(email)?.id ?? "00000000-0000-4000-8000-000000000001",
   email,
@@ -174,6 +189,16 @@ createServer(async (req, res) => {
     if (req.method === "PUT") passwords.set(email, body.password);
     return send(user(email));
   }
+  if (
+    service &&
+    req.method === "GET" &&
+    url.pathname.startsWith("/auth/v1/admin/users/")
+  ) {
+    const entry = [...accounts.keys()].find(
+      (email) => user(email).id === url.pathname.split("/").at(-1),
+    );
+    return entry ? send(user(entry)) : send({}, 404);
+  }
   if (service && url.pathname === "/auth/v1/admin/users")
     return send({ users: [...accounts.keys()].map(user) });
   if (url.pathname === "/auth/v1/logout") {
@@ -182,6 +207,55 @@ createServer(async (req, res) => {
   }
   if (service && url.pathname === "/rest/v1/rpc/check_rate_limit")
     return send(true);
+  if (
+    service &&
+    req.method === "GET" &&
+    url.pathname === "/rest/v1/audit_events"
+  ) {
+    const params = url.searchParams;
+    const or = params.get("or");
+    const term = or
+      ?.match(/action\.ilike\."%(.*?)%"/)?.[1]
+      ?.replaceAll("\\", "")
+      .toLowerCase();
+    const rows = auditRows.filter((row) => {
+      if (
+        !["action", "entity_type", "entity_id", "user_id"].every(
+          (key) => !params.has(key) || params.get(key) === "eq." + row[key],
+        )
+      )
+        return false;
+      if (
+        !params
+          .getAll("created_at")
+          .every((filter) =>
+            filter.startsWith("gte.")
+              ? row.created_at >= filter.slice(4)
+              : row.created_at < filter.slice(3),
+          )
+      )
+        return false;
+      return (
+        !or ||
+        (term &&
+          [row.action, row.entity_type, row.details.slug].some((value) =>
+            value.includes(term),
+          )) ||
+        ["id", "entity_id", "user_id"].some(
+          (key) =>
+            row[key] &&
+            or
+              .slice(1, -1)
+              .split(",")
+              .includes(key + ".eq." + row[key]),
+        )
+      );
+    });
+    const offset = Number(params.get("offset"));
+    const limit = Number(params.get("limit") ?? rows.length);
+    res.setHeader("Content-Range", `*/${rows.length}`);
+    return send(rows.slice(offset, offset + limit));
+  }
   if (service && url.pathname === "/rest/v1/service_requests") {
     const status = url.searchParams.get("status");
     const rows = serviceRequests.filter((row) => {
@@ -329,10 +403,30 @@ createServer(async (req, res) => {
         : rows,
     );
   }
+  // The public website-image seed uses an empty object for the bundled design.
+  if (url.pathname === "/rest/v1/rpc/get_public_website_images")
+    return send({});
   if (req.method === "GET" && url.pathname === "/rest/v1/categories")
     return send([category]);
-  if (req.method === "GET" && url.pathname === "/rest/v1/products")
-    return send([product]);
+  if (
+    url.pathname === "/rest/v1/rpc/management_read_product_optional_offers" &&
+    account &&
+    ["admin", "ceo"].includes(account.role)
+  )
+    return send({ revision: 0, offers: [] });
+  if (req.method === "GET" && url.pathname === "/rest/v1/products") {
+    res.setHeader("Content-Range", "0-0/1");
+    return send([
+      {
+        ...product,
+        product_variants: [variant],
+        product_images: [],
+        product_prices: [],
+        categories: category,
+        updated_at: "2026-12-18T12:00:00Z",
+      },
+    ]);
+  }
   if (req.method === "GET" && url.pathname === "/rest/v1/product_variants")
     return send([variant]);
   if (req.method === "GET" && url.pathname === "/rest/v1/product_prices")

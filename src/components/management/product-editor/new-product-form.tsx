@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { useRouter } from "@/components/motion/use-motion-router";
-import { ArrowLeft, ArrowRight, Loader2, Save } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Loader2,
+  PackageOpen,
+  Save,
+} from "lucide-react";
 import {
   ErrorState,
   FormField,
@@ -10,8 +17,9 @@ import {
   FormSkeleton,
   Notice,
   PageHeader,
+  StatusBadge,
 } from "../ui";
-import { editorCopy, fieldLabels, validationCopy } from "./copy";
+import { editorCopy, fieldLabels, statusLabels, validationCopy } from "./copy";
 import type { Category, Locale } from "./types";
 import { CategoryAssignmentFields } from "./category-assignment-fields";
 import styles from "./product-editor.module.css";
@@ -30,6 +38,7 @@ function slugify(value: string): string {
 export function NewProductForm({ locale }: { locale: Locale }) {
   const he = locale === "he";
   const router = useRouter();
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [nameHe, setNameHe] = useState("");
@@ -188,9 +197,15 @@ export function NewProductForm({ locale }: { locale: Locale }) {
   }
 
   const BackArrow = he ? ArrowRight : ArrowLeft;
+  const nameKey = he ? "name_he" : "name_en";
+  const category = categories.find((row) => row.id === categoryId);
+  const child = categories.find(
+    (row) => row.id === subcategoryId && row.parent_id === categoryId,
+  );
+  const draftSlug = slugTouched ? slug : slug || slugify(nameEn);
 
   return (
-    <div>
+    <div className="mgmt-page-stack">
       <PageHeader
         title={editorCopy.newProductTitle[locale]}
         subtitle={editorCopy.newProductSubtitle[locale]}
@@ -205,11 +220,15 @@ export function NewProductForm({ locale }: { locale: Locale }) {
 
       <form
         onSubmit={(e) => void submit(e)}
-        className={`mt-6 ${styles.sectionStack}`}
+        className={enhanced ? styles.newProduct : styles.sectionStack}
         aria-label={editorCopy.newProductTitle[locale]}
         noValidate
       >
-        {submitError ? <Notice tone="danger">{submitError}</Notice> : null}
+        {submitError ? (
+          <Notice className={styles.fieldGridWide} tone="danger">
+            {submitError}
+          </Notice>
+        ) : null}
         <FormSection
           title={he ? "שמות, כתובת וקטגוריה" : "Names, URL and category"}
         >
@@ -278,7 +297,7 @@ export function NewProductForm({ locale }: { locale: Locale }) {
                   type="text"
                   className={`miro-input ${styles.ltrText}`}
                   dir="ltr"
-                  value={slugTouched ? slug : slug || slugify(nameEn)}
+                  value={draftSlug}
                   maxLength={100}
                   placeholder="product-slug"
                   onChange={(e) => {
@@ -317,7 +336,59 @@ export function NewProductForm({ locale }: { locale: Locale }) {
           </div>
         </FormSection>
 
-        <div className="flex flex-wrap gap-3">
+        {enhanced && (
+          <aside
+            className={styles.draftPreview}
+            aria-label={he ? "תצוגה מקדימה של הטיוטה" : "Draft preview"}
+          >
+            <div>
+              <PackageOpen size={22} aria-hidden="true" />
+              <h2>{he ? "תצוגה מקדימה" : "Product preview"}</h2>
+              <StatusBadge status="draft" size="sm">
+                {statusLabels.draft[locale]}
+              </StatusBadge>
+            </div>
+            <dl>
+              <div>
+                <dt>{fieldLabels.nameHe[locale]}</dt>
+                <dd>
+                  <bdi dir="rtl" lang="he">
+                    {nameHe.trim() || "—"}
+                  </bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{fieldLabels.nameEn[locale]}</dt>
+                <dd>
+                  <bdi dir="ltr" lang="en">
+                    {nameEn.trim() || "—"}
+                  </bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{fieldLabels.slug[locale]}</dt>
+                <dd>
+                  <bdi dir="ltr">{draftSlug.trim() || "—"}</bdi>
+                </dd>
+              </div>
+              <div>
+                <dt>{fieldLabels.category[locale]}</dt>
+                <dd>
+                  <bdi>{category?.[nameKey] || "—"}</bdi>
+                  {child && (
+                    <>
+                      {" "}
+                      / <bdi>{child[nameKey]}</bdi>
+                    </>
+                  )}
+                </dd>
+              </div>
+            </dl>
+          </aside>
+        )}
+        <div
+          className={enhanced ? styles.draftActions : "flex flex-wrap gap-3"}
+        >
           <button
             type="submit"
             className="miro-button miro-button-primary"

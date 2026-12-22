@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import Link from "@/components/motion/motion-link";
 import { useRouter } from "@/components/motion/use-motion-router";
 import { getProductStorefrontHref } from "@/lib/catalog/routes";
@@ -9,6 +10,15 @@ import {
   ArrowRight,
   CheckCircle2,
   ExternalLink,
+  FileText,
+  Globe2,
+  Images,
+  Layers,
+  ListPlus,
+  Package,
+  Search,
+  Tags,
+  Warehouse,
   Loader2,
   Save,
   X,
@@ -92,6 +102,18 @@ type EditorForm = {
   is_featured: boolean;
   sort_order: string;
 };
+
+const sectionIcons = {
+  general: Package,
+  content: FileText,
+  media: Images,
+  variants: Layers,
+  optional_offers: ListPlus,
+  inventory: Warehouse,
+  pricing: Tags,
+  seo: Search,
+  publishing: Globe2,
+} satisfies Record<EditorSection, typeof Package>;
 
 const SECTION_ORDER: EditorSection[] = [
   "general",
@@ -225,6 +247,7 @@ export function ProductEditor({
   initialSection?: EditorSection;
 }) {
   const he = locale === "he";
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const router = useRouter();
   const [loadState, setLoadState] = useState<
     "loading" | "error" | "notfound" | "ready"
@@ -799,14 +822,16 @@ export function ProductEditor({
 
   return (
     <div className="mgmt-page-stack">
-      <PageHeader
-        title={he ? initialForm.name_he : initialForm.name_en}
-        subtitle={
-          he
-            ? "פרטי המוצר, מדיה, וריאנטים ומחירים — מחוברים לקטלוג ולחנות."
-            : "Product details, media, variants and pricing — connected to your catalog and store."
-        }
-      />
+      {!enhanced && (
+        <PageHeader
+          title={he ? initialForm.name_he : initialForm.name_en}
+          subtitle={
+            he
+              ? "פרטי המוצר, מדיה, וריאנטים ומחירים — מחוברים לקטלוג ולחנות."
+              : "Product details, media, variants and pricing — connected to your catalog and store."
+          }
+        />
+      )}
       <div ref={setStickyBarRef} className={styles.stickyBar}>
         <button
           type="button"
@@ -819,7 +844,7 @@ export function ProductEditor({
         </button>
         <PageHeader
           variant="plain"
-          headingLevel={2}
+          headingLevel={enhanced ? 1 : 2}
           title={
             <span dir="auto">
               {he ? initialForm.name_he : initialForm.name_en}
@@ -842,10 +867,6 @@ export function ProductEditor({
               ) : null}
             </span>
           }
-          breadcrumb={[
-            { label: editorCopy.breadcrumbProducts[locale] },
-            { label: he ? initialForm.name_he : initialForm.name_en },
-          ]}
           className="!p-0"
         />
         <div className={styles.headerActions}>
@@ -926,19 +947,23 @@ export function ProductEditor({
           className={styles.sectionNav}
           aria-label={editorCopy.sectionsNavLabel[locale]}
         >
-          {SECTION_ORDER.map((section) => (
-            <button
-              key={section}
-              type="button"
-              className={`${styles.sectionNavItem} ${
-                activeSection === section ? styles.sectionNavItemActive : ""
-              }`}
-              aria-current={activeSection === section ? "true" : undefined}
-              onClick={() => setActiveSection(section)}
-            >
-              {sectionLabels[section][locale]}
-            </button>
-          ))}
+          {SECTION_ORDER.map((section) => {
+            const Icon = sectionIcons[section];
+            return (
+              <button
+                key={section}
+                type="button"
+                className={`${styles.sectionNavItem} ${
+                  activeSection === section ? styles.sectionNavItemActive : ""
+                }`}
+                aria-current={activeSection === section ? "true" : undefined}
+                onClick={() => setActiveSection(section)}
+              >
+                {enhanced && <Icon size={17} aria-hidden="true" />}
+                {sectionLabels[section][locale]}
+              </button>
+            );
+          })}
         </nav>
 
         <div className={styles.sectionStack}>
