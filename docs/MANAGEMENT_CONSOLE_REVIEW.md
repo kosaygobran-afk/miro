@@ -1,6 +1,10 @@
-# CEO and admin console review · 22 December 2026
+# CEO and admin console review · 24 December 2026
 
 ## Where to find each tool
+
+The top bar shows your section and page name. On phones, tap the menu at the start of the bar to open the section list. The current section stays open. The numbers count pages in each group. Use the arrows beside Overview to expand or collapse the other groups together.
+
+On a tablet, **Find pages** sits beside **Tools**. On a phone, open the four-square **Tools and display** button to find it. The same panel contains POS, Calculator, Store, display density, the three color modes, scrolling text and language. Desktop screens show those controls directly. The CEO can open image alerts and unread requests from the bar at any width. The initials button opens the account menu.
 
 Start at `/en/admin` or `/he/admin`. The sidebar, mobile drawer, page finder and breadcrumb use the same workspace list. Use **Collapse other groups** to keep the active section open or fold groups individually. Following a link opens its group. Press **⌘K** or **Ctrl+K** for the bilingual finder. Use the arrow keys to choose a result and Escape to return to your previous control. On phones, **Tools and display** opens the finder and workspace controls. **Workspace display** lets each person switch between Compact and Comfortable. Existing saved choices take priority over the new Compact default.
 

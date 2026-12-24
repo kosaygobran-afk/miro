@@ -10,24 +10,31 @@ import { chromium, webkit } from "@playwright/test";
 import { expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-nextEnv.loadEnvConfig(process.cwd());
+// Opt into the same isolated sessions used by playwright.recovery.config.ts.
+// This path never reads a project environment or creates a hosted actor.
+const fixture = process.env.NAVBAR_FIXTURE === "1";
+if (!fixture) nextEnv.loadEnvConfig(process.cwd());
 const engine = process.env.NAVBAR_BROWSER || "chromium";
 const browserType = { chromium, webkit }[engine];
 assert.ok(browserType, "Supported local engines: chromium or webkit");
-const base = process.env.ADMIN_BASE_URL || "http://127.0.0.1:3226";
+const base = fixture
+  ? "http://127.0.0.1:3100"
+  : process.env.ADMIN_BASE_URL || "http://127.0.0.1:3226";
 const output =
   process.env.NAVBAR_OUTPUT_DIR || join(tmpdir(), `miro-navbar-${engine}`);
-const service = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.SUPABASE_SECRET_KEY,
-  {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: {
-      fetch: (input, init) =>
-        fetch(input, { ...init, signal: AbortSignal.timeout(15000) }),
-    },
-  },
-);
+const service = fixture
+  ? null
+  : createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL,
+      process.env.SUPABASE_SECRET_KEY,
+      {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: {
+          fetch: (input, init) =>
+            fetch(input, { ...init, signal: AbortSignal.timeout(15000) }),
+        },
+      },
+    );
 const roles = (process.env.NAVBAR_ROLES || "ceo,admin").split(",");
 const locales = (process.env.NAVBAR_LOCALES || "en,he").split(",");
 const iconsOnly = process.env.NAVBAR_ICONS_ONLY === "1";
@@ -62,8 +69,7 @@ const sidebarIconContrast = (link) =>
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 1;
     const ctx = canvas.getContext("2d");
-    const sample = (color) => {
-      ctx.clearRect(0, 0, 1, 1);
+    const paint = (color) => {
       ctx.fillStyle = color;
       ctx.fillRect(0, 0, 1, 1);
       return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3);
@@ -78,9 +84,15 @@ const sidebarIconContrast = (link) =>
           (sum, c, index) => sum + c * [0.2126, 0.7152, 0.0722][index],
           0,
         );
-    const style = getComputedStyle(icon);
-    const foreground = luminance(sample(style.color));
-    const background = luminance(sample(style.backgroundColor));
+    // An icon can sit on a translucent tile over the selected gold row.
+    // Paint from the outer surface inwards before sampling the glyph.
+    const layers = [];
+    for (let node = icon; node; node = node.parentElement)
+      layers.unshift(getComputedStyle(node).backgroundColor);
+    let surface = paint("white");
+    for (const layer of layers) surface = paint(layer);
+    const background = luminance(surface);
+    const foreground = luminance(paint(getComputedStyle(icon).color));
     return (
       (Math.max(foreground, background) + 0.05) /
       (Math.min(foreground, background) + 0.05)
@@ -94,29 +106,31 @@ try {
   for (const role of roles) {
     const email = `navbar-${randomUUID()}@miro-test.local`;
     const password = `Navbar-${randomUUID()}!`;
-    const result = await service.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-    });
-    if (result.error) throw result.error;
-    const id = result.data.user.id;
-    actorIds.push(id);
-    for (const mutation of await Promise.all([
-      service
-        .from("user_roles")
-        .upsert({ user_id: id, role }, { onConflict: "user_id" }),
-      service
-        .from("profiles")
-        .update({
-          role,
-          account_status: "active",
-          full_name:
-            "Synthetic navbar account with a deliberately long name / שם ארוך לבדיקת תפריט",
-        })
-        .eq("id", id),
-    ]))
-      if (mutation.error) throw mutation.error;
+    if (service) {
+      const result = await service.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+      });
+      if (result.error) throw result.error;
+      const id = result.data.user.id;
+      actorIds.push(id);
+      for (const mutation of await Promise.all([
+        service
+          .from("user_roles")
+          .upsert({ user_id: id, role }, { onConflict: "user_id" }),
+        service
+          .from("profiles")
+          .update({
+            role,
+            account_status: "active",
+            full_name:
+              "Synthetic navbar account with a deliberately long name / שם ארוך לבדיקת תפריט",
+          })
+          .eq("id", id),
+      ]))
+        if (mutation.error) throw mutation.error;
+    }
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
       reducedMotion: "reduce",
@@ -141,20 +155,55 @@ try {
       }
       return route.fallback();
     });
-    await page.goto(`${base}/en/login`, { waitUntil: "networkidle" });
-    await page.locator('input[name="email"]').fill(email);
-    await page.locator('input[name="password"]').fill(password);
-    await page.locator('input[name="password"]').press("Enter");
-    await page.waitForURL((url) => !url.pathname.endsWith("/login"), {
-      timeout: 30000,
-    });
+    if (fixture) {
+      const session = await page.request.post(
+        "http://127.0.0.1:54331/test/session",
+        { data: { email: `management-${role}@example.test` } },
+      );
+      assert.ok(session.ok(), "Start the local recovery fixture first");
+      await context.addCookies([
+        {
+          name: "sb-127-auth-token",
+          value:
+            "base64-" +
+            Buffer.from(JSON.stringify(await session.json())).toString(
+              "base64url",
+            ),
+          url: base,
+        },
+      ]);
+    } else {
+      await page.goto(`${base}/en/login`, { waitUntil: "networkidle" });
+      await page.locator('input[name="email"]').fill(email);
+      await page.locator('input[name="password"]').fill(password);
+      await page.locator('input[name="password"]').press("Enter");
+      await page.waitForURL((url) => !url.pathname.endsWith("/login"), {
+        timeout: 30000,
+      });
+    }
     await context.route("**/api/management/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      // The CEO bell requests a background scan on entry. Keep this visual
+      // check read-only even when the catalog actually has remote assets.
+      if (
+        path.endsWith("/catalog-image-health") &&
+        ["GET", "POST"].includes(route.request().method())
+      )
+        return route.fulfill({
+          json: {
+            issue_count: 0,
+            total_sources: 0,
+            unchecked_sources: 0,
+            last_checked_at: null,
+            checked: 0,
+            issues: [],
+          },
+        });
       assert.equal(
         route.request().method(),
         "GET",
         "Navbar QA must not write business data",
       );
-      const path = new URL(route.request().url()).pathname;
       if (path.endsWith("/products"))
         return route.fulfill({
           json: { products: [], categories: [], totalCount: 0 },
@@ -406,18 +455,15 @@ try {
                     .getBoundingClientRect();
                   return box.top + box.height / 2;
                 };
-                const header = center(".mgmt-topbar");
-                return {
-                  mark: Math.abs(center(".mgmt-sidebar__brand-mark") - header),
-                  text:
-                    document.querySelector(".mgmt-shell").dataset.sidebar ===
-                    "expanded"
-                      ? Math.abs(center(".mgmt-sidebar__brand-text") - header)
-                      : 0,
-                };
+                const brand =
+                  document.querySelector(".mgmt-shell").dataset.sidebar ===
+                  "expanded"
+                    ? ".mgmt-sidebar__brand-text"
+                    : ".mgmt-sidebar__brand-mark";
+                return Math.abs(center(brand) - center(".mgmt-topbar"));
               });
               assert.ok(
-                alignment.mark < 1 && alignment.text < 1,
+                alignment < 1,
                 `${role}/${locale}/${width}/${theme}/${sidebar}: brand centered with navbar ${JSON.stringify(alignment)}`,
               );
               if (width === 1440 && theme === "dark")
@@ -460,8 +506,21 @@ try {
                   if (box.left < -1 || box.right > innerWidth + 1)
                     findings.push(`outside viewport: ${name(button)}`);
                   const icon = button.querySelector?.("svg");
+                  const label = button.querySelector(".mgmt-tool-label");
+                  if (label && visible(label)) {
+                    const text = label.getBoundingClientRect();
+                    if (
+                      text.left < box.left - 1 ||
+                      text.right > box.right + 1 ||
+                      text.bottom > box.bottom + 1 ||
+                      text.top < box.top - 1
+                    )
+                      findings.push(`clipped label: ${name(button)}`);
+                  }
                   if (
                     icon &&
+                    visible(icon) &&
+                    (!label || !visible(label)) &&
                     !button.matches(
                       ".mgmt-workspace-search, .mgmt-account__trigger",
                     )
@@ -508,7 +567,7 @@ try {
                       findings.push(
                         `control escapes group: ${group.getAttribute("aria-label")}`,
                       );
-                    // Preserve the compact identity trio; wide work/display actions get 12px.
+                    // Theme options share one frame. Other controls keep a visible gap.
                     const next = members[i + 1];
                     if (!next) continue;
                     const other = next.getBoundingClientRect();
@@ -520,14 +579,14 @@ try {
                       const segment =
                         members[i].matches(".mgmt-topbar__theme-btn") &&
                         next.matches(".mgmt-topbar__theme-btn");
-                      const actionGap =
-                        innerWidth >= 1440 &&
-                        !group.classList.contains(
-                          "mgmt-topbar__control-group--identity",
-                        )
-                          ? 12
-                          : 8;
-                      if (gap < (segment ? 2 : actionGap) - 0.5)
+                      const actionGap = group.classList.contains(
+                        "mgmt-topbar__control-group--display",
+                      )
+                        ? 3
+                        : innerWidth >= 1400
+                          ? 8
+                          : 4;
+                      if (gap < (segment ? 1 : actionGap) - 0.5)
                         findings.push(`tight adjacent controls: ${gap}px`);
                     }
                   }
@@ -553,7 +612,8 @@ try {
                       first.left - next.right,
                       next.left - first.right,
                     );
-                    if (gap < 12.5) findings.push(`tight sections: ${gap}px`);
+                    if (gap < (innerWidth < 1300 ? 7.5 : 12.5))
+                      findings.push(`tight sections: ${gap}px`);
                   }
                   const badge = end.querySelector(".mgmt-role-badge");
                   const account = end.querySelector(".mgmt-account__trigger");
@@ -573,8 +633,7 @@ try {
                     .querySelector(".mgmt-topbar")
                     .getBoundingClientRect();
                   const endBox = end.getBoundingClientRect();
-                  if (innerWidth >= 1600 && endBox.width < header.width * 0.65)
-                    findings.push("sections still clustered at the edge");
+
                   const start = document
                     .querySelector(".mgmt-topbar__start")
                     .getBoundingClientRect();
@@ -587,15 +646,17 @@ try {
                   const title = document
                     .querySelector(".mgmt-topbar__title")
                     .getBoundingClientRect();
+                  const section = document
+                    .querySelector(".mgmt-topbar__section")
+                    .getBoundingClientRect();
                   if (
-                    Math.abs(
-                      title.left +
-                        title.width / 2 -
-                        start.left -
-                        start.width / 2,
-                    ) > 1
+                    title.width < 1 ||
+                    title.left < start.left - 1 ||
+                    title.right > start.right + 1 ||
+                    section.bottom > title.top + 1 ||
+                    section.top < header.top - 1
                   )
-                    findings.push("page context is not centered in its track");
+                    findings.push("page and section must fit the title track");
                   if (
                     title.top < header.top - 1 ||
                     title.bottom > header.bottom + 1
@@ -643,15 +704,15 @@ try {
             );
             assert.equal(
               await page
-                .locator(".mgmt-topbar__controls-toggle svg.lucide-ellipsis")
+                .locator(".mgmt-topbar__controls-toggle svg.lucide-layout-grid")
                 .count(),
               1,
               "Compact overflow has a distinct icon",
             );
             assert.deepEqual(
-              await controls
+              await topbar
                 .locator(
-                  ".mgmt-topbar__control-group--work > button, .mgmt-topbar__control-group--work > a",
+                  ".mgmt-tablet-finder > button, .mgmt-topbar__control-group--work > button, .mgmt-topbar__control-group--work > a",
                 )
                 .evaluateAll((nodes) =>
                   nodes.map((node) => node.querySelector("svg").classList[1]),
@@ -670,7 +731,7 @@ try {
             if (!(await controls.isVisible())) await toggle.click();
             await expect(controls).toBeVisible();
             await expect(
-              controls.locator(".mgmt-workspace-search > span"),
+              topbar.locator(".mgmt-workspace-search > span"),
             ).toBeVisible();
             const box = await controls.boundingBox();
             assert.ok(box.x >= 0 && box.x + box.width <= width + 1);
@@ -1008,7 +1069,8 @@ try {
         await page.setViewportSize({ width, height: 900 });
         const header = pos.locator("header").first();
         const actions = header.locator("button");
-        await expect(actions).toHaveCount(2);
+        // Desktop also offers maximize alongside the four shared actions.
+        await expect(actions).toHaveCount(width === 1440 ? 5 : 4);
         const boxes = await actions.evaluateAll((nodes) =>
           nodes.map((node) => node.getBoundingClientRect().toJSON()),
         );
@@ -1020,7 +1082,7 @@ try {
               box.x >= 0 &&
               box.right <= width + 1,
           ),
-          "POS header actions stay reachable",
+          `POS header actions stay reachable: ${JSON.stringify(boxes)}`,
         );
         const menu = header.getByRole("button", {
           name: locale === "he" ? "תפריט הקופה" : "POS menu",

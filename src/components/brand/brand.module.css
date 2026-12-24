@@ -54,11 +54,12 @@
     block-size: 32px;
   }
   :global(:root[data-appearance-version="2"] .premium-logo-link) .logo {
-    display: block;
-    inline-size: 64px;
+    display: none;
   }
   :global(:root[data-appearance-version="2"] .premium-logo-link) .mobileMark {
-    display: none;
+    display: block;
+    inline-size: 40px;
+    block-size: 40px;
   }
 }
 

@@ -1,6 +1,14 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Package, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Package,
+  Search,
+  SearchX,
+} from "lucide-react";
 import Image from "next/image";
 import {
   useEffect,
@@ -12,6 +20,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "@/components/motion/motion-link";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { beginNavigation } from "@/components/motion/navigation-events";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
@@ -21,12 +30,14 @@ import {
   type ProductSearchItem,
   type ProductSearchPage,
 } from "@/lib/catalog/product-search";
+import { SearchShortcut } from "./search-shortcut";
 import styles from "./navbar-product-search.module.css";
 
 const copy = {
   en: {
     store: "Search the store",
     placeholder: "Name, brand, SKU or barcode",
+    compactPlaceholder: "Search products",
     search: "Search",
     results: "Product search results",
     previous: "Previous products",
@@ -35,6 +46,8 @@ const copy = {
     empty: "No matching products.",
     unavailable: "Product search is temporarily unavailable.",
     retry: "Try again",
+    view: "View in store",
+    clear: "Clear search",
     range: (start: number, end: number) => `Products ${start}–${end}`,
     sku: "SKU",
     barcode: "Barcode",
@@ -42,6 +55,7 @@ const copy = {
   he: {
     store: "חיפוש בחנות",
     placeholder: "שם, מותג, מק״ט או ברקוד",
+    compactPlaceholder: "חיפוש מוצרים",
     search: "חיפוש",
     results: "תוצאות חיפוש מוצרים",
     previous: "מוצרים קודמים",
@@ -50,7 +64,16 @@ const copy = {
     empty: "לא נמצאו מוצרים מתאימים.",
     unavailable: "חיפוש המוצרים אינו זמין כרגע.",
     retry: "ניסיון נוסף",
-    range: (start: number, end: number) => `מוצרים ${start}–${end}`,
+    view: "הצגה בחנות",
+    clear: "ניקוי החיפוש",
+    range: (start: number, end: number) => (
+      <>
+        מוצרים{" "}
+        <bdi dir="ltr">
+          {start}–{end}
+        </bdi>
+      </>
+    ),
     sku: "מק״ט",
     barcode: "ברקוד",
   },
@@ -85,13 +108,17 @@ function ProductThumbnail({ src }: { src: string | null }) {
 
 function SearchResult({
   item,
-  labels,
+  locale,
+  enhanced,
   onNavigate,
 }: {
   item: ProductSearchItem;
-  labels: (typeof copy)[Locale];
+  locale: Locale;
+  enhanced: boolean;
   onNavigate: () => void;
 }) {
+  const labels = copy[locale];
+  const Forward = locale === "he" ? ChevronLeft : ChevronRight;
   return (
     <li>
       <Link
@@ -109,7 +136,7 @@ function SearchResult({
             {item.brand && <bdi title={item.brand}>{item.brand}</bdi>}
             {item.model && <bdi title={item.model}>{item.model}</bdi>}
             {item.sku && (
-              <span title={item.sku}>
+              <span className={styles.sku} title={item.sku}>
                 {labels.sku} <bdi dir="ltr">{item.sku}</bdi>
               </span>
             )}
@@ -120,22 +147,35 @@ function SearchResult({
             )}
           </span>
         </span>
+        {enhanced && (
+          <Forward className={styles.arrow} size={17} aria-hidden="true" />
+        )}
       </Link>
     </li>
   );
+}
+
+// The inline and compact forms are mounted separately. Share only the draft
+// and its page history so each form still cancels its own requests on close.
+export function useProductSearchDraft() {
+  const [value, setValue] = useState("");
+  const [cursors, setCursors] = useState<Array<string | null>>([]);
+  return { value, setValue, cursors, setCursors };
 }
 
 export function NavbarProductSearch({
   locale,
   className,
   onNavigate,
+  draft,
 }: {
   locale: Locale;
   className?: string;
   onNavigate?: () => void;
+  draft: ReturnType<typeof useProductSearchDraft>;
 }) {
-  const [value, setValue] = useState("");
-  const [cursors, setCursors] = useState<Array<string | null>>([]);
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
+  const { value, setValue, cursors, setCursors } = draft;
   const [open, setOpen] = useState(false);
   const [composing, setComposing] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -236,12 +276,20 @@ export function NavbarProductSearch({
         "--search-panel-offset",
         `${clampedLeft - anchor.left - form.clientLeft}px`,
       );
-      panel.style.setProperty(
-        "--search-panel-space",
-        `${Math.max(112, viewportBottom - anchor.bottom - 16)}px`,
-      );
+      const space = Math.max(112, viewportBottom - anchor.bottom - 16);
+      panel.style.setProperty("--search-panel-space", `${space}px`);
+      panel.toggleAttribute("data-short", space < 180);
     }
-    const observer = new ResizeObserver(place);
+    const observer = new ResizeObserver(() => {
+      // The header and compact menu use separate search forms. Discard
+      // obsolete suggestions when this one goes away across a breakpoint.
+      if (!form.getClientRects().length) {
+        setOpen(false);
+        setResponse(null);
+        return;
+      }
+      place();
+    });
     observer.observe(form);
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, { passive: true });
@@ -316,6 +364,10 @@ export function NavbarProductSearch({
   }
 
   const count = data?.results.length ?? 0;
+  const paged =
+    !enhanced ||
+    page > 1 ||
+    (loading ? response?.data?.hasMore : data?.hasMore);
   const last = (page - 1) * PRODUCT_SEARCH_LIMIT + count;
   const status = loading
     ? labels.loading
@@ -351,8 +403,11 @@ export function NavbarProductSearch({
         dir="auto"
         maxLength={PRODUCT_SEARCH_QUERY_MAX_LENGTH}
         aria-label={labels.store}
+        aria-keyshortcuts={enhanced ? "Control+k Meta+k" : undefined}
         aria-controls={popup ? panelId : undefined}
-        placeholder={labels.placeholder}
+        placeholder={enhanced ? labels.compactPlaceholder : labels.placeholder}
+        aria-describedby={enhanced ? `${panelId}-hint` : undefined}
+        title={enhanced ? labels.placeholder : undefined}
         value={value}
         onFocus={() => setOpen(true)}
         onClick={() => setOpen(true)}
@@ -368,6 +423,14 @@ export function NavbarProductSearch({
         onCompositionStart={() => setComposing(true)}
         onCompositionEnd={() => setComposing(false)}
       />
+      {enhanced && (
+        <>
+          <span id={`${panelId}-hint`} hidden>
+            {labels.placeholder}
+          </span>
+          <SearchShortcut className="premium-search-key" />
+        </>
+      )}
       <button type="submit" aria-label={labels.search}>
         <Search size={18} aria-hidden="true" />
       </button>
@@ -386,56 +449,92 @@ export function NavbarProductSearch({
                 <SearchResult
                   key={item.id}
                   item={item}
-                  labels={labels}
+                  locale={locale}
+                  enhanced={enhanced}
                   onNavigate={navigate}
                 />
               ))}
             </ul>
           )}
-          <div className={styles.footer}>
-            <button
-              className={styles.prev}
-              type="button"
-              aria-label={labels.previous}
-              title={labels.previous}
-              aria-disabled={page === 1 || loading}
-              tabIndex={page === 1 || loading ? -1 : 0}
-              onClick={() => {
-                if (page > 1 && !loading)
-                  setCursors((previous) => previous.slice(0, -1));
-              }}
-            >
-              <ArrowLeft size={17} aria-hidden="true" />
-            </button>
+          <div className={styles.footer} data-paged={paged || undefined}>
+            {paged && (
+              <button
+                className={styles.prev}
+                type="button"
+                aria-label={labels.previous}
+                title={labels.previous}
+                aria-disabled={page === 1 || loading}
+                tabIndex={page === 1 || loading ? -1 : 0}
+                onClick={() => {
+                  if (page > 1 && !loading)
+                    setCursors((previous) => previous.slice(0, -1));
+                }}
+              >
+                <ArrowLeft size={17} aria-hidden="true" />
+              </button>
+            )}
             <div className={styles.footerText}>
-              <p role="status">{status}</p>
+              <p role="status">
+                {enhanced &&
+                  count === 0 &&
+                  (loading ? (
+                    <Search size={17} aria-hidden="true" />
+                  ) : (
+                    <SearchX size={17} aria-hidden="true" />
+                  ))}
+                {status}
+              </p>
+              {enhanced && count > 0 && (
+                <button className={styles.view} type="submit">
+                  {labels.view}
+                </button>
+              )}
+              {enhanced && data && count === 0 && (
+                <button
+                  type="button"
+                  className={styles.retry}
+                  onClick={() => {
+                    setValue("");
+                    setCursors([]);
+                    setResponse(null);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  {labels.clear}
+                </button>
+              )}
               {current && !data && (
                 <button
                   className={styles.retry}
                   type="button"
-                  onClick={() => setAttempt((value) => value + 1)}
+                  onClick={() => {
+                    inputRef.current?.focus();
+                    setAttempt((value) => value + 1);
+                  }}
                 >
                   {labels.retry}
                 </button>
               )}
             </div>
-            <button
-              className={styles.next}
-              type="button"
-              aria-label={labels.next}
-              title={labels.next}
-              aria-disabled={!data?.hasMore || loading}
-              tabIndex={!data?.hasMore || loading ? -1 : 0}
-              onClick={() => {
-                if (data?.hasMore && !loading)
-                  setCursors((previous) => [
-                    ...previous,
-                    data.nextCursor ?? null,
-                  ]);
-              }}
-            >
-              <ArrowRight size={17} aria-hidden="true" />
-            </button>
+            {paged && (
+              <button
+                className={styles.next}
+                type="button"
+                aria-label={labels.next}
+                title={labels.next}
+                aria-disabled={!data?.hasMore || loading}
+                tabIndex={!data?.hasMore || loading ? -1 : 0}
+                onClick={() => {
+                  if (data?.hasMore && !loading)
+                    setCursors((previous) => [
+                      ...previous,
+                      data.nextCursor ?? null,
+                    ]);
+                }}
+              >
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       )}

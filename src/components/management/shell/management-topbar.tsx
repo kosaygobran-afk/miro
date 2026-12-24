@@ -9,9 +9,18 @@ import {
   useSyncExternalStore,
 } from "react";
 import Link from "@/components/motion/motion-link";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { usePathname } from "next/navigation";
 import { useRouter } from "@/components/motion/use-motion-router";
-import { Menu, Store, Pause, Play, Ellipsis, House } from "lucide-react";
+import {
+  Menu,
+  Store,
+  Pause,
+  Play,
+  LayoutGrid,
+  House,
+  Languages,
+} from "lucide-react";
 import { roleLabel, type AppRole } from "@/lib/roles";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { switchNavigationLocale } from "@/components/layout/switch-navigation-locale";
@@ -21,6 +30,7 @@ import {
   mgmtNavItemSubtitle,
   mgmtNavSectionLabel,
   mgmtShellCopy,
+  phoneTitles,
 } from "./nav-config";
 import { IconAction, IconLink } from "../ui/icon-action";
 import { AccountMenu } from "./account-menu";
@@ -44,16 +54,11 @@ export type ManagementTopbarProps = {
   userId: string;
   userName: string;
   userEmail: string;
-  /** Opens the mobile navigation drawer. Only rendered under lg screens. */
+  /** Opens the navigation drawer below the persistent sidebar breakpoint. */
   onOpenNav: () => void;
+  navOpen: boolean;
 };
 
-/**
- * Management top bar: hamburger (mobile), breadcrumb, current page title and
- * subtitle on the start side; storefront link, role badge and account menu on
- * the end side. Language/theme switches on the end side too.
- * Title/crumb resolve from the shared nav model.
- */
 export function ManagementTopbar({
   locale,
   role,
@@ -61,12 +66,27 @@ export function ManagementTopbar({
   userName,
   userEmail,
   onOpenNav,
+  navOpen,
 }: ManagementTopbarProps) {
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const pathname = usePathname();
   const router = useRouter();
   const topbarRef = useRef<HTMLElement>(null);
   const controlsTrigger = useRef<HTMLButtonElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const finderHost = useRef<HTMLDivElement>(null);
+  const [finderSlot, setFinderSlot] = useState<HTMLElement | null>(null);
+  // A tablet has room for search alongside Tools. Move only the trigger,
+  // leaving the dialog, query and tool windows mounted during rotation.
+  useLayoutEffect(() => {
+    if (!enhanced) return;
+    const tablet = window.matchMedia("(720px <= width < 1200px)");
+    const placeFinder = () =>
+      setFinderSlot(tablet.matches ? finderHost.current : null);
+    placeFinder();
+    tablet.addEventListener("change", placeFinder);
+    return () => tablet.removeEventListener("change", placeFinder);
+  }, [enhanced]);
   const controlsId = useId();
   const [controlsOpen, setControlsOpen] = useState(false);
   const controlsRef = useRef<HTMLDivElement>(null);
@@ -77,8 +97,8 @@ export function ManagementTopbar({
       // An open tool restores focus to its mounted opener after closing.
       setControlsOpen(
         !desktop.matches &&
-          Array.from(document.querySelectorAll('[role="dialog"]')).some(
-            (dialog) => dialog.getClientRects().length > 0,
+          !!document.querySelector(
+            ".mgmt-dialog-root--open :is(.mgmt-display-dialog, .mgmt-workspace-finder)",
           ),
       );
       if (desktop.matches && focused === controlsTrigger.current)
@@ -122,6 +142,7 @@ export function ManagementTopbar({
   );
   const isOverview = item.key === "overview";
   const restricted = item.ceoOnly && role !== "ceo";
+  const shortTitle = enhanced && phoneTitles[item.key]?.[locale];
 
   const he = locale === "he";
   const textPaused = useSyncExternalStore(
@@ -164,6 +185,12 @@ export function ManagementTopbar({
     switchNavigationLocale(pathname, newLocale, router);
   }
 
+  function dismissTools() {
+    if (!controlsOpen) return;
+    setControlsOpen(false);
+    controlsTrigger.current?.focus({ preventScroll: true });
+  }
+
   const languageButton = (
     <button
       type="button"
@@ -172,7 +199,13 @@ export function ManagementTopbar({
       aria-label={he ? "Switch to English" : "מעבר לעברית"}
       title={he ? "Switch to English" : "מעבר לעברית"}
     >
-      {he ? "EN" : "עב"}
+      <span className="mgmt-topbar__lang-short">{he ? "EN" : "עב"}</span>
+      {enhanced && (
+        <span className="mgmt-tool-label">
+          <Languages size={18} aria-hidden="true" />
+          <bdi lang={he ? "en" : "he"}>{he ? "English" : "עברית"}</bdi>
+        </span>
+      )}
     </button>
   );
 
@@ -182,11 +215,16 @@ export function ManagementTopbar({
         <button
           type="button"
           className="mgmt-topbar__menu-button"
-          onClick={() => {
+          onClick={(event) => {
+            // WebKit does not focus a tapped button before the drawer
+            // captures its return target.
+            event.currentTarget.focus({ preventScroll: true });
             setControlsOpen(false);
             onOpenNav();
           }}
           aria-label={mgmtShellCopy.openNavigation[locale]}
+          aria-expanded={navOpen}
+          aria-haspopup="dialog"
         >
           <Menu size={20} aria-hidden="true" />
         </button>
@@ -202,6 +240,7 @@ export function ManagementTopbar({
                 <Link
                   href={withLocale(locale, "admin")}
                   className="mgmt-topbar__breadcrumb-link"
+                  aria-label={mgmtShellCopy.breadcrumbRoot[locale]}
                 >
                   <House className="mgmt-topbar__home" size={17} aria-hidden />
                   <span>{mgmtShellCopy.breadcrumbRoot[locale]}</span>
@@ -225,9 +264,28 @@ export function ManagementTopbar({
               ) : null}
             </ol>
           </nav>
-          <div className="mgmt-topbar__heading">
+          <div
+            className="mgmt-topbar__heading"
+            title={mgmtNavItemLabel(item.key, locale)}
+          >
+            {enhanced && (
+              <span className="mgmt-topbar__section">
+                {isOverview
+                  ? mgmtShellCopy.breadcrumbRoot[locale]
+                  : mgmtNavSectionLabel(section.key, locale)}
+              </span>
+            )}
             <p className="mgmt-topbar__title">
-              {mgmtNavItemLabel(item.key, locale)}
+              {shortTitle ? (
+                <>
+                  <span className="mgmt-topbar__full-title">
+                    {mgmtNavItemLabel(item.key, locale)}
+                  </span>
+                  <span className="mgmt-topbar__phone-title">{shortTitle}</span>
+                </>
+              ) : (
+                mgmtNavItemLabel(item.key, locale)
+              )}
             </p>
             {restricted ? (
               <span
@@ -247,25 +305,20 @@ export function ManagementTopbar({
       <div
         className="mgmt-topbar__end"
         ref={endRef}
-        onPointerDownCapture={(event) => {
-          // Below 1200px the tools group is a popup; opening the account menu
-          // closes it so the two overlays never stack. Desktop inline tools
-          // stay visible regardless of this state.
-          if (
-            event.target instanceof Element &&
-            event.target.closest(".mgmt-account__trigger")
-          )
-            setControlsOpen(false);
-        }}
         onClickCapture={(event) => {
-          // Keyboard activation (Enter/Space) fires click without pointerdown.
+          // The account, alerts and inbox each open their own layer.
           if (
             event.target instanceof Element &&
-            event.target.closest(".mgmt-account__trigger")
+            event.currentTarget.contains(event.target) &&
+            !controlsRef.current?.contains(event.target) &&
+            event.target.closest(
+              '[aria-haspopup="menu"], [aria-haspopup="dialog"]',
+            )
           )
             setControlsOpen(false);
         }}
       >
+        {enhanced && <div className="mgmt-tablet-finder" ref={finderHost} />}
         <button
           ref={controlsTrigger}
           type="button"
@@ -286,7 +339,10 @@ export function ManagementTopbar({
             );
           }}
         >
-          <Ellipsis size={19} aria-hidden="true" />
+          <LayoutGrid size={19} aria-hidden="true" />
+          {enhanced && (
+            <span className="mgmt-tool-label">{he ? "כלים" : "Tools"}</span>
+          )}
         </button>
         <div
           id={controlsId}
@@ -299,7 +355,8 @@ export function ManagementTopbar({
             const next = event.relatedTarget;
             if (
               next instanceof Element &&
-              !endRef.current?.contains(next) &&
+              next !== controlsTrigger.current &&
+              !event.currentTarget.contains(next) &&
               !next.closest('[role="dialog"], #mgmt-overlay-portal-host')
             )
               setControlsOpen(false);
@@ -312,7 +369,7 @@ export function ManagementTopbar({
               return;
             const opener = event.target.closest<HTMLElement>("button, a");
             opener?.focus({ preventScroll: true });
-            setControlsOpen(true);
+            if (opener?.matches("a")) setControlsOpen(false);
           }}
         >
           <div
@@ -320,7 +377,12 @@ export function ManagementTopbar({
             role="group"
             aria-label={he ? "ניווט וכלי עבודה" : "Navigation and work tools"}
           >
-            <WorkspaceTools locale={locale} role={role} />
+            <WorkspaceTools
+              finderSlot={enhanced ? finderSlot : null}
+              locale={locale}
+              role={role}
+              onNavigate={dismissTools}
+            />
             <IconLink
               href={withLocale(locale, "store")}
               className="mgmt-topbar__storefront-link"
@@ -328,6 +390,7 @@ export function ManagementTopbar({
               aria-label={mgmtShellCopy.storefrontLink[locale]}
             >
               <Store size={18} aria-hidden="true" />
+              <span className="mgmt-tool-label">{he ? "חנות" : "Store"}</span>
             </IconLink>
           </div>
           <div
@@ -364,13 +427,22 @@ export function ManagementTopbar({
               ) : (
                 <Pause size={18} aria-hidden="true" />
               )}
+              <span className="mgmt-tool-label">
+                {textPaused
+                  ? he
+                    ? "הפעלת טקסט"
+                    : "Resume text"
+                  : he
+                    ? "עצירת טקסט"
+                    : "Pause text"}
+              </span>
             </IconAction>
           </div>
           <div
             className="mgmt-topbar__control-group mgmt-topbar__control-group--identity"
             role="group"
             aria-label={
-              role === "ceo"
+              role === "ceo" && !enhanced
                 ? he
                   ? "תפקיד"
                   : "Role"
@@ -379,7 +451,7 @@ export function ManagementTopbar({
                   : "Language and role"
             }
           >
-            {role !== "ceo" ? languageButton : null}
+            {role !== "ceo" || enhanced ? languageButton : null}
             <span
               className={`mgmt-role-badge mgmt-role-badge--${role}`}
               title={roleLabel(role, locale)}
@@ -390,7 +462,7 @@ export function ManagementTopbar({
         </div>
         {role === "ceo" ? (
           <>
-            {languageButton}
+            {!enhanced && languageButton}
             <CatalogImageAlerts locale={locale} pathname={pathname} />
             <RequestMessages
               key={userId}

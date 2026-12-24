@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+import { SearchShortcut } from "@/components/layout/search-shortcut";
 import Link from "@/components/motion/motion-link";
 import {
   Search,
@@ -125,12 +127,17 @@ function findDestinations(locale: Locale, role: AppRole, query: string) {
 export function WorkspaceTools({
   locale,
   role,
+  onNavigate,
+  finderSlot,
 }: {
   locale: Locale;
   role: AppRole;
+  onNavigate: () => void;
+  finderSlot: HTMLElement | null;
 }) {
   const he = locale === "he";
   const [searchOpen, setSearchOpen] = useState(false);
+  const finderButton = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
   const results = useRef<HTMLDivElement>(null);
   const pathname = usePathname();
@@ -176,17 +183,51 @@ export function WorkspaceTools({
     setSearchOpen(false);
     setQuery("");
   }
-  const { toggleTool, getToolState, getLabels } = useManagementTools();
+  // The dialog restores the original opener. A breakpoint can replace it
+  // with a new button while the user is typing. Wait for inert to clear.
+  useEffect(() => {
+    if (!searchOpen) return;
+    const opener = finderButton.current;
+    const bar = opener?.closest(".mgmt-topbar");
+    if (!bar || !opener?.getClientRects().length) return;
+    return () => {
+      if (opener?.isConnected && opener.getClientRects().length) return;
+      requestAnimationFrame(() => {
+        const focused = document.activeElement;
+        if (
+          focused &&
+          focused !== document.body &&
+          !focused.closest("[hidden], [inert]")
+        )
+          return;
+        const button = bar.querySelector<HTMLElement>(".mgmt-workspace-search");
+        const target = button?.getClientRects().length
+          ? button
+          : bar.querySelector<HTMLElement>(".mgmt-topbar__controls-toggle");
+        target?.focus({ preventScroll: true });
+      });
+    };
+  }, [searchOpen]);
+  const { toggleTool, restoreTool, getToolState, getLabels } =
+    useManagementTools();
   const posState = getToolState("pos");
   const calcState = getToolState("calculator");
+  function activateTool(tool: "pos" | "calculator") {
+    const state = getToolState(tool);
+    onNavigate();
+    if (state?.open && state.minimized) restoreTool(tool);
+    else toggleTool(tool);
+  }
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         !event.defaultPrevented &&
         !event.isComposing &&
         !event.altKey &&
+        !event.shiftKey &&
+        !event.repeat &&
         (event.metaKey || event.ctrlKey) &&
-        event.key.toLowerCase() === "k"
+        (event.code === "KeyK" || event.key.toLowerCase() === "k")
       ) {
         // Do not steal an editing shortcut or open over an existing modal.
         const target = event.target as HTMLElement;
@@ -208,42 +249,50 @@ export function WorkspaceTools({
   }, []);
   const entries = searchOpen ? findDestinations(locale, role, query) : [];
 
+  const finder = (
+    <button
+      ref={finderButton}
+      type="button"
+      className="mgmt-workspace-search"
+      aria-keyshortcuts="Control+k Meta+k"
+      aria-haspopup="dialog"
+      title={
+        he
+          ? "חיפוש עמודים והגדרות (Ctrl / ⌘ K)"
+          : "Find pages and settings (Ctrl / ⌘ K)"
+      }
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setDestination("");
+        setSearchOpen(true);
+      }}
+      aria-label={he ? "חיפוש עמוד בסביבת העבודה" : "Find a workspace page"}
+    >
+      <Search size={17} aria-hidden="true" />
+      <span>{he ? "חיפוש עמודים" : "Find pages"}</span>
+      <SearchShortcut />
+    </button>
+  );
   return (
     <>
-      <button
-        type="button"
-        className="mgmt-workspace-search"
-        aria-keyshortcuts="Control+k Meta+k"
-        aria-haspopup="dialog"
-        title={
-          he
-            ? "חיפוש עמודים והגדרות (Ctrl / ⌘ K)"
-            : "Find pages and settings (Ctrl / ⌘ K)"
-        }
-        onClick={() => {
-          setDestination("");
-          setSearchOpen(true);
-        }}
-        aria-label={he ? "חיפוש עמוד בסביבת העבודה" : "Find a workspace page"}
-      >
-        <Search size={17} aria-hidden="true" />
-        <span>{he ? "חיפוש בסביבת העבודה" : "Search workspace"}</span>
-        <kbd>⌘ K</kbd>
-      </button>
+      {finderSlot ? createPortal(finder, finderSlot) : finder}
       {/* POS and Calculator buttons */}
       <IconAction
         label={getLabels("pos").open}
-        aria-pressed={posState?.open ?? false}
-        onClick={() => toggleTool("pos")}
+        className="mgmt-topbar__pos"
+        aria-pressed={!!posState?.open && !posState.minimized}
+        onClick={() => activateTool("pos")}
       >
         <ReceiptText size={18} aria-hidden="true" />
+        <span className="mgmt-tool-label">{he ? "קופה" : "POS"}</span>
       </IconAction>
       <IconAction
         label={getLabels("calculator").open}
-        aria-pressed={calcState?.open ?? false}
-        onClick={() => toggleTool("calculator")}
+        aria-pressed={!!calcState?.open && !calcState.minimized}
+        onClick={() => activateTool("calculator")}
       >
         <Calculator size={18} aria-hidden="true" />
+        <span className="mgmt-tool-label">{he ? "מחשבון" : "Calculator"}</span>
       </IconAction>
       <Dialog
         open={searchOpen}
@@ -334,6 +383,7 @@ export function WorkspaceTools({
                 onNavigate={() => {
                   setDestination(href.includes("#") ? href : "");
                   closeFinder();
+                  onNavigate();
                 }}
               >
                 <span className="mgmt-workspace-finder__icon">
@@ -375,9 +425,11 @@ export function WorkspaceDisplay({ locale }: { locale: Locale }) {
     <>
       <IconAction
         label={he ? "תצוגת סביבת העבודה" : "Workspace display"}
+        aria-haspopup="dialog"
         onClick={() => setPreferencesOpen(true)}
       >
         <SlidersHorizontal size={18} aria-hidden="true" />
+        <span className="mgmt-tool-label">{he ? "תצוגה" : "Display"}</span>
       </IconAction>
       <Dialog
         open={preferencesOpen}

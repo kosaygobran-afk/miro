@@ -3,7 +3,16 @@
 import Link from "@/components/motion/motion-link";
 import { usePathname } from "next/navigation";
 import { useLogout } from "@/components/auth/logout-button";
-import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Store,
+  UserRound,
+} from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { withLocale, type Locale } from "@/lib/i18n";
@@ -11,6 +20,7 @@ import { roleLabel } from "@/lib/roles";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { ANONYMOUS_ACCOUNT_SESSION } from "@/lib/account-session";
 import { useAccountSession } from "./use-account-session";
+import styles from "./account-menu.module.css";
 
 type AccountMenuLabels = {
   account: string;
@@ -38,6 +48,7 @@ export function AccountMenu({
   onNavigate?: () => void;
 }) {
   const animationSettings = useAnimationSettings();
+  const enhanced = animationSettings.appearanceVersion === "2";
   const pathname = usePathname();
   const { busy, error, logout } = useLogout(locale);
   const [resolvedSession, setSession] = useAccountSession(pathname ?? "");
@@ -46,6 +57,7 @@ export function AccountMenu({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const enterFromEnd = useRef(false);
   const dropdownId = useId();
 
   useLayoutEffect(() => {
@@ -56,21 +68,32 @@ export function AccountMenu({
     const place = () => {
       const anchor = button.getBoundingClientRect();
       const viewport = window.visualViewport;
-      const viewportWidth = viewport?.width ?? window.innerWidth;
+      const viewportWidth = Math.min(
+        document.documentElement.clientWidth,
+        viewport?.width ?? window.innerWidth,
+      );
       const viewportHeight = viewport?.height ?? window.innerHeight;
       const leftEdge = viewport?.offsetLeft ?? 0;
       const topEdge = viewport?.offsetTop ?? 0;
       const width = Math.min(
-        animationSettings.appearanceVersion === "2" ? 320 : 280,
-        viewportWidth - 32,
+        enhanced ? 320 : 280,
+        Math.max(0, viewportWidth - 32),
       );
       dropdown.style.maxHeight = `${Math.max(0, viewportHeight - 32)}px`;
       dropdown.style.width = `${width}px`;
       const preferredLeft =
         locale === "he" ? anchor.left : anchor.right - width;
       dropdown.style.left = `${Math.max(leftEdge + 16, Math.min(preferredLeft, leftEdge + viewportWidth - width - 16))}px`;
-      // Reserve the entrance's 4px translation inside the lower gutter too.
-      dropdown.style.top = `${Math.max(topEdge + 16, Math.min(anchor.bottom + 10, topEdge + viewportHeight - dropdown.offsetHeight - 20))}px`;
+      // A shortcut near the bottom of the phone menu can open above the
+      // trigger. Reserve the four-pixel entrance translation in the gutter.
+      const bottomLimit = topEdge + viewportHeight - dropdown.offsetHeight - 20;
+      const above = anchor.top - dropdown.offsetHeight - 8;
+      const below = anchor.bottom + 8;
+      const preferredTop =
+        enhanced && below > bottomLimit && above >= topEdge + 16
+          ? above
+          : below;
+      dropdown.style.top = `${Math.max(topEdge + 16, Math.min(preferredTop, bottomLimit))}px`;
     };
     place();
     const observer = new ResizeObserver(place);
@@ -80,9 +103,16 @@ export function AccountMenu({
     window.addEventListener("scroll", place, true);
     window.visualViewport?.addEventListener("resize", place);
     window.visualViewport?.addEventListener("scroll", place);
-    dropdown
-      .querySelector<HTMLElement>('[role="menuitem"]')
-      ?.focus({ preventScroll: true });
+    const items = dropdown.querySelectorAll<HTMLElement>('[role="menuitem"]');
+    const target = items[enterFromEnd.current ? items.length - 1 : 0];
+    enterFromEnd.current = false;
+    target?.focus({ preventScroll: true });
+    if (
+      target &&
+      target.offsetTop + target.offsetHeight > dropdown.clientHeight
+    )
+      dropdown.scrollTop =
+        target.offsetTop + target.offsetHeight - dropdown.clientHeight + 8;
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", place);
@@ -90,7 +120,7 @@ export function AccountMenu({
       window.visualViewport?.removeEventListener("resize", place);
       window.visualViewport?.removeEventListener("scroll", place);
     };
-  }, [open, locale, animationSettings.appearanceVersion]);
+  }, [open, locale, enhanced]);
 
   useEffect(() => {
     if (typeof window === "undefined" || !open) return;
@@ -144,6 +174,23 @@ export function AccountMenu({
 
   const RoleButtonIcon =
     role === "admin" || role === "ceo" ? LayoutDashboard : UserRound;
+  const Forward = locale === "he" ? ChevronLeft : ChevronRight;
+  const initials = session.name
+    ?.trim()
+    .split(/\s+/u)
+    .slice(0, 2)
+    .map((part) => part.match(/\p{L}/u)?.[0])
+    .join("")
+    .toUpperCase();
+  const areaLabel = (
+    <p className="premium-account-current-area">
+      {enhanced && <MapPin size={13} aria-hidden="true" />}
+      <span className={enhanced ? "sr-only" : undefined}>
+        {locale === "he" ? "נמצא כעת ב־" : "Current area: "}
+      </span>
+      <strong>{currentArea}</strong>
+    </p>
+  );
 
   if (!session.authenticated) {
     return (
@@ -180,8 +227,24 @@ export function AccountMenu({
         aria-controls={open ? dropdownId : undefined}
         aria-haspopup="menu"
         onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          enterFromEnd.current = event.key === "ArrowUp";
+          setOpen(true);
+        }}
       >
-        <UserRound size={19} aria-hidden="true" />
+        {enhanced && compact && initials ? (
+          <span
+            className="premium-account-initials"
+            dir="auto"
+            aria-hidden="true"
+          >
+            {initials}
+          </span>
+        ) : (
+          <UserRound size={19} aria-hidden="true" />
+        )}
         {menuShortcut && <span>{labels.account}</span>}
         {!compact && !menuShortcut && session.name && (
           <span className="premium-account-name">{session.name}</span>
@@ -202,7 +265,7 @@ export function AccountMenu({
           <div
             ref={dropdownRef}
             id={dropdownId}
-            className="premium-account-dropdown"
+            className={`premium-account-dropdown ${styles.menu}`}
             role="menu"
             aria-label={labels.userMenu}
             onKeyDown={(event) => {
@@ -236,23 +299,27 @@ export function AccountMenu({
           >
             <div className="premium-account-header">
               <div className="premium-account-avatar" aria-hidden="true">
-                <UserRound size={24} />
+                {enhanced && initials ? (
+                  <bdi>{initials}</bdi>
+                ) : (
+                  <UserRound size={24} />
+                )}
               </div>
               <div className="premium-account-info">
                 <p className="premium-account-display-name" dir="auto">
                   {session.name || (locale === "he" ? "משתמש" : "User")}
                 </p>
-                {role && (
-                  <span className="premium-account-role">
-                    {roleLabel(role, locale)}
-                  </span>
-                )}
+                <div className={enhanced ? styles.context : undefined}>
+                  {role && (
+                    <span className="premium-account-role">
+                      {roleLabel(role, locale)}
+                    </span>
+                  )}
+                  {enhanced && areaLabel}
+                </div>
               </div>
             </div>
-            <p className="premium-account-current-area">
-              {locale === "he" ? "נמצא כעת ב־" : "Current area: "}
-              <strong>{currentArea}</strong>
-            </p>
+            {!enhanced && areaLabel}
             {area !== destinationArea ? (
               <Link
                 href={roleDestination}
@@ -265,6 +332,13 @@ export function AccountMenu({
               >
                 <RoleButtonIcon size={18} aria-hidden="true" />
                 <span>{roleButtonLabel}</span>
+                {enhanced && (
+                  <Forward
+                    className={styles.arrow}
+                    size={17}
+                    aria-hidden="true"
+                  />
+                )}
               </Link>
             ) : null}
             {area !== "storefront" ? (
@@ -277,7 +351,19 @@ export function AccountMenu({
                   onNavigate?.();
                 }}
               >
-                {labels.switchToStorefront}
+                {enhanced ? (
+                  <>
+                    <Store size={18} aria-hidden="true" />
+                    <span>{labels.switchToStorefront}</span>
+                    <Forward
+                      className={styles.arrow}
+                      size={17}
+                      aria-hidden="true"
+                    />
+                  </>
+                ) : (
+                  labels.switchToStorefront
+                )}
               </Link>
             ) : null}
             <button

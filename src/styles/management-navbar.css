@@ -6,373 +6,14 @@
 .mgmt-topbar__controls-toggle {
   display: none;
 }
-:root[data-appearance-version="2"] {
-  .mgmt-sidebar {
-    padding-block-start: 0;
-  }
-  .mgmt-sidebar__brand {
-    block-size: calc(var(--navbar-content-height) + 1px);
-    flex: 0 0 auto;
-    padding-block: 0;
-    padding-inline: 0.25rem;
-    align-items: center;
-  }
-  .mgmt-shell[data-sidebar="collapsed"] .mgmt-sidebar__brand {
-    display: grid;
-    grid-template-rows: var(--navbar-content-height) 44px;
-    justify-items: center;
-    justify-content: center;
-    block-size: auto;
-    padding-block-end: 0.5rem;
-  }
-  .mgmt-shell[data-sidebar="collapsed"] .mgmt-sidebar__brand-link {
-    flex: none;
-  }
-  .mgmt-topbar {
-    block-size: calc(var(--navbar-content-height) + 1px);
-    min-block-size: calc(var(--navbar-content-height) + 1px);
-    flex-wrap: nowrap;
-    padding-block: 0.4rem;
-    gap: 0.75rem;
-    overflow: visible;
-  }
-  .mgmt-topbar__start {
-    flex: 1;
-    min-inline-size: 0;
-    align-items: center;
-    gap: 0.625rem;
-  }
-  .mgmt-topbar__text {
-    min-inline-size: 0;
-  }
-  .mgmt-topbar__breadcrumb-list {
-    margin: 0;
-    line-height: 1.25;
-    font-size: 0.65rem;
-  }
-  .mgmt-topbar__title {
-    margin: 0;
-    line-height: 1.25;
-    font-size: 0.95rem;
-  }
-  .mgmt-topbar__subtitle {
-    margin: 0.15rem 0 0;
-    line-height: 1.3;
-    font-size: 0.7rem;
-  }
-  .mgmt-topbar__end {
-    position: relative;
-    flex: 0 0 auto;
-    inline-size: auto;
-    flex-wrap: nowrap;
-    gap: 0.5rem;
-    margin: 0;
-  }
-  .mgmt-topbar__controls {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-inline-size: 0;
-  }
-  .mgmt-topbar__control-group {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-inline-size: 0;
-  }
-  .mgmt-topbar__control-group + .mgmt-topbar__control-group {
-    padding-inline-start: 0.75rem;
-    border-inline-start: 1px solid var(--border-subtle);
-  }
-  .mgmt-topbar__controls-toggle {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    inline-size: 44px;
-    block-size: 44px;
-    flex: 0 0 44px;
-    border: 1px solid var(--border-control);
-    border-radius: 0.75rem;
-    background: var(--surface);
-    color: var(--foreground);
-    cursor: pointer;
-  }
-  .mgmt-topbar__controls-toggle:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 3px;
-  }
-  .mgmt-topbar__controls-toggle:is(:hover, [aria-expanded="true"]) {
-    border-color: var(--accent-text);
-    color: var(--accent-text);
-    background: color-mix(in srgb, var(--primary) 8%, var(--surface));
-  }
-  .mgmt-topbar__theme-selector {
-    display: inline-flex;
-    gap: 0.25rem;
-    margin: 0;
-    padding: 0.2rem;
-  }
-  .mgmt-topbar__theme-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 34px;
-    block-size: 36px;
-    padding: 0.4rem;
-  }
-  .mgmt-account {
-    margin: 0;
-  }
-  .mgmt-account__trigger {
-    max-inline-size: 12rem;
-  }
-  .mgmt-account__name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Version 2 topbar icon containers — centered icons in bordered frames */
-  .mgmt-topbar__storefront-link {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    min-block-size: 2.7rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border-control);
-    border-radius: 0.85rem;
-    background: var(--surface);
-    color: var(--muted-foreground);
-    font-weight: 800;
-    font-size: 0.75rem;
-  }
-  .mgmt-topbar__lang-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 2.7rem;
-    min-inline-size: 3rem;
-    padding: 0 0.75rem;
-    border: 1px solid var(--border-control);
-    border-radius: 0.85rem;
-    background: var(--surface);
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    font-weight: 700;
-  }
-  .mgmt-role-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-block-size: 1.5rem;
-    padding: 0.2rem 0.55rem;
-    border-radius: 999px;
-    font-size: 0.65rem;
-    font-weight: 900;
-    line-height: 1.2;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-  }
-  .mgmt-icon-action {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
-    border: 1px solid var(--border-subtle);
-    border-radius: 0.85rem;
-    background: linear-gradient(155deg, var(--surface-muted), var(--surface));
-    color: var(--muted-foreground);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
-  }
-  .mgmt-icon-action svg {
-    inline-size: 1.0625rem;
-    block-size: 1.0625rem;
-    stroke-width: 1.75;
-  }
-  .mgmt-account__popover {
-    inline-size: min(280px, calc(100vw - 24px));
-    max-inline-size: calc(100vw - 24px);
-  }
-  .mgmt-account__current-area {
-    margin: 0;
-    padding: 0.65rem 1rem;
-    color: var(--muted-foreground);
-    font-size: 0.8rem;
-    border-block-end: 1px solid var(--border-subtle);
-  }
-}
-@media (min-width: 1200px) and (max-width: 1599px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__controls,
-    .mgmt-topbar__control-group {
-      gap: 0.5rem;
-    }
-    .mgmt-workspace-search {
-      display: inline-flex;
-      inline-size: 44px;
-      min-inline-size: 44px;
-      padding: 0;
-      justify-content: center;
-    }
-    .mgmt-workspace-search > :is(span, kbd),
-    .mgmt-account__name {
-      display: none;
-    }
-    .mgmt-topbar__storefront-link {
-      display: inline-flex;
-      inline-size: 44px;
-      padding: 0;
-      justify-content: center;
-    }
-    .mgmt-topbar__lang-btn {
-      display: inline-flex;
-      inline-size: 44px;
-      min-inline-size: 44px;
-      padding: 0;
-      justify-content: center;
-    }
-    .mgmt-icon-action {
-      inline-size: 44px;
-      block-size: 44px;
-    }
-    .mgmt-topbar__subtitle {
-      max-inline-size: 24rem;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-  }
-}
-@media (max-width: 1199px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__controls-toggle {
-      display: grid;
-    }
-    .mgmt-topbar__controls {
-      display: none;
-      position: absolute;
-      inset-block-start: calc(100% + 1.25rem);
-      inset-inline-end: 0;
-      inline-size: min(31rem, calc(100vw - 24px));
-      max-inline-size: calc(100vw - 24px);
-      max-block-size: max(
-        0px,
-        calc(100dvh - var(--mgmt-topbar-height, 64px) - 2.25rem)
-      );
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      scroll-padding-block: 0.75rem;
-      padding: 1rem;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 0.75rem;
-      border: 1px solid var(--border-control);
-      border-radius: 1rem;
-      background: var(--surface);
-      box-shadow: var(--shadow-lift);
-      z-index: 55;
-    }
-    .mgmt-topbar__controls[data-open="true"] {
-      display: flex;
-    }
-    .mgmt-topbar__control-group {
-      flex-wrap: wrap;
-      gap: 0.625rem;
-    }
-    .mgmt-topbar__control-group + .mgmt-topbar__control-group {
-      padding-inline-start: 0;
-      border-inline-start: 0;
-      padding-block-start: 0.75rem;
-      border-block-start: 1px solid var(--border-subtle);
-    }
-    .mgmt-topbar__controls
-      :is(
-        .mgmt-workspace-search,
-        .mgmt-icon-action,
-        .mgmt-topbar__storefront-link,
-        .mgmt-topbar__lang-btn,
-        .mgmt-role-badge
-      ) {
-      display: inline-flex;
-    }
-    .mgmt-topbar__controls .mgmt-workspace-search {
-      flex: 1 1 100%;
-      min-inline-size: 0;
-      justify-content: flex-start;
-    }
-    .mgmt-topbar__controls .mgmt-workspace-search > span {
-      display: inline;
-    }
-    .mgmt-topbar__controls .mgmt-icon-action,
-    .mgmt-topbar__controls .mgmt-topbar__storefront-link,
-    .mgmt-topbar__controls .mgmt-topbar__lang-btn {
-      inline-size: 44px;
-      block-size: 44px;
-      padding: 0;
-      justify-content: center;
-    }
-    .mgmt-topbar__text {
-      max-inline-size: 100%;
-    }
-    .mgmt-account__name {
-      max-inline-size: 7rem;
-    }
-  }
-}
-@media (max-width: 767px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar {
-      padding-inline: 0.75rem;
-      gap: 0.5rem;
-    }
-    .mgmt-topbar__breadcrumb,
-    .mgmt-topbar__subtitle,
-    .mgmt-account__name,
-    .mgmt-account__chevron {
-      display: none;
-    }
-    .mgmt-account__trigger {
-      display: inline-flex;
-      inline-size: 44px;
-      min-inline-size: 44px;
-      padding: 0.25rem;
-      justify-content: center;
-    }
-    .mgmt-topbar__storefront-link,
-    .mgmt-topbar__lang-btn {
-      display: inline-flex;
-      inline-size: 44px;
-      min-inline-size: 44px;
-      padding: 0;
-      justify-content: center;
-    }
-    .mgmt-icon-action {
-      inline-size: 44px;
-      block-size: 44px;
-    }
-    .mgmt-topbar__end {
-      gap: 0.375rem;
-    }
-    .mgmt-topbar__heading {
-      min-inline-size: 0;
-    }
-    .mgmt-topbar__title {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
+.mgmt-tool-label,
+.mgmt-topbar__phone-title,
+.mgmt-nav__toggle-groups,
+.mgmt-topbar__home {
+  display: none;
 }
 
-/* Narrow-phone fallback (≤419px) for the inline version 1 topbar chrome:
-   convert the always-inline tools group into the popup pattern the version 2
-   chrome already uses, so a 320px viewport still fits every control while
-   staying mounted (drawer-like contents; Escape and outside-pointer
-   dismissal are handled by ManagementTopbar itself). The version 2 rules
-   above outrank these by specificity, so version 2 rendering is unchanged. */
+/* Retain the inline Version 1 controls and narrow-phone fallback. */
 @media (max-width: 419px) {
   .mgmt-topbar__controls-toggle {
     display: grid;
@@ -408,68 +49,12 @@
   }
 }
 
-/* 2026-10-23 owner follow-up: distribute desktop sections across the workspace.
-   Language/role/account retain their close edge grouping; working tools and
-   display controls use the available center space instead of one end cluster. */
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__start {
-      flex: 0 1 clamp(11rem, 18vw, 22rem);
-    }
-    .mgmt-topbar__end {
-      flex: 1 1 auto;
-      min-inline-size: 0;
-    }
-    .mgmt-topbar__controls {
-      flex: 1 1 auto;
-      justify-content: space-between;
-      gap: clamp(1rem, 1.8vw, 2.25rem);
-    }
-    .mgmt-topbar__control-group,
-    .mgmt-account {
-      flex: 0 0 auto;
-    }
-    .mgmt-topbar__control-group + .mgmt-topbar__control-group {
-      padding-inline-start: clamp(0.75rem, 1.25vw, 1.5rem);
-    }
-  }
-}
-@media (min-width: 1440px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__control-group--work,
-    .mgmt-topbar__control-group--display {
-      gap: 0.75rem;
-    }
-  }
-}
-
 /* Premium account menu and side-control rhythm — 2026-10-23. */
 .mgmt-account__identity-avatar {
   display: none;
 }
 .mgmt-account__identity-copy {
   display: contents;
-}
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__end,
-    .mgmt-topbar__control-group--identity {
-      gap: 0.75rem;
-    }
-    .mgmt-topbar__control-group--work,
-    .mgmt-topbar__control-group--display {
-      gap: 0.75rem;
-    }
-  }
-}
-@media (min-width: 1440px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar,
-    .mgmt-topbar__control-group--work,
-    .mgmt-topbar__control-group--display {
-      gap: 1rem;
-    }
-  }
 }
 :root[data-appearance-version="2"] {
   .mgmt-account__popover {
@@ -613,174 +198,630 @@
   }
 }
 
-/* The page-context track centers between the sidebar brand and workspace search. */
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__start {
-      justify-content: center;
+:root[data-appearance-version="2"] {
+  .mgmt-sidebar {
+    padding-block-start: 0;
+  }
+  .mgmt-sidebar__brand {
+    block-size: calc(var(--navbar-content-height) + 1px);
+    flex: 0 0 auto;
+    padding-block: 0;
+    padding-inline: 0.25rem;
+    align-items: center;
+  }
+  .mgmt-shell[data-sidebar="collapsed"] .mgmt-sidebar__brand {
+    display: grid;
+    grid-template-rows: var(--navbar-content-height) 44px;
+    justify-items: center;
+    justify-content: center;
+    block-size: auto;
+    padding-block-end: 0.5rem;
+  }
+  .mgmt-shell[data-sidebar="collapsed"] .mgmt-sidebar__brand-link {
+    flex: none;
+  }
+  .mgmt-role-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-block-size: 1.5rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.65rem;
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .mgmt-icon-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.85rem;
+    background: linear-gradient(155deg, var(--surface-muted), var(--surface));
+    color: var(--muted-foreground);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 8%);
+  }
+  .mgmt-icon-action svg {
+    inline-size: 1.0625rem;
+    block-size: 1.0625rem;
+    stroke-width: 1.75;
+  }
+}
+
+/* The workspace title, finder and personal controls share one sticky row.
+   Its measured height also anchors the progress beam and sticky page tools. */
+:root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+  --bar-target: 44px;
+  --bar-gap: 0.375rem;
+  --bar-inset: var(--mgmt-content-padding);
+  block-size: calc(var(--navbar-content-height) + 1px);
+  min-block-size: calc(var(--navbar-content-height) + 1px);
+  padding: 0 var(--bar-inset);
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.75rem;
+  background: var(--background);
+  overflow: visible;
+
+  .mgmt-topbar__start,
+  .mgmt-topbar__text,
+  .mgmt-topbar__end,
+  .mgmt-topbar__controls,
+  .mgmt-topbar__control-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: var(--bar-gap);
+    min-inline-size: 0;
+    margin: 0;
+  }
+  .mgmt-topbar__start {
+    flex: 1;
+    gap: 0.75rem;
+    container: bar-location / inline-size;
+  }
+  .mgmt-topbar__text {
+    gap: 0.75rem;
+    max-inline-size: 100%;
+  }
+  .mgmt-topbar__heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    text-align: start;
+    gap: 0.1rem 0;
+    min-inline-size: 0;
+  }
+  .mgmt-topbar__section,
+  .mgmt-topbar__title {
+    min-inline-size: 0;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+  }
+  .mgmt-topbar__section {
+    grid-column: 1 / -1;
+    color: var(--accent-text);
+    font-size: 0.675rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .mgmt-topbar__section:dir(rtl) {
+    letter-spacing: normal;
+    font-size: 0.78rem;
+  }
+  .mgmt-topbar__title {
+    font-size: 1rem;
+    font-weight: 720;
+    color: var(--foreground);
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  .mgmt-topbar__restricted-badge {
+    margin-inline-start: 0.4rem;
+    letter-spacing: normal;
+    white-space: nowrap;
+    padding-inline: 0.35rem;
+    border-radius: 0.4rem;
+  }
+  .mgmt-topbar__subtitle,
+  .mgmt-topbar__breadcrumb-item:not(:first-child),
+  .mgmt-topbar__breadcrumb-link > span,
+  .mgmt-account__name,
+  .mgmt-account__chevron {
+    display: none;
+  }
+  .mgmt-topbar__breadcrumb {
+    flex: none;
+  }
+  .mgmt-topbar__breadcrumb-list {
+    margin: 0;
+  }
+  .mgmt-topbar__home {
+    display: block;
+  }
+  .mgmt-topbar__end {
+    position: relative;
+    flex: 0 0 auto;
+    inline-size: auto;
+  }
+  .mgmt-topbar__controls {
+    gap: 0.875rem;
+    margin-inline-end: 0.25rem;
+  }
+  .mgmt-topbar__control-group--display {
+    align-items: center;
+    padding-inline: 0.25rem;
+    gap: 0.2rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.95rem;
+    background: var(--surface);
+  }
+  .mgmt-account {
+    margin: 0;
+    flex: none;
+  }
+  :is(
+    .mgmt-topbar__breadcrumb-link,
+    .mgmt-topbar__menu-button,
+    .mgmt-topbar__controls-toggle,
+    .mgmt-icon-action,
+    .mgmt-topbar__lang-btn,
+    .mgmt-account__trigger,
+    .mgmt-workspace-search
+  ) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    inline-size: var(--bar-target);
+    min-inline-size: 0;
+    block-size: var(--bar-target);
+    min-block-size: var(--bar-target);
+    padding: 0;
+    gap: 0.45rem;
+    border: 1px solid transparent;
+    border-radius: 0.75rem;
+    color: var(--foreground);
+    font-size: 0.8125rem;
+    font-weight: 650;
+    text-decoration: none;
+    box-shadow: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  :is(
+    .mgmt-topbar__breadcrumb-link,
+    .mgmt-topbar__menu-button,
+    .mgmt-topbar__controls-toggle,
+    .mgmt-topbar__lang-btn,
+    .mgmt-workspace-search
+  ) {
+    background: var(--surface);
+    border-color: var(--border-subtle);
+  }
+  .mgmt-topbar__breadcrumb-link,
+  .mgmt-topbar__menu-button {
+    background: var(--miro-tint);
+    color: var(--accent-text);
+    border-color: color-mix(
+      in srgb,
+      var(--accent-text) 26%,
+      var(--border-subtle)
+    );
+  }
+  :is(
+    .mgmt-topbar__breadcrumb-link,
+    .mgmt-topbar__menu-button,
+    .mgmt-topbar__controls-toggle,
+    .mgmt-icon-action,
+    .mgmt-topbar__lang-btn,
+    .mgmt-account__trigger,
+    .mgmt-workspace-search
+  ):is(:hover, :focus-visible, [aria-pressed="true"], [aria-expanded="true"]) {
+    color: var(--accent-text);
+    border-color: color-mix(
+      in srgb,
+      var(--accent-text) 54%,
+      var(--border-subtle)
+    );
+    background: var(--miro-tint);
+  }
+  :is(button, a):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+  .mgmt-topbar__controls-toggle,
+  .mgmt-topbar__menu-button,
+  .mgmt-tablet-finder {
+    display: none;
+  }
+  .mgmt-icon-action svg {
+    flex: none;
+    inline-size: 1.175rem;
+    block-size: 1.175rem;
+    stroke-width: 1.8;
+  }
+  /* Primary work actions */
+  .mgmt-workspace-search {
+    justify-content: start;
+    inline-size: clamp(8rem, calc(33vw - 17rem), 21rem);
+    padding-inline: 0.75rem;
+    font-weight: 560;
+    color: var(--muted-foreground);
+    border-color: var(--border-control);
+    background: var(--surface-muted);
+    white-space: nowrap;
+  }
+  .mgmt-workspace-search > span {
+    display: block;
+  }
+  .mgmt-workspace-search > svg {
+    color: var(--accent-text);
+  }
+  .mgmt-workspace-search kbd {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    margin-inline-start: auto;
+    padding: 0.25rem 0.4rem;
+    border-radius: 0.4rem;
+    color: var(--muted-foreground);
+    background: var(--surface);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+  }
+  .mgmt-topbar__pos {
+    inline-size: auto;
+    padding-inline: 0.85rem;
+    background: var(--miro-gold);
+    color: var(--miro-on-gold);
+    font-weight: 750;
+    &:is(:hover, :focus-visible) {
+      background: color-mix(in srgb, var(--miro-gold), white 14%);
+      color: var(--miro-on-gold);
     }
-    .mgmt-topbar__text {
-      inline-size: 100%;
-      text-align: center;
+    .mgmt-tool-label {
+      display: inline;
     }
-    .mgmt-topbar__breadcrumb-list,
-    .mgmt-topbar__heading {
-      justify-content: center;
+  }
+  .mgmt-topbar__theme-selector {
+    display: inline-flex;
+    padding: 3px;
+    margin: 0;
+    gap: 2px;
+    border-radius: 0.75rem;
+    border: 1px solid var(--border-subtle);
+    background: var(--background);
+    box-shadow: none;
+  }
+  .mgmt-topbar__theme-btn {
+    display: grid;
+    place-items: center;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: 0.55rem;
+    padding: 0;
+    color: var(--muted-foreground);
+    &:is(:hover, :focus-visible) {
+      color: var(--accent-text);
+      background: var(--miro-tint);
     }
-    .mgmt-topbar__subtitle {
-      text-wrap: balance;
+    &[aria-pressed="true"] {
+      background: var(--miro-gold);
+      color: var(--miro-on-gold);
+    }
+  }
+  .mgmt-account__avatar {
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border: 1px solid
+      color-mix(in srgb, var(--accent-text) 33%, var(--border-subtle));
+    border-radius: 0.65rem;
+    color: var(--accent-text);
+    background: var(--miro-tint);
+    font-size: 0.75rem;
+    font-weight: 750;
+  }
+  .mgmt-role-badge {
+    font-size: 0.65rem;
+    letter-spacing: 0.025em;
+    border-radius: 0.5rem;
+    white-space: nowrap;
+  }
+}
+/* Keep the full page name ahead of the duplicate home shortcut. The brand
+   link and the overview entry still lead home in the persistent sidebar. */
+@container bar-location (width < 14rem) {
+  :root[data-appearance-version="2"]
+    .mgmt-shell
+    .mgmt-topbar
+    .mgmt-topbar__breadcrumb {
+    display: none;
+  }
+}
+@media (1200px <= width < 1300px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    --bar-inset: 0.875rem;
+    --bar-gap: 0.25rem;
+    .mgmt-topbar__controls {
+      gap: 0.5rem;
+    }
+    .mgmt-topbar__title {
+      font-size: 0.9375rem;
+    }
+    .mgmt-topbar__section {
+      letter-spacing: normal;
+    }
+  }
+}
+@media (min-width: 1400px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    --bar-gap: 0.5rem;
+    .mgmt-workspace-search kbd {
+      display: inline-flex;
+    }
+    .mgmt-account__trigger {
+      inline-size: auto;
+      padding-inline: 0.2rem;
+    }
+    .mgmt-account__chevron {
+      display: block;
     }
   }
 }
 @media (min-width: 1600px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-workspace-search {
-      display: inline-flex;
-      inline-size: clamp(13rem, 14vw, 18rem);
-      min-inline-size: 13rem;
-      max-inline-size: 18rem;
-      justify-content: center;
-      padding: 0.5rem 0.8rem;
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    .mgmt-account__name {
+      display: block;
+      max-inline-size: clamp(6rem, 8vw, 11rem);
+      font-weight: 650;
     }
-    .mgmt-workspace-search > span {
-      display: inline;
-      flex: 1;
-      text-align: start;
-      white-space: nowrap;
+    .mgmt-topbar__control-group--work .mgmt-topbar__storefront-link {
+      inline-size: auto;
+      padding-inline: 0.7rem;
+      .mgmt-tool-label {
+        display: inline;
+      }
     }
-    .mgmt-workspace-search > kbd {
-      display: inline;
-      flex: 0 0 auto;
-    }
-  }
-}
-@media (min-width: 1600px) and (max-width: 1799px) {
-  :root[data-appearance-version="2"] .mgmt-account__name {
-    display: none;
   }
 }
 
-/* Topbar control cluster and divider symmetry — 2026-10-23 follow-up.
-   The owner asked for the same deliberate rhythm as the public header:
-   a centered cluster, one 44px control band, 36px theme cells, and a divider
-   with equal space on both sides. The previous space-between distribution
-   pushed the last group past its box at 1200px, where the role badge then
-   overlapped the account trigger. A centered cluster with a shared split
-   token keeps every group inside its track and leaves the same gap around
-   each divider. */
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"] {
+/* Tablet and phone tools stay in the DOM. The popup can scroll in short
+   landscape viewports while dialog drafts survive a breakpoint change. */
+@media (width < 1200px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    .mgmt-topbar__controls-toggle {
+      display: inline-flex;
+      inline-size: auto;
+      padding-inline: 0.85rem;
+      .mgmt-tool-label {
+        display: inline;
+      }
+    }
     .mgmt-topbar__controls {
-      --mgmt-toolbar-split: clamp(0.5rem, 1.2vw, 1.5rem);
-      justify-content: center;
-      gap: var(--mgmt-toolbar-split);
+      display: none;
+      position: absolute;
+      margin-inline-end: 0;
+      z-index: 55;
+      inset-inline-end: 0;
+      inset-block-start: calc(100% + 1rem);
+      inline-size: min(23rem, calc(100vw - 2 * var(--bar-inset)));
+      max-inline-size: none;
+      max-block-size: calc(
+        100dvh - var(--mgmt-topbar-height, 65px) - 1.5rem -
+          env(safe-area-inset-bottom)
+      );
+      overflow: auto;
+      overscroll-behavior: contain;
+      scroll-padding-block: 0.7rem;
+      padding: 0.75rem;
+      gap: 0.75rem;
+      border: 1px solid var(--border-control);
+      border-radius: 1.2rem;
+      background: var(--surface);
+      box-shadow: var(--miro-shadow-raised);
     }
-    .mgmt-topbar__control-group,
-    .mgmt-account {
-      flex: 0 0 auto;
+    .mgmt-topbar__controls[data-open="true"] {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
     }
-    .mgmt-topbar__control-group + .mgmt-topbar__control-group {
-      padding-inline-start: var(--mgmt-toolbar-split);
-      border-inline-start: 1px solid var(--border-subtle);
+    .mgmt-topbar__controls .mgmt-tool-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
     }
     .mgmt-topbar__control-group--work,
+    .mgmt-topbar__control-group--display {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+    .mgmt-workspace-search {
+      grid-column: 1 / -1;
+      inline-size: 100%;
+      color: var(--foreground);
+    }
+    .mgmt-workspace-search kbd {
+      display: inline-flex;
+    }
+    .mgmt-topbar__control-group .mgmt-icon-action {
+      inline-size: 100%;
+      min-block-size: 4rem;
+      block-size: auto;
+      flex-direction: column;
+      gap: 0.4rem;
+      padding: 0.6rem 0.125rem;
+      font-size: 0.75rem;
+      line-height: 1.2;
+    }
+    .mgmt-topbar__control-group
+      .mgmt-icon-action:not(
+        .mgmt-topbar__pos,
+        :hover,
+        :focus-visible,
+        [aria-pressed="true"]
+      ) {
+      color: var(--foreground);
+      background: var(--surface-muted);
+      border-color: var(--border-subtle);
+    }
     .mgmt-topbar__control-group--display,
     .mgmt-topbar__control-group--identity {
-      gap: 8px;
+      padding: 0.75rem 0 0;
+      border: none;
+      border-block-start: 1px solid var(--border-subtle);
+      border-radius: 0;
+      background: none;
     }
-    .mgmt-topbar__end {
-      gap: 12px;
+    .mgmt-topbar__control-group--display {
+      grid-template-columns: minmax(0, 1fr) minmax(8.875rem, 1.6fr) minmax(
+          0,
+          1fr
+        );
     }
     .mgmt-topbar__theme-selector {
-      block-size: 44px;
-      min-block-size: 44px;
-      gap: 2px;
-      padding: 3px;
-      border-radius: 0.85rem;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      block-size: auto;
+      padding: 0.15rem;
+      gap: 1px;
     }
     .mgmt-topbar__theme-btn {
-      inline-size: 36px;
-      min-inline-size: 36px;
-      block-size: 36px;
-      min-block-size: 36px;
-      border-radius: 0.6rem;
+      inline-size: 100%;
+      block-size: 44px;
+    }
+    .mgmt-topbar__control-group--identity {
+      justify-content: space-between;
     }
     .mgmt-topbar__lang-btn {
-      inline-size: 44px;
-      min-inline-size: 44px;
-      block-size: 44px;
-      min-block-size: 44px;
+      inline-size: auto;
+      padding-inline: 0.75rem;
+    }
+    .mgmt-topbar__lang-short {
+      display: none;
+    }
+  }
+}
+@media (720px <= width < 1200px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    .mgmt-tablet-finder {
+      display: block;
+      margin-inline-end: 0.4rem;
+    }
+    .mgmt-tablet-finder .mgmt-workspace-search {
+      inline-size: clamp(12rem, 26vw, 18rem);
+    }
+  }
+}
+@media (width < 1024px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    .mgmt-topbar__breadcrumb {
+      display: none;
+    }
+    .mgmt-topbar__menu-button {
+      display: inline-flex;
+    }
+  }
+}
+@media (width < 500px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    --bar-gap: 0.25rem;
+    gap: var(--bar-gap);
+    .mgmt-topbar__controls-toggle {
+      inline-size: var(--bar-target);
       padding: 0;
+      .mgmt-tool-label {
+        display: none;
+      }
     }
-    .mgmt-role-badge {
-      padding-inline: 0.4rem;
+    .mgmt-topbar__start {
+      gap: 0.5rem;
     }
-  }
-}
-/* The 1200px workspace is the tightest desktop track. Tighten the divider
-   split there so the centered cluster stays inside .mgmt-topbar__controls
-   without clipping the role badge or touching the account trigger. */
-@media (min-width: 1200px) and (max-width: 1279px) {
-  :root[data-appearance-version="2"] .mgmt-topbar__controls {
-    --mgmt-toolbar-split: 0.8125rem;
-  }
-}
-
-/* Reserve the full controls track when both CEO counters are present. */
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"]
-    .mgmt-topbar__end:has(> .mgmt-topbar__lang-btn) {
-    min-inline-size: max-content;
-
-    .mgmt-topbar__controls {
-      min-inline-size: max-content;
+    .mgmt-topbar__title {
+      font-size: 0.875rem;
+    }
+    .mgmt-topbar__section {
+      letter-spacing: 0.035em;
+      font-size: 0.625rem;
+    }
+    .mgmt-topbar__section:dir(rtl) {
+      font-size: 0.75rem;
+    }
+    .mgmt-topbar__restricted-badge {
+      font-size: 0.6rem;
     }
   }
 }
-@media (min-width: 1200px) and (max-width: 1319px) {
-  :root[data-appearance-version="2"]
-    .mgmt-topbar:has(.mgmt-topbar__end > .mgmt-topbar__lang-btn) {
-    .mgmt-topbar__subtitle {
+@media (width < 370px) {
+  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
+    --bar-inset: 0.5rem;
+    --bar-gap: 0.125rem;
+    .mgmt-topbar__section {
       display: none;
     }
-    .mgmt-topbar__breadcrumb-list {
-      flex-wrap: nowrap;
-      overflow: hidden;
-      white-space: nowrap;
+    .mgmt-topbar__title {
+      font-size: 0.8125rem;
     }
-    .mgmt-topbar__breadcrumb-item:not(:first-child) {
+    .mgmt-topbar__full-title {
       display: none;
     }
-  }
-}
-@media (min-width: 1440px) {
-  :root[data-appearance-version="2"] {
-    .mgmt-topbar__control-group--work,
-    .mgmt-topbar__control-group--display,
-    .mgmt-topbar__control-group--identity {
-      gap: 12px;
+    .mgmt-topbar__phone-title {
+      display: inline;
+    }
+    .mgmt-topbar__control-group--display {
+      gap: 0.3rem;
     }
   }
 }
 
-/* Workspace navigation. The page title belongs to the canvas, while the
-   top bar keeps a short, single-line path and persistent global tools. */
-.mgmt-nav__toggle-groups,
-.mgmt-topbar__home {
-  display: none;
-}
+/* Shared section map for the persistent sidebar and touch drawer. */
 :root[data-appearance-version="2"] {
-  .mgmt-shell .mgmt-sidebar__brand {
-    gap: 0.3rem;
-  }
-  .mgmt-sidebar .mgmt-sidebar__brand-tagline {
-    white-space: nowrap;
-    font-size: 0.66rem;
-    letter-spacing: normal;
-  }
   .mgmt-shell .mgmt-sidebar {
     background: var(--surface);
     border-inline-end-color: var(--border-subtle);
+  }
+  .mgmt-shell .mgmt-sidebar__brand {
+    gap: 0.25rem;
+    padding-inline: 0;
+  }
+  .mgmt-shell[data-sidebar="expanded"] .mgmt-sidebar__brand-mark {
+    display: none;
+  }
+  .mgmt-shell[data-sidebar="expanded"] .mgmt-sidebar__brand-link {
+    min-block-size: 44px;
+    padding-inline: 0.5rem;
+  }
+  .mgmt-shell .mgmt-sidebar__brand-name {
+    --brand-width: 8.75rem;
+  }
+  .mgmt-shell .mgmt-sidebar__brand-tagline {
+    white-space: nowrap;
+    font-size: 0.76rem;
+    letter-spacing: normal;
+  }
+  .mgmt-shell .mgmt-sidebar__collapse {
+    display: grid;
+    place-items: center;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 0.7rem;
+    box-shadow: none;
+    inline-size: 44px;
+    block-size: 44px;
   }
   .mgmt-shell .mgmt-sidebar__footer {
     margin-block-start: 0;
@@ -788,253 +829,224 @@
     border-block-start: 1px solid var(--border-subtle);
     background: transparent;
     border-radius: 0;
-    padding: 0.95rem 0.4rem 0.15rem;
+    padding: 0.75rem 0.35rem 0;
   }
   .mgmt-sidebar .mgmt-sidebar__avatar {
-    border-radius: 50%;
+    border-radius: 0.65rem;
     color: var(--accent-text);
     background: var(--miro-tint);
     border: 1px solid var(--border-subtle);
   }
-  .mgmt-shell .mgmt-sidebar__collapse,
-  .mgmt-shell
-    .mgmt-topbar
-    :is(
-      .mgmt-icon-action,
-      .mgmt-topbar__lang-btn,
-      .mgmt-account__trigger,
-      .mgmt-topbar__menu-button,
-      .mgmt-topbar__controls-toggle
-    ) {
-    border-color: transparent;
-    background: transparent;
-    box-shadow: none;
-    color: var(--muted-foreground);
-    border-radius: 0.625rem;
-
-    &:is(
-      :hover,
-      :focus-visible,
-      [aria-expanded="true"],
-      [aria-pressed="true"]
-    ) {
-      background: var(--miro-inset);
-      color: var(--accent-text);
-      border-color: var(--border-subtle);
-    }
+  .mgmt-shell .mgmt-sidebar__nav {
+    margin-block-start: 0.75rem;
+    padding-inline: 0;
+    scroll-padding-block: 0.875rem;
+    scrollbar-gutter: stable;
   }
-  .mgmt-shell .mgmt-topbar__subtitle,
-  .mgmt-shell .mgmt-topbar__breadcrumb-item[aria-current] {
-    display: none;
+  .mgmt-shell[data-sidebar="collapsed"] .mgmt-sidebar__nav {
+    padding-inline: 0;
+    scrollbar-gutter: stable both-edges;
   }
-  .mgmt-nav:not(.mgmt-nav--collapsed) [data-section="overview"] {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.35rem;
+  .mgmt-drawer.mgmt-drawer--nav {
+    inline-size: min(23rem, 94vw);
+    max-inline-size: 100%;
+    background: var(--surface);
   }
-  .mgmt-nav .mgmt-nav__toggle-groups {
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    color: var(--muted-foreground);
-    border-radius: 0.625rem;
+  #mgmt-overlay-portal-host .mgmt-drawer--nav .mgmt-drawer__body {
+    padding-inline: 0.625rem;
+    padding-block-end: max(1rem, env(safe-area-inset-bottom));
+    scroll-padding-block: 0.75rem;
+  }
+  #mgmt-overlay-portal-host .mgmt-drawer--nav .mgmt-drawer__header {
+    padding-block: 0.625rem;
+    background: var(--surface);
+    border-block-end: 1px solid var(--border-subtle);
+  }
+  .mgmt-drawer--nav .mgmt-drawer__close {
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 0.75rem;
     background: var(--surface-muted);
-    inline-size: 2.75rem;
-    block-size: 2.875rem;
   }
-  .mgmt-nav__toggle-groups:is(:hover, :focus-visible) {
-    color: var(--accent-text);
-    background: var(--miro-tint);
-  }
-  .mgmt-nav .mgmt-nav__section-label {
-    color: var(--miro-subtle);
-    font-size: 0.71rem;
-    letter-spacing: 0.075em;
-    font-weight: 680;
-    padding-inline: 0.75rem;
-  }
-  .mgmt-nav .mgmt-nav__current {
-    color: var(--accent-text);
-  }
-  .mgmt-nav .mgmt-nav__section-label:dir(rtl) {
-    letter-spacing: normal;
-    font-size: 0.82rem;
-  }
-  .mgmt-nav .mgmt-nav__fold[aria-expanded="false"] {
-    min-block-size: 2.875rem;
-    background: var(--surface-muted);
-    color: var(--foreground);
-    letter-spacing: normal;
-    text-transform: none;
-    font-size: 0.9rem;
-  }
-  .mgmt-nav .mgmt-nav__fold:hover {
-    color: var(--accent-text);
-    background: var(--miro-inset);
-  }
-}
 
-@media (min-width: 768px) {
-  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
-    padding-inline: var(--mgmt-content-padding);
-    .mgmt-topbar__text {
-      display: flex;
-      align-items: center;
-      gap: 0.625rem;
-      text-align: start;
-    }
-    .mgmt-topbar__heading {
-      justify-content: flex-start;
+  :is(.mgmt-shell, .mgmt-drawer--nav) .mgmt-nav {
+    gap: 0.5rem;
+    min-inline-size: 0;
+    padding-inline: 0.25rem;
+    .mgmt-nav__section {
+      gap: 0.2rem;
       min-inline-size: 0;
-      row-gap: 0.1rem;
     }
-    .mgmt-topbar__title {
-      font-size: 0.9rem;
-      font-weight: 650;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .mgmt-topbar__breadcrumb {
-      flex-shrink: 0;
-    }
-    .mgmt-topbar__breadcrumb-list {
-      display: flex;
-      flex-wrap: nowrap;
+    &:not(.mgmt-nav--collapsed) [data-section="overview"] {
+      grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
-      gap: 0.625rem;
-      font-size: 0.84rem;
-      color: var(--miro-subtle);
-      white-space: nowrap;
+      gap: 0.375rem;
     }
-    .mgmt-topbar__breadcrumb-link {
+    .mgmt-nav__toggle-groups {
       display: grid;
       place-items: center;
-      block-size: 2.75rem;
-      min-inline-size: 1.75rem;
-      color: var(--miro-subtle);
+      cursor: pointer;
+      color: var(--muted-foreground);
+      border: 1px solid var(--border-subtle);
+      border-radius: 0.7rem;
+      background: var(--surface-muted);
+      inline-size: 44px;
+      block-size: 46px;
     }
-    .mgmt-topbar__breadcrumb-link:hover {
+    .mgmt-nav__section-label {
+      color: var(--muted-foreground);
+      gap: 0.5rem;
+      font-size: 0.675rem;
+      letter-spacing: 0.055em;
+      font-weight: 740;
+      padding-inline: 0.625rem;
+      border-radius: 0.7rem;
+      min-block-size: 2.25rem;
+    }
+    .mgmt-nav__section-label:dir(rtl) {
+      font-size: 0.8125rem;
+      letter-spacing: normal;
+    }
+    .mgmt-nav__count {
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      min-inline-size: 1.3rem;
+      min-block-size: 1.3rem;
+      margin-inline-start: auto;
+      font-size: 0.6875rem;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: normal;
+      color: var(--muted-foreground);
+      border-radius: 0.4rem;
+      background: var(--surface-muted);
+    }
+    .mgmt-nav__current {
       color: var(--accent-text);
     }
-    .mgmt-topbar__home {
-      display: block;
+    .mgmt-nav__current .mgmt-nav__count {
+      background: var(--miro-tint);
+      color: var(--accent-text);
     }
-    .mgmt-topbar__breadcrumb-link > span {
-      position: absolute;
-      clip-path: inset(50%);
-      inline-size: 1px;
-      block-size: 1px;
-      overflow: hidden;
-    }
-    .mgmt-topbar__breadcrumb-list::after,
-    .mgmt-topbar__breadcrumb-item + .mgmt-topbar__breadcrumb-item::before {
-      content: "/";
-      color: var(--miro-control-border);
-    }
-    .mgmt-topbar__breadcrumb-item + .mgmt-topbar__breadcrumb-item::before {
-      margin-inline-end: 0.625rem;
-    }
-  }
-}
-@media (min-width: 1200px) {
-  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
-    .mgmt-topbar__start {
-      flex: 1 1 auto;
-      container-type: inline-size;
-    }
-    .mgmt-topbar__end,
-    .mgmt-topbar__control-group,
-    .mgmt-topbar__controls {
-      gap: 0.15rem;
-      flex: 0 0 auto;
-      justify-content: flex-end;
-    }
-    .mgmt-topbar__control-group + .mgmt-topbar__control-group {
-      margin-inline-start: 0.5rem;
-      padding-inline-start: 0.5rem;
-    }
-    .mgmt-topbar__control-group--identity .mgmt-role-badge {
-      margin-inline: 0.3rem;
-    }
-    .mgmt-workspace-search {
-      display: inline-flex;
-      inline-size: clamp(11rem, 16vw, 18rem);
-      min-inline-size: 0;
-      background: var(--surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 0.625rem;
-      gap: 0.55rem;
-      padding-inline: 0.85rem;
-      margin-inline-end: 0.6rem;
-      justify-content: flex-start;
-      font-size: 0.82rem;
-      color: var(--miro-subtle);
-      cursor: pointer;
-    }
-    .mgmt-workspace-search:hover {
-      border-color: var(--accent-text);
-      color: var(--foreground);
-    }
-    .mgmt-workspace-search > span {
-      display: block;
-      text-align: start;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-      overflow: hidden;
-    }
-    .mgmt-workspace-search > kbd {
-      margin-inline-start: auto;
-      color: var(--muted-foreground);
+    .mgmt-nav__fold[aria-expanded="false"] {
+      min-block-size: 3rem;
+      padding-inline: 0.75rem;
       background: var(--surface-muted);
-      white-space: nowrap;
+      color: var(--foreground);
+      border: 1px solid var(--border-subtle);
+      letter-spacing: normal;
+      text-transform: none;
+      font-size: 0.9rem;
+      font-weight: 620;
+      .mgmt-nav__count {
+        background: var(--surface);
+      }
     }
-    .mgmt-topbar__theme-selector {
-      background: var(--surface);
-      padding: 0.25rem;
+    :is(.mgmt-nav__fold, .mgmt-nav__toggle-groups):is(:hover, :focus-visible) {
+      background: var(--miro-tint);
+      color: var(--accent-text);
+    }
+    .mgmt-nav__list {
+      gap: 0.1rem;
+      min-inline-size: 0;
+    }
+    .mgmt-nav__link {
+      min-block-size: 46px;
+      padding: 0.4rem 0.55rem;
+      gap: 0.625rem;
+      font-size: 0.875rem;
+      font-weight: 550;
       border-radius: 0.75rem;
-      margin-inline: 0.3rem;
+      color: var(--foreground);
+      background: transparent;
+    }
+    .mgmt-nav__link .mgmt-nav__icon {
+      box-sizing: border-box;
+      padding: 0.35rem;
+      border-radius: 0.525rem;
+      flex: 0 0 1.875rem;
+      inline-size: 1.875rem;
+      block-size: 1.875rem;
+      background: var(--surface-muted);
+      color: var(--muted-foreground);
+      stroke-width: 1.85;
+    }
+    .mgmt-nav__link:is(:hover, :focus-visible) {
+      background: var(--miro-hover);
+      .mgmt-nav__icon {
+        color: var(--accent-text);
+        background: var(--miro-tint);
+      }
+    }
+    .mgmt-nav__link[aria-current] {
+      color: var(--miro-on-gold);
+      background: var(--miro-gold);
+      font-weight: 740;
+      .mgmt-nav__icon,
+      .mgmt-nav__badge {
+        background: color-mix(in srgb, currentColor 9%, transparent);
+        color: var(--miro-on-gold);
+      }
+    }
+    .mgmt-nav__badge {
+      flex: none;
+      border-radius: 0.4rem;
+      letter-spacing: normal;
+      font-size: 0.625rem;
+      padding-inline: 0.25rem;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 1px;
+    }
+    &.mgmt-nav--collapsed {
+      padding-inline: 0.25rem;
+      .mgmt-nav__section + .mgmt-nav__section {
+        padding-block-start: 0.45rem;
+        border-block-start: 1px solid var(--border-subtle);
+      }
+      .mgmt-nav__link .mgmt-nav__icon {
+        padding: 0.275rem;
+        background: transparent;
+      }
     }
   }
 }
-@container (max-width: 22rem) {
+@media (pointer: coarse) {
   :root[data-appearance-version="2"]
-    .mgmt-shell
-    .mgmt-topbar
-    .mgmt-topbar__breadcrumb-item--static {
-    display: none;
+    :is(.mgmt-shell, .mgmt-drawer--nav)
+    .mgmt-nav
+    .mgmt-nav__fold {
+    min-block-size: 44px;
   }
 }
-@media (min-width: 1400px) {
-  :root[data-appearance-version="2"]
-    .mgmt-shell
-    .mgmt-topbar
-    .mgmt-workspace-search
-    > kbd {
-    display: inline-block;
-  }
-}
-/* Keep a usable page name when the full desktop tool set first appears. */
-@media (1200px <= width < 1340px) {
-  :root[data-appearance-version="2"] .mgmt-shell .mgmt-topbar {
-    .mgmt-workspace-search {
-      inline-size: 2.75rem;
-      min-inline-size: 2.75rem;
-      padding: 0;
-      justify-content: center;
-      margin-inline-end: 0;
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-appearance-version="2"][data-motion-micro-interactions="true"] {
+    .mgmt-shell .mgmt-topbar :is(button, a),
+    :is(.mgmt-sidebar, .mgmt-drawer--nav)
+      :is(.mgmt-nav__icon, .mgmt-nav__toggle-groups, .mgmt-sidebar__collapse) {
+      transition:
+        background-color 145ms ease,
+        border-color 145ms ease,
+        color 145ms ease,
+        scale 110ms ease;
     }
-    .mgmt-workspace-search > span,
-    .mgmt-workspace-search > kbd {
-      display: none;
+    .mgmt-topbar :is(button, a):active,
+    :is(.mgmt-sidebar, .mgmt-drawer--nav)
+      :is(.mgmt-nav__toggle-groups, .mgmt-sidebar__collapse):active {
+      scale: 0.97;
+    }
+    @media (width < 1200px) {
+      .mgmt-topbar__controls[data-open="true"] {
+        animation: mgmt-show-tools 145ms ease-out;
+      }
     }
   }
-}
-@container (max-width: 11rem) {
-  :root[data-appearance-version="2"]
-    .mgmt-shell
-    .mgmt-topbar
-    .mgmt-topbar__breadcrumb {
-    display: none;
+  @keyframes mgmt-show-tools {
+    from {
+      opacity: 0;
+      translate: 0 -0.25rem;
+    }
   }
 }

@@ -757,7 +757,6 @@
 
 :root[data-appearance-version="2"] {
   .mgmt-shell {
-    --navbar-content-height: 4rem;
     --mgmt-content-padding: clamp(0.75rem, 1.8vw, 2rem);
     --mgmt-sidebar-width: 15.5rem;
     --mgmt-stack-gap: 1.25rem;

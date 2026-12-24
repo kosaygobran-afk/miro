@@ -329,19 +329,90 @@ for (const locale of ["he", "en"] as const) {
         }
       }
     }
+    // On a tablet the search is already available before the toggle. Tab
+    // should enter the first visible link, skipping the hidden phone form.
+    await expect(header.getByRole("searchbox")).toBeVisible();
+    await expect(search).toBeHidden();
     await toggle.press("Tab");
-    await expect(search).toBeFocused();
+    await expect(links.first()).toBeFocused();
     const audit = await new AxeBuilder({ page })
       .include(".premium-header")
       .include("#mobile-navigation")
       .analyze();
     expect(audit.violations).toEqual([]);
-    await search.press("Escape");
+    await links.first().press("Escape");
     await expect(toggle).toBeFocused();
     await expect(toggle).toHaveCSS("outline-offset", "3px");
     await page.setViewportSize({ width: 320, height: 650 });
     await expect(toggle).toHaveCSS("outline-offset", "-3px");
     await expect(panel).toBeHidden();
+  });
+
+  test(`${locale}: product search follows the visible header across rotation`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${locale}/login`);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-ready",
+      "true",
+    );
+    const inline = page
+      .locator(".premium-header-search")
+      .getByRole("searchbox");
+    const menu = page.locator("#mobile-navigation");
+    const phone = menu.getByRole("searchbox");
+    const draft = locale === "he" ? "מצלמה 7" : "Camera 7";
+    await page.keyboard.press("Control+k");
+    await expect(inline).toBeFocused();
+    await inline.fill(draft);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(inline).toBeHidden();
+    await page.keyboard.press("Meta+k");
+    await expect(phone).toBeFocused();
+    await expect(phone).toHaveValue(draft);
+    await phone.fill(draft + "2");
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(phone).toBeHidden();
+    await page.keyboard.press("Control+k");
+    await expect(menu).toBeHidden();
+    await expect(inline).toBeFocused();
+    await expect(inline).toHaveValue(draft + "2");
+    await expect(page.getByRole("searchbox")).toHaveCount(1);
+  });
+
+  test(`${locale}: phone categories support arrow keys and dismiss in order`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 720 });
+    await page.goto(`/${locale}`);
+    await expect(page.locator("html")).toHaveAttribute(
+      "data-motion-ready",
+      "true",
+    );
+    const toggle = page.locator(".premium-mobile-toggle");
+    const menu = page.locator("#mobile-navigation");
+    const browse = menu.locator(".premium-browse-trigger");
+    const links = menu.locator("#mobile-categories a");
+    await toggle.press("Enter");
+    await expect(menu.getByRole("searchbox")).toBeFocused();
+    await expect(browse).toHaveAttribute("aria-expanded", "false");
+    await browse.press("ArrowDown");
+    await expect(links.first()).toBeFocused();
+    await expect(links.first()).toHaveAttribute(
+      "href",
+      new RegExp(`^/${locale}/store/.+`),
+    );
+    await page.keyboard.press("End");
+    await expect(links.last()).toBeFocused();
+    await page.keyboard.press("Home");
+    await expect(links.first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(browse).toBeFocused();
+    await expect(browse).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(menu).toBeHidden();
   });
 
   test(`${locale}: account panel contains long identity, supports keyboard and preserves logout`, async ({

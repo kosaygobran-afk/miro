@@ -142,6 +142,16 @@ export function ManagementShell({
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
 
+  useEffect(() => {
+    // A rotated tablet can cross into the persistent sidebar layout.
+    const desktop = window.matchMedia("(min-width: 1024px)");
+    const reconcile = () => {
+      if (desktop.matches) closeDrawer();
+    };
+    desktop.addEventListener("change", reconcile);
+    return () => desktop.removeEventListener("change", reconcile);
+  }, [closeDrawer]);
+
   const CollapseIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   const initials =
     (userName || userEmail)
@@ -239,6 +249,7 @@ export function ManagementShell({
                 userId={userId}
                 userName={userName}
                 userEmail={userEmail}
+                navOpen={drawerOpen}
                 onOpenNav={() => setDrawerOpen(true)}
               />
               <div className="mgmt-shell__main">{children}</div>
@@ -252,7 +263,13 @@ export function ManagementShell({
               closeLabel={mgmtShellCopy.closeNavigation[locale]}
               className="mgmt-drawer--nav"
             >
-              <AdminNav locale={locale} role={role} onNavigate={closeDrawer} />
+              {drawerOpen && (
+                <AdminNav
+                  locale={locale}
+                  role={role}
+                  onNavigate={closeDrawer}
+                />
+              )}
             </Drawer>
           </div>
         </ManagementToolProvider>

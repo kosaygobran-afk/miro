@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/components/motion/motion-link";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { usePathname } from "next/navigation";
 import {
   Lock,
@@ -57,8 +58,15 @@ export function AdminNav({
   );
   const activeKey = active.key;
   const navId = useId();
-  const [folded, setFolded] = useState<Record<string, boolean>>({});
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const groups = mgmtNavSections.filter(({ key }) => key !== "overview");
+  // Start the compact drawer with a section map. The current group is always
+  // expanded, even after using the global collapse action.
+  const [folded, setFolded] = useState<Record<string, boolean>>(() =>
+    enhanced && onNavigate
+      ? Object.fromEntries(groups.map(({ key }) => [key, true]))
+      : {},
+  );
   const foldedAll = groups.every(
     ({ key }) => key === current.key || folded[key],
   );
@@ -152,6 +160,16 @@ export function AdminNav({
         const groupId = navId + section.key;
         const isCurrent = section.key === current.key;
         const closed = !collapsed && !isCurrent && folded[section.key] === true;
+        const heading = (
+          <>
+            {mgmtNavSectionLabel(section.key, locale)}
+            {enhanced && (
+              <span className="mgmt-nav__count" aria-hidden="true">
+                {section.items.length}
+              </span>
+            )}
+          </>
+        );
         return (
           <div
             className="mgmt-nav__section"
@@ -162,7 +180,7 @@ export function AdminNav({
               section.key !== "overview" &&
               (isCurrent ? (
                 <p className="mgmt-nav__section-label mgmt-nav__current">
-                  {mgmtNavSectionLabel(section.key, locale)}
+                  {heading}
                 </p>
               ) : (
                 <button
@@ -177,7 +195,7 @@ export function AdminNav({
                     }))
                   }
                 >
-                  {mgmtNavSectionLabel(section.key, locale)}
+                  {heading}
                   <ChevronDown size={15} aria-hidden="true" />
                 </button>
               ))}

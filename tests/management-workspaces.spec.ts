@@ -1,6 +1,63 @@
 import { expect, test } from "@playwright/test";
 import { signInAsFixtureAccount } from "./fixtures/recovery-session";
 
+for (const locale of ["en", "he"] as const) {
+  test(`${locale}: the compact workspace map, tablet finder and desktop sidebar stay connected`, async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 690 });
+    await signInAsFixtureAccount(page, baseURL!, "ceo");
+    await page.goto(`/${locale}/admin/audit`);
+    await page
+      .locator("#mgmt-overlay-portal-host")
+      .waitFor({ state: "attached" });
+    const bar = page.locator(".mgmt-topbar");
+    const toggle = bar.locator(".mgmt-topbar__menu-button");
+    const drawer = page.locator(".mgmt-drawer--nav");
+    const active = drawer.locator('[aria-current="page"]');
+    const tools = bar.locator(".mgmt-topbar__controls-toggle");
+    const finder = bar.locator(".mgmt-workspace-search");
+    await expect(bar.locator(".mgmt-topbar__title")).toBeVisible();
+    await expect(finder).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(active).toHaveAttribute("href", `/${locale}/admin/audit`);
+    const products = drawer.locator(`a[href="/${locale}/admin/products"]`);
+    await expect(products).toBeHidden();
+    await drawer.locator(".mgmt-nav__toggle-groups").click();
+    await expect(products).toBeVisible();
+    await drawer.locator(".mgmt-nav__toggle-groups").click();
+    await expect(active).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await tools.press("ArrowDown");
+    await expect(finder).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(tools).toBeFocused();
+    await page.setViewportSize({ width: 820, height: 1100 });
+    await expect(finder).toBeVisible();
+    await expect(tools).toHaveAttribute("aria-expanded", "false");
+    await finder.press("Enter");
+    const input = page.locator(".mgmt-workspace-finder").getByRole("searchbox");
+    await expect(input).toBeFocused();
+    await input.fill("audit");
+    await page.setViewportSize({ width: 1200, height: 720 });
+    await expect(input).toHaveValue("audit");
+    await input.press("Escape");
+    await expect(input).toBeHidden();
+    await expect(finder).toBeFocused();
+    await page.setViewportSize({ width: 767, height: 390 });
+    await toggle.click();
+    await expect(drawer).toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await expect(drawer).toBeHidden();
+    await expect(
+      page.locator('.mgmt-sidebar [aria-current="page"]'),
+    ).toBeVisible();
+  });
+}
+
 test("finder understands both languages, prioritizes matches and restores focus", async ({
   page,
   baseURL,

@@ -14,6 +14,7 @@ import {
   House,
   Info,
   Phone,
+  MessageSquareText,
   ShieldCheck,
   X,
 } from "lucide-react";
@@ -22,12 +23,19 @@ import { createPortal } from "react-dom";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { switchNavigationLocale } from "./switch-navigation-locale";
 import { Brand } from "@/components/layout/brand";
-import { StoreCategoryMenu } from "@/components/layout/store-category-menu";
+import {
+  CompactCategoryMenu,
+  StoreCategoryMenu,
+} from "@/components/layout/store-category-menu";
 import { AccountMenu } from "@/components/layout/account-menu";
 import { NavigationThemeSelector } from "./navigation-theme-selector";
 import { HeaderShoppingLink } from "@/features/cart/header-shopping-link";
-import { NavbarProductSearch } from "./navbar-product-search";
+import {
+  NavbarProductSearch,
+  useProductSearchDraft,
+} from "./navbar-product-search";
 import { useAccountSession } from "./use-account-session";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 
 export type HeaderLabels = {
   logo: string;
@@ -59,7 +67,15 @@ export type HeaderLabels = {
   };
 };
 
-import { useAnimationSettings } from "@/components/motion/animation-provider";
+// The search field moves from the compact panel to the bar on tablets.
+// Only include controls in the current layout in the portal's tab order.
+function visibleControls(panel: HTMLElement | null) {
+  return Array.from(
+    panel?.querySelectorAll<HTMLElement>(
+      "input:not(:disabled), a[href], button:not(:disabled)",
+    ) ?? [],
+  ).filter((node) => node.getClientRects().length > 0);
+}
 
 export function HeaderClient({
   locale,
@@ -76,7 +92,8 @@ export function HeaderClient({
   const [session] = useAccountSession(pathname ?? "");
   const showGuestLinks = session ? !session.authenticated : !hasAuthCookie;
   const router = useRouter();
-  const animationSettings = useAnimationSettings();
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
+  const searchDraft = useProductSearchDraft();
   const [open, setOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -87,6 +104,17 @@ export function HeaderClient({
   const focusMenuOnOpen = useRef(false);
   const he = locale === "he";
   const Arrow = he ? ArrowLeft : ArrowRight;
+  const accountLabels = {
+    account: labels.actions.account,
+    logout: labels.actions.logout,
+    switchToStorefront: labels.actions.switchToStorefront,
+    manageAccount: labels.actions.manageAccount,
+    workerArea: labels.actions.workerArea,
+    adminConsole: labels.actions.adminConsole,
+    myAccount: labels.actions.myAccount,
+    userMenu: labels.actions.userMenu,
+    roleBadge: labels.actions.roleBadge,
+  };
   const productsHref = withLocale(locale);
   const storeHref = withLocale(locale, "store");
   const navLinks = [
@@ -173,11 +201,48 @@ export function HeaderClient({
   // opening the menu does not bring up a phone's software keyboard.
   useEffect(() => {
     if (!open || !focusMenuOnOpen.current) return;
-    const focusable = mobileNavigationRef.current?.querySelector<HTMLElement>(
-      "input, a[href], button",
-    );
-    focusable?.focus({ preventScroll: true });
+    visibleControls(mobileNavigationRef.current)[0]?.focus({
+      preventScroll: true,
+    });
   }, [open]);
+
+  useEffect(() => {
+    if (!enhanced) return;
+    const searchShortcut = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.repeat ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.altKey ||
+        event.shiftKey ||
+        (event.code !== "KeyK" && event.key.toLowerCase() !== "k") ||
+        document.querySelector(
+          'dialog[open], [aria-modal="true"]:not([hidden]), .premium-account-dropdown',
+        ) ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest("input, textarea, select")))
+      )
+        return;
+      event.preventDefault();
+      setProductsOpen(false);
+      const inline = headerRef.current?.querySelector<HTMLInputElement>(
+        ".premium-header-search input",
+      );
+      if (inline?.getClientRects().length) {
+        setOpen(false);
+        inline.focus();
+      } else if (mobileNavigationRef.current) {
+        mobileNavigationRef.current.querySelector("input")?.focus();
+      } else {
+        focusMenuOnOpen.current = true;
+        setOpen(true);
+      }
+    };
+    document.addEventListener("keydown", searchShortcut);
+    return () => document.removeEventListener("keydown", searchShortcut);
+  }, [enhanced]);
 
   useEffect(() => {
     if (!open && !productsOpen) return;
@@ -275,7 +340,7 @@ export function HeaderClient({
           onClick={closeNavigation}
           className={`premium-nav-link navbar-text-link${active ? " is-active" : ""}`}
         >
-          {animationSettings.appearanceVersion === "2" && (
+          {enhanced && (
             <Icon className="premium-nav-icon" size={17} aria-hidden="true" />
           )}
           <span className="navbar-text-label" data-label={link.label}>
@@ -315,17 +380,14 @@ export function HeaderClient({
               );
             }}
           >
-            <ChevronDown
-              size={animationSettings.appearanceVersion === "2" ? 18 : 13}
-              aria-hidden="true"
-            />
+            <ChevronDown size={enhanced ? 18 : 13} aria-hidden="true" />
           </button>
           {productsOpen && (
             <div
               id="store-navigation"
-              className={`premium-dropdown${animationSettings.appearanceVersion === "2" ? " premium-category-menu" : ""}`}
+              className={`premium-dropdown${enhanced ? " premium-category-menu" : ""}`}
             >
-              {animationSettings.appearanceVersion === "2" ? (
+              {enhanced ? (
                 <StoreCategoryMenu
                   locale={locale}
                   categories={categories}
@@ -397,6 +459,10 @@ export function HeaderClient({
       <header
         ref={headerRef}
         className="miro-site-header premium-header"
+        onFocus={(event) => {
+          if (open && event.target.closest(".premium-header-search"))
+            setOpen(false);
+        }}
         suppressHydrationWarning
       >
         <div className="miro-container premium-header-inner">
@@ -413,6 +479,7 @@ export function HeaderClient({
           </nav>
           <NavbarProductSearch
             locale={locale}
+            draft={searchDraft}
             className="premium-header-search"
             onNavigate={closeNavigation}
           />
@@ -442,17 +509,7 @@ export function HeaderClient({
               <AccountMenu
                 locale={locale}
                 onNavigate={closeNavigation}
-                labels={{
-                  account: labels.actions.account,
-                  logout: labels.actions.logout,
-                  switchToStorefront: labels.actions.switchToStorefront,
-                  manageAccount: labels.actions.manageAccount,
-                  workerArea: labels.actions.workerArea,
-                  adminConsole: labels.actions.adminConsole,
-                  myAccount: labels.actions.myAccount,
-                  userMenu: labels.actions.userMenu,
-                  roleBadge: labels.actions.roleBadge,
-                }}
+                labels={accountLabels}
                 compact
               />
               <button
@@ -494,15 +551,18 @@ export function HeaderClient({
                 )
                   return;
                 event.preventDefault();
-                mobileNavigationRef.current
-                  ?.querySelector<HTMLElement>("input, a, button")
-                  ?.focus();
+                visibleControls(mobileNavigationRef.current)[0]?.focus();
               }}
             >
               {open ? (
                 <X size={22} aria-hidden="true" />
               ) : (
                 <Menu size={22} aria-hidden="true" />
+              )}
+              {enhanced && (
+                <span aria-hidden="true" className="premium-toggle-label">
+                  {open ? (he ? "סגירה" : "Close") : he ? "תפריט" : "Menu"}
+                </span>
               )}
             </button>
           </div>
@@ -518,10 +578,7 @@ export function HeaderClient({
               suppressHydrationWarning
               onKeyDown={(event) => {
                 if (event.key !== "Tab") return;
-                const controls =
-                  event.currentTarget.querySelectorAll<HTMLElement>(
-                    "input, a[href], button",
-                  );
+                const controls = visibleControls(event.currentTarget);
                 if (event.shiftKey && document.activeElement === controls[0]) {
                   event.preventDefault();
                   menuButton.current?.focus();
@@ -550,10 +607,19 @@ export function HeaderClient({
               <div className="miro-container premium-mobile-navigation-inner">
                 <NavbarProductSearch
                   locale={locale}
+                  draft={searchDraft}
                   className="premium-mobile-search"
                   onNavigate={closeNavigation}
                 />
                 <nav aria-label={labels.navLabel}>{navLinksView(true)}</nav>
+                {enhanced && categories.length > 0 && (
+                  <CompactCategoryMenu
+                    locale={locale}
+                    categories={categories}
+                    pathname={pathname}
+                    onNavigate={closeNavigation}
+                  />
+                )}
                 <div className="premium-mobile-utilities">
                   <div className="premium-mobile-shortcuts">
                     <HeaderShoppingLink
@@ -565,18 +631,8 @@ export function HeaderClient({
                     />
                     <AccountMenu
                       locale={locale}
-                      menuShortcut={animationSettings.appearanceVersion === "2"}
-                      labels={{
-                        account: labels.actions.account,
-                        logout: labels.actions.logout,
-                        switchToStorefront: labels.actions.switchToStorefront,
-                        manageAccount: labels.actions.manageAccount,
-                        workerArea: labels.actions.workerArea,
-                        adminConsole: labels.actions.adminConsole,
-                        myAccount: labels.actions.myAccount,
-                        userMenu: labels.actions.userMenu,
-                        roleBadge: labels.actions.roleBadge,
-                      }}
+                      menuShortcut={enhanced}
+                      labels={accountLabels}
                       onNavigate={closeNavigation}
                     />
                   </div>
@@ -587,7 +643,11 @@ export function HeaderClient({
                       onClick={closeNavigation}
                     >
                       <span>{labels.actions.requestQuote}</span>
-                      <Check size={16} aria-hidden="true" />
+                      {enhanced ? (
+                        <MessageSquareText size={17} aria-hidden="true" />
+                      ) : (
+                        <Check size={16} aria-hidden="true" />
+                      )}
                     </Link>
                   )}
                 </div>

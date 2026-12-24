@@ -344,6 +344,15 @@ const itemLabels: Record<MgmtNavItemKey, LocalizedText> = {
   storefrontMerchandising: { he: "מוצרים בבר הזז", en: "Moving product rail" },
 };
 
+// The smallest CEO bars have 64px between the four persistent actions.
+// The drawer, finder, page heading and tooltip retain the full names.
+export const phoneTitles: Partial<Record<MgmtNavItemKey, LocalizedText>> = {
+  integrations: { he: "פרטי העסק", en: "Business" },
+  commerceReports: { he: "דוחות", en: "Reports" },
+  pageCopy: { he: "טקסטי אתר", en: "Page text" },
+  storefrontMerchandising: { he: "בר מוצרים", en: "Product rail" },
+};
+
 const itemSubtitles: Record<MgmtNavItemKey, LocalizedText> = {
   pos: {
     he: "קופה מותאמת למחשב ולטלפון.",
