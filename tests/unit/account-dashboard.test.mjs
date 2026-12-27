@@ -95,6 +95,7 @@ function loadDashboard({ fail = [], saved = [], role = "customer" } = {}) {
     "react/jsx-runtime": jsx,
     react: { Children },
     "lucide-react": {
+      ArrowDown: icon,
       Bookmark: icon,
       ClipboardList: icon,
       Receipt: icon,

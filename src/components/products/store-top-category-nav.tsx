@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { ArrowDown, ArrowLeft, ArrowRight, BookOpen } from "lucide-react";
 import Link from "@/components/motion/motion-link";
 import { getStoreCategoryArtwork } from "@/features/catalog/store-category-artwork";
 import type { StorefrontCategoryArtwork } from "@/lib/catalog/storefront-category-artwork";
@@ -9,14 +10,18 @@ import styles from "./store-top-category-nav.module.css";
 
 export function StoreTopCategoryNav({
   categories,
+  productCounts,
   artworkById,
   locale,
 }: {
   categories: Pick<StoreCategory, "id" | "key" | "label" | "href">[];
+  productCounts: ReadonlyMap<string, number>;
   artworkById: ReadonlyMap<string, StorefrontCategoryArtwork>;
   locale: Locale;
 }) {
   if (!categories.length) return null;
+  const isRtl = locale === "he";
+  const Arrow = isRtl ? ArrowLeft : ArrowRight;
 
   return (
     <nav
@@ -24,16 +29,29 @@ export function StoreTopCategoryNav({
       className={styles.section}
       aria-labelledby="store-top-category-title"
     >
-      <h2
-        id="store-top-category-title"
-        className={`miro-container sf-eyebrow sf-store-eyebrow ${styles.title}`}
-      >
-        <span aria-hidden="true" />
-        {locale === "he" ? "קטגוריות" : "Categories"}
-      </h2>
+      <div className={`miro-container ${styles.heading}`}>
+        <h2
+          id="store-top-category-title"
+          className={`sf-eyebrow sf-store-eyebrow ${styles.title}`}
+        >
+          <span aria-hidden="true" />
+          {isRtl ? "קטגוריות" : "Categories"}
+        </h2>
+        <div className={styles.shortcuts}>
+          <a href="#store-guide">
+            <BookOpen size={17} aria-hidden="true" />
+            {isRtl ? "מדריך קנייה" : "Buying guide"}
+          </a>
+          <a href="#store-items">
+            {isRtl ? "לכל המוצרים" : "View all products"}
+            <ArrowDown size={17} aria-hidden="true" />
+          </a>
+        </div>
+      </div>
       <StoreTopCategoryGrid locale={locale}>
         {categories.map(({ id, key, label, href }) => {
           const artwork = artworkById.get(id);
+          const count = productCounts.get(key) ?? 0;
           const illustration = artwork?.iconUrl ?? getStoreCategoryArtwork(key);
 
           return (
@@ -74,6 +92,14 @@ export function StoreTopCategoryNav({
                   )}
                 </div>
                 <bdi className={styles.label}>{label}</bdi>
+                <span className={styles.count} aria-hidden="true">
+                  {isRtl
+                    ? count === 1
+                      ? "מוצר אחד"
+                      : `${count} מוצרים`
+                    : `${count} ${count === 1 ? "product" : "products"}`}
+                  <Arrow size={15} aria-hidden="true" />
+                </span>
               </div>
             </Link>
           );

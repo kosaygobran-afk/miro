@@ -97,6 +97,10 @@ export default async function ProductsPage({
     ...category,
     href: `/${locale}${category.href}`,
   }));
+  const categoryCounts = new Map<string, number>();
+  for (const { category } of catalog.products) {
+    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1);
+  }
   const initialQuery = typeof query.q === "string" ? query.q.slice(0, 200) : "";
   const websiteJsonLd = {
     "@context": "https://schema.org",
@@ -119,6 +123,7 @@ export default async function ProductsPage({
       <StoreLiveRefresh />
       <StoreTopCategoryNav
         categories={categories}
+        productCounts={categoryCounts}
         artworkById={categoryArtwork}
         locale={locale}
       />
@@ -143,6 +148,9 @@ export default async function ProductsPage({
             </div>
             <p>{copy.collectionText}</p>
           </div>
+          <h2 className="sr-only">
+            {locale === "he" ? "רשימת מוצרים" : "Product results"}
+          </h2>
           <ProductsClient
             key={initialQuery}
             products={catalog.products}
@@ -211,7 +219,11 @@ export default async function ProductsPage({
         </div>
       </section>
 
-      <section className="sf-guide-section" aria-labelledby="store-guide-title">
+      <section
+        id="store-guide"
+        className="sf-guide-section"
+        aria-labelledby="store-guide-title"
+      >
         <div className="miro-container">
           <div className="sf-section-heading">
             <div>

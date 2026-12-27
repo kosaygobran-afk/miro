@@ -1,4 +1,5 @@
 import Link from "@/components/motion/motion-link";
+import Image from "next/image";
 import { Layers3, ScanLine, SlidersHorizontal } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import {
@@ -70,22 +71,33 @@ export default async function AboutPage({
       ];
   return (
     <>
-      <section className="miro-container experience-reading">
+      <section className="miro-container experience-reading buyer-about">
         <nav
           className="experience-breadcrumb"
           aria-label={he ? "פירורי לחם" : "Breadcrumb"}
         >
-          <Link href={withLocale(locale)}>{he ? "בית" : "Home"}</Link>
+          <Link href={withLocale(locale, "home")}>{he ? "בית" : "Home"}</Link>
           <span>/</span>
-          <span>{he ? "אודות" : "About"}</span>
+          <span aria-current="page">{he ? "אודות" : "About"}</span>
         </nav>
-        <div className="experience-reading-heading" data-page-heading-copy>
-          <p className="experience-overline">{pageCopy.eyebrow}</p>
-          <h1>
-            {pageCopy.title}
-            <em>{pageCopy.accent}</em>
-          </h1>
-          <p className="experience-description">{pageCopy.description}</p>
+        <div className="buyer-about-intro">
+          <div className="experience-reading-heading" data-page-heading-copy>
+            <p className="experience-overline">{pageCopy.eyebrow}</p>
+            <h1>
+              {pageCopy.title}
+              <em>{pageCopy.accent}</em>
+            </h1>
+            <p className="experience-description">{pageCopy.description}</p>
+          </div>
+          <div className="buyer-about-photo" data-buyer-web>
+            <Image
+              src="/images/store-design/hero-smart.webp"
+              loading="eager"
+              fill
+              alt=""
+              sizes="(max-width: 740px) 94vw, (min-width: 1400px) 640px, 46vw"
+            />
+          </div>
         </div>
         <div className="experience-values">
           {values.map(({ Icon, title, copy }) => (
@@ -102,32 +114,34 @@ export default async function AboutPage({
             </article>
           ))}
         </div>
-        <div className="experience-section-heading">
-          <div>
-            <p className="experience-overline">
-              {he
-                ? "מיגון. כניסה. תקשורת."
-                : "SECURITY. ACCESS. COMMUNICATIONS."}
-            </p>
-            <h2 className="experience-heading">
-              {he
-                ? "כל חלק חשוב. החיבור ביניהם עוד יותר."
-                : "Every part matters. The connection matters more."}
-            </h2>
-            <p className="experience-description">
-              {he
-                ? "מצלמות אבטחה, מערכות אזעקה, אינטרקום ורשתות הן חלקים של אותה תמונה. כשמתכננים אותן יחד, אפשר להבין טוב יותר מה באמת דרוש למרחב שלכם."
-                : "Cameras, alarm systems, intercoms and networks are parts of the same picture. Considering them together makes it easier to understand what your space really needs."}
-            </p>
+        <div className="buyer-about-services">
+          <div className="experience-section-heading">
+            <div>
+              <p className="experience-overline">
+                {he
+                  ? "מיגון. כניסה. תקשורת."
+                  : "SECURITY. ACCESS. COMMUNICATIONS."}
+              </p>
+              <h2 className="experience-heading">
+                {he
+                  ? "כל חלק חשוב. החיבור ביניהם עוד יותר."
+                  : "Every part matters. The connection matters more."}
+              </h2>
+              <p className="experience-description">
+                {he
+                  ? "מצלמות אבטחה, מערכות אזעקה, אינטרקום ורשתות הן חלקים של אותה תמונה. כשמתכננים אותן יחד, אפשר להבין טוב יותר מה באמת דרוש למרחב שלכם."
+                  : "Cameras, alarm systems, intercoms and networks are parts of the same picture. Considering them together makes it easier to understand what your space really needs."}
+              </p>
+            </div>
           </div>
+          <Link
+            href={withLocale(locale, "services")}
+            className="experience-text-link"
+          >
+            {he ? "להכיר את תחומי השירות" : "Explore our service areas"}
+            <DirectionArrow locale={locale} />
+          </Link>
         </div>
-        <Link
-          href={withLocale(locale, "services")}
-          className="experience-text-link"
-        >
-          {he ? "להכיר את תחומי השירות" : "Explore our service areas"}
-          <DirectionArrow locale={locale} />
-        </Link>
         <p className="experience-note mt-8">
           {he
             ? "עמוד בהכנה: פרטי החברה, הצוות ופרויקטים נבחרים יתווספו לאחר אישור בעל העסק."

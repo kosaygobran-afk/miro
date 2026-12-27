@@ -8,6 +8,7 @@ import {
   Wifi,
 } from "lucide-react";
 import { withLocale, type Locale } from "@/lib/i18n";
+import { SolutionNavigation } from "./solution-navigation";
 import {
   CapabilityStrip,
   ConnectedSystem,
@@ -159,19 +160,25 @@ export function SolutionDetail({
       };
   return (
     <>
-      <section className="miro-container experience-reading">
-        <nav
-          className="experience-breadcrumb"
-          aria-label={he ? "פירורי לחם" : "Breadcrumb"}
-        >
-          <Link href={withLocale(locale)}>{he ? "בית" : "Home"}</Link>
-          <span>/</span>
-          <Link href={withLocale(locale, "services")}>
-            {he ? "פתרונות" : "Solutions"}
-          </Link>
-          <span>/</span>
-          <span>{content.label}</span>
-        </nav>
+      <section className="miro-container experience-reading buyer-solution">
+        <div className="buyer-guide-heading">
+          <nav
+            className="experience-breadcrumb"
+            aria-label={he ? "פירורי לחם" : "Breadcrumb"}
+          >
+            <Link href={withLocale(locale, "home")}>{he ? "בית" : "Home"}</Link>
+            <span>/</span>
+            <Link href={withLocale(locale, "services")}>
+              {he ? "שירותים" : "Services"}
+            </Link>
+            <span>/</span>
+            <span aria-current="page">{content.label}</span>
+          </nav>
+          <SolutionNavigation
+            locale={locale}
+            current={business ? "business" : "home"}
+          />
+        </div>
         <div className="experience-system-layout">
           <div className="experience-reading-heading">
             <p className="experience-overline">{content.label}</p>

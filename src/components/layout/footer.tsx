@@ -1,5 +1,15 @@
 import Link from "@/components/motion/motion-link";
-import { ArrowLeft, ArrowRight, MessageSquareText } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Heart,
+  ShoppingCart,
+  BookOpen,
+  LayoutGrid,
+  ListChecks,
+  MessageSquareText,
+} from "lucide-react";
 import { withLocale, type Locale } from "@/lib/i18n";
 import { getTranslations } from "next-intl/server";
 import { Brand } from "@/components/layout/brand";
@@ -26,8 +36,41 @@ export async function Footer({ locale }: { locale: Locale }) {
     ["terms", t("footer.links.terms")],
     ["accessibility", t("footer.links.accessibility")],
   ];
+  const shortcuts = [
+    {
+      path: "cart",
+      label: he ? "סל הקניות" : "Shopping cart",
+      icon: ShoppingCart,
+    },
+    {
+      path: "wishlist",
+      label: he ? "המוצרים ששמרתי" : "Saved products",
+      icon: Heart,
+    },
+    {
+      path: "home",
+      hash: "#equipment-heading",
+      label: he ? "מדריך לבחירת ציוד" : "Equipment guide",
+      icon: BookOpen,
+    },
+    {
+      path: "",
+      hash: "#store-items",
+      label: he ? "כל המוצרים" : "All products",
+      icon: LayoutGrid,
+    },
+    {
+      path: "",
+      hash: "#store-guide",
+      label: he ? "מדריך קנייה" : "Buying guide",
+      icon: ListChecks,
+    },
+  ];
   return (
-    <footer className="miro-footer premium-footer" suppressHydrationWarning>
+    <footer
+      className="miro-footer premium-footer buyer-footer"
+      suppressHydrationWarning
+    >
       <div className="miro-container premium-footer-main">
         <div className="premium-footer-brand">
           <Link href={withLocale(locale)} aria-label={t("header.homeLabel")}>
@@ -43,6 +86,20 @@ export async function Footer({ locale }: { locale: Locale }) {
           <nav aria-label={t("footer.navLabel")}>
             {links.map(([path, label]) => (
               <Link key={path} href={withLocale(locale, path)}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="premium-footer-column buyer-shortcuts" data-buyer-web>
+          <h2>{he ? "קיצורי דרך" : "Quick links"}</h2>
+          <nav aria-label={he ? "קיצורי דרך לקניות" : "Shopping shortcuts"}>
+            {shortcuts.map(({ path, hash, label, icon: Icon }) => (
+              <Link
+                key={hash ?? path}
+                href={withLocale(locale, path) + (hash ?? "")}
+              >
+                <Icon size={16} aria-hidden="true" />
                 {label}
               </Link>
             ))}
@@ -74,6 +131,14 @@ export async function Footer({ locale }: { locale: Locale }) {
           <span className="premium-preview-label">
             {t("footer.previewLabel")}
           </span>
+          <a
+            data-buyer-web
+            className="buyer-return"
+            href="#main-content"
+            aria-label={he ? "חזרה לראש התוכן" : "Back to top"}
+          >
+            <ArrowUp size={19} aria-hidden="true" />
+          </a>
         </div>
       </div>
     </footer>

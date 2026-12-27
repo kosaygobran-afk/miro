@@ -66,3 +66,27 @@ test("a session switch blocks stale profile, enquiry and saved product actions",
   );
   expect(removal.status()).toBe(409);
 });
+
+for (const locale of ["en", "he"]) {
+  test(`${locale} account summary links focus the corresponding history section`, async ({
+    page,
+    baseURL,
+  }) => {
+    await signInAsFixtureAccount(page, baseURL!, "customer");
+    await page.goto(`/${locale}/account`);
+    const summary = page.locator(".account-summary");
+    await expect(summary.getByRole("link")).toHaveCount(4);
+    for (const section of ["orders", "requests", "invoices", "saved"]) {
+      const target = "#account-" + section;
+      await summary.locator(`a[href="${target}"]`).press("Enter");
+      await expect(page.locator(target)).toBeFocused();
+      await expect(
+        page.locator(target).getByRole("heading").first(),
+      ).toBeInViewport();
+    }
+    await expect(page.locator(".account-cart-link")).toHaveAttribute(
+      "href",
+      `/${locale}/cart`,
+    );
+  });
+}

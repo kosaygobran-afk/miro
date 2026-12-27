@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LogOut } from "lucide-react";
 import { invalidateAccountSession } from "@/lib/account-session";
 
 export function useLogout(locale: "he" | "en") {
@@ -55,6 +56,7 @@ export function LogoutButton({
         }
         disabled={busy}
       >
+        <LogOut className="account-action-icon" size={17} aria-hidden="true" />
         {busy ? "..." : label}
       </button>
       {error && <p role="alert">{error}</p>}

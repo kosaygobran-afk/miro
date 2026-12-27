@@ -1,4 +1,6 @@
 import Link from "@/components/motion/motion-link";
+import { AuthIntro } from "@/components/auth/auth-intro";
+import { LogIn } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { LiveAuthForm } from "@/components/auth/live-auth-form";
 import { isLocale, withLocale, type Locale } from "@/lib/i18n";
@@ -33,13 +35,17 @@ export default async function SignupPage({
     <section className="miro-section miro-auth-page">
       <div className="miro-container">
         <div className="miro-auth-panel miro-card p-6">
-          <p className="mb-3 text-sm font-black uppercase tracking-[0.24em] text-accent-text">
-            {t("noticeTitle")}
-          </p>
-          <h1 className="text-3xl font-black">{t("signup.title")}</h1>
-          <p className="mb-6 mt-2 text-muted-foreground">
-            {t("signup.subtitle")}
-          </p>
+          <AuthIntro
+            mode="signup"
+            eyebrow={t("noticeTitle")}
+            title={t("signup.title")}
+            subtitle={t("signup.subtitle")}
+            guidance={
+              locale === "he"
+                ? "שמרו מוצרים ברשימת המשאלות, עקבו אחרי הזמנות ושלחו פניות לצוות השירות."
+                : "Save products to your wishlist, review orders and send requests to the service team."
+            }
+          />
           <LiveAuthForm
             locale={locale}
             mode="signup"
@@ -63,6 +69,7 @@ export default async function SignupPage({
             className="miro-button miro-button-secondary mt-4 w-full"
             href={withLocale(locale, "login")}
           >
+            <LogIn size={18} className="auth-action-icon" aria-hidden="true" />
             {t("login.title")}
           </Link>
         </div>

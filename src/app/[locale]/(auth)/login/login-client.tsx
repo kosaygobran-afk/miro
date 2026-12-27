@@ -5,7 +5,13 @@ import { getDirection, withLocale, type Locale } from "@/lib/i18n";
 import { clearRecoveryEmail, useRecoveryEmail } from "@/lib/recovery-email";
 import { authErrorMessage } from "@/lib/auth-feedback";
 import { createClient } from "@/lib/supabase/client";
-import { Mail, CheckCircle2, AlertCircle } from "lucide-react";
+import {
+  Mail,
+  CheckCircle2,
+  AlertCircle,
+  LoaderCircle,
+  LogIn,
+} from "lucide-react";
 import { PasswordField } from "@/components/auth/password-field";
 
 type LoginStatus = "idle" | "submitting" | "success" | "error";
@@ -109,6 +115,8 @@ export function LoginClient({
 
   const isError = status === "error";
   const isSuccess = status === "success";
+  const SubmitIcon = status === "submitting" ? LoaderCircle : LogIn;
+  const feedback = isError || isSuccess ? status : "idle";
   const alertIcon = isSuccess ? (
     <CheckCircle2 className="w-4 h-4 shrink-0" />
   ) : null;
@@ -130,7 +138,7 @@ export function LoginClient({
           <label className="block text-sm font-bold text-foreground">
             {emailLabel}
           </label>
-          <div className="flex items-center gap-3 p-3 bg-surface-muted border border-border-subtle rounded-lg">
+          <div className="auth-email-preview flex items-center gap-3 p-3 bg-surface-muted border border-border-subtle rounded-lg">
             <Mail className="w-5 h-5 text-muted-foreground shrink-0" />
             <span className="flex-1 truncate text-start font-medium text-foreground">
               <bdi dir="ltr">{prefilledEmail}</bdi>
@@ -169,6 +177,15 @@ export function LoginClient({
           disabled={status === "submitting" || !configured}
           aria-live="polite"
         >
+          <SubmitIcon
+            size={18}
+            className={
+              status === "submitting"
+                ? "auth-action-icon animate-spin"
+                : "auth-action-icon"
+            }
+            aria-hidden="true"
+          />
           {status === "submitting"
             ? locale === "he"
               ? "מתחבר..."
@@ -179,6 +196,7 @@ export function LoginClient({
         {/* Status Message */}
         <div
           role="status"
+          data-feedback={feedback}
           dir={getDirection(locale)}
           className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
         >
@@ -222,6 +240,15 @@ export function LoginClient({
         disabled={status === "submitting" || !configured}
         aria-live="polite"
       >
+        <SubmitIcon
+          size={18}
+          className={
+            status === "submitting"
+              ? "auth-action-icon animate-spin"
+              : "auth-action-icon"
+          }
+          aria-hidden="true"
+        />
         {status === "submitting"
           ? locale === "he"
             ? "מתחבר..."
@@ -231,6 +258,7 @@ export function LoginClient({
 
       <div
         role="status"
+        data-feedback={feedback}
         dir={getDirection(locale)}
         className={`rounded-lg border p-3 text-sm flex items-center gap-2 transition-all ${statusClass}`}
       >

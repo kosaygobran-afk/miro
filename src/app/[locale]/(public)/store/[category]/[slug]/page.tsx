@@ -1,10 +1,11 @@
 import Link from "@/components/motion/motion-link";
 import {
-  ArrowLeft,
-  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
   Truck,
   Circle,
-  ExternalLink,
+  ShieldCheck,
 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -22,6 +23,7 @@ import {
 import { withLocale, isLocale, type Locale } from "@/lib/i18n";
 import { ProductViewTracker } from "@/components/analytics/ProductViewTracker";
 import { ProductDetailInteractive } from "@/components/products/ProductDetailInteractive";
+import { ProductLinkButton } from "@/components/products/product-link-button";
 import { getProductOptionalOffers } from "@/lib/catalog/product-options-server";
 import type { PublicOptionalOffer } from "@/lib/catalog/product-options";
 import { CatalogUnavailable } from "@/components/products/catalog-unavailable";
@@ -148,7 +150,7 @@ export default async function ProductDetailPage({
   const locale = isLocale(rawLocale) ? rawLocale : "he";
   const category = getCategoryKeyFromSlug(rawCategory);
   const copy = storeCopy[locale] as StoreCopy;
-  const Arrow = locale === "he" ? ArrowRight : ArrowLeft;
+  const Arrow = locale === "he" ? ChevronLeft : ChevronRight;
   const [{ catalog }, contactConfig, publicProduct] = await Promise.all([
     getStorePageData(locale),
     getPublicContactConfig(),
@@ -238,12 +240,17 @@ export default async function ProductDetailPage({
       <div className="sf-storefront sf-product-detail">
         <section className="sf-product-breadcrumb">
           <div className="miro-container">
-            <nav aria-label="Breadcrumb" className="sf-breadcrumb">
-              <Link href={withLocale(locale)}>
+            <nav
+              aria-label={locale === "he" ? "נתיב ניווט" : "Breadcrumb"}
+              className="sf-breadcrumb"
+            >
+              <Link href={withLocale(locale, "home")}>
                 {locale === "he" ? "בית" : "Home"}
               </Link>
               <Arrow size={14} aria-hidden="true" />
-              <Link href={withLocale(locale)}>{copy.catalogLabel}</Link>
+              <Link href={`${withLocale(locale)}#store-items`}>
+                {copy.catalogLabel}
+              </Link>
               <Arrow size={14} aria-hidden="true" />
               <Link href={withLocale(locale, `store/${category}`)}>
                 {catalog.categories.find((c) => c.key === category)?.label ??
@@ -260,8 +267,11 @@ export default async function ProductDetailPage({
                 </>
               )}
               <Arrow size={14} aria-hidden="true" />
-              <span aria-current="page">{product.name}</span>
+              <span aria-current="page">
+                <bdi>{product.name}</bdi>
+              </span>
             </nav>
+            <ProductLinkButton key={product.id} locale={locale} />
           </div>
         </section>
 
@@ -299,9 +309,9 @@ export default async function ProductDetailPage({
                     {product.name}
                   </h1>
                   {product.modelNumber && (
-                    <p className="sf-product-model" dir="ltr">
-                      {locale === "he" ? "מק״ט" : "Model"}:{" "}
-                      {product.modelNumber}
+                    <p className="sf-product-model">
+                      {locale === "he" ? "דגם" : "Model"}{" "}
+                      <bdi dir="ltr">{product.modelNumber}</bdi>
                     </p>
                   )}
                 </>
@@ -345,7 +355,7 @@ export default async function ProductDetailPage({
                       <details className="sf-product-specs">
                         <summary>
                           {locale === "he" ? "מפרט טכני" : "Specifications"}
-                          <ExternalLink size={16} aria-hidden="true" />
+                          <ChevronDown size={18} aria-hidden="true" />
                         </summary>
                         <dl className="sf-specs-list">
                           {Object.entries(product.specifications).map(
@@ -361,7 +371,7 @@ export default async function ProductDetailPage({
                     )}
                   {product.warranty && (
                     <div className="sf-product-warranty">
-                      <Circle
+                      <ShieldCheck
                         size={18}
                         aria-hidden="true"
                         className="text-accent-text"
@@ -379,7 +389,13 @@ export default async function ProductDetailPage({
         </section>
 
         {product.description.trim() ? (
-          <section className="sf-product-description-section">
+          <section
+            className="sf-product-description-section"
+            data-duplicate={
+              product.description.trim() === product.shortDescription?.trim() ||
+              undefined
+            }
+          >
             <div className="miro-container">
               <h2>{locale === "he" ? "תיאור מלא" : "Full description"}</h2>
               <div className="sf-description-content" dir="auto">

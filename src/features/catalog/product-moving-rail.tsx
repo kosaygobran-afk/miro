@@ -1,5 +1,8 @@
 "use client";
-import { useAnimationFeature } from "@/components/motion/animation-provider";
+import {
+  useAnimationFeature,
+  useAnimationSettings,
+} from "@/components/motion/animation-provider";
 import { useRailInteraction } from "@/components/motion/use-rail-interaction";
 import {
   ProductIdentifiers,
@@ -19,7 +22,7 @@ import { ProductMedia } from "./product-media";
 import { AddToCartButton } from "@/features/cart/add-to-cart-button";
 import { useStoreDesign } from "@/features/store-design/design-context";
 import Link from "@/components/motion/motion-link";
-import { ArrowUpRight, Eye, Pause, Play } from "lucide-react";
+import { ArrowDown, ArrowUpRight, Eye, Pause, Play } from "lucide-react";
 import { storeCopy } from "@/features/catalog/store-copy";
 import type { Product } from "@/features/catalog/product-data";
 import {
@@ -29,7 +32,6 @@ import {
 } from "@/lib/catalog/pricing";
 import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { StickerCluster } from "@/features/catalog/product-promo-badge";
-import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { ProductHoverPreview } from "@/features/catalog/product-hover-preview";
 import { PRODUCT_PREVIEW_HOVER_ENABLED } from "@/features/catalog/product-preview-triggers";
 import { usePreviewHoverDismissal } from "./use-preview-hover-dismissal";
@@ -424,6 +426,7 @@ export function ProductMovingRail({
   );
   const prefersReducedMotion = usePrefersReducedMotion();
   const ambientMotion = useAnimationFeature("ambientMotion");
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const shouldAnimate =
     ambientMotion && !prefersReducedMotion && featuredProducts.length > 0;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -505,6 +508,8 @@ export function ProductMovingRail({
     : "Selected products, best sellers and current offers in a calm rail you can pause at any time.";
   const pauseLabel = isRtl ? "עצירת פס המוצרים" : "Pause product rail";
   const playLabel = isRtl ? "הפעלת פס המוצרים" : "Play product rail";
+  const shortSelection =
+    enhanced && !shouldAnimate && featuredProducts.length <= 3;
 
   const renderSegment = (index: number) => (
     <div
@@ -536,6 +541,7 @@ export function ProductMovingRail({
   return (
     <section
       className={`sf-moving-rail-section ${className}`}
+      data-short-selection={shortSelection || undefined}
       aria-labelledby="featured-products-title"
       dir={isRtl ? "rtl" : "ltr"}
     >
@@ -544,7 +550,19 @@ export function ProductMovingRail({
           <div>
             <p className="sf-eyebrow">{eyebrow}</p>
             <h2 id="featured-products-title">{title}</h2>
-            <p className="sf-moving-rail-description">{description}</p>
+            <p className="sf-moving-rail-description">
+              {enhanced
+                ? isRtl
+                  ? "מוצרים נבחרים, רבי־מכר ומבצעים עדכניים."
+                  : "Selected products, best sellers and current offers."
+                : description}
+            </p>
+            {shortSelection && (
+              <a className="sf-selection-browse" href="#store-items">
+                {storeCopy[locale].all}
+                <ArrowDown size={17} aria-hidden="true" />
+              </a>
+            )}
           </div>
           {shouldAnimate ? (
             <button

@@ -2,6 +2,14 @@
 
 import { invalidateAccountSession } from "@/lib/account-session";
 import { useRouter } from "@/components/motion/use-motion-router";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
+import {
+  LoaderCircle,
+  LockKeyhole,
+  LogIn,
+  Mail,
+  UserRoundPlus,
+} from "lucide-react";
 import { useState } from "react";
 import { getDirection, withLocale, type Locale } from "@/lib/i18n";
 import { authErrorMessage } from "@/lib/auth-feedback";
@@ -42,6 +50,13 @@ export function LiveAuthForm({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [passwordUpdated, setPasswordUpdated] = useState(false);
+  const [succeeded, setSucceeded] = useState(false);
+  const { appearanceVersion } = useAnimationSettings();
+  const SubmitIcon = isSubmitting
+    ? LoaderCircle
+    : { login: LogIn, signup: UserRoundPlus, forgot: Mail, reset: LockKeyhole }[
+        mode
+      ];
   const router = useRouter();
 
   async function finishReset() {
@@ -66,6 +81,7 @@ export function LiveAuthForm({
     event.preventDefault();
     if (isSubmitting) return;
     setIsSubmitting(true);
+    setSucceeded(false);
 
     const formData = new FormData(event.currentTarget);
     const values = Object.fromEntries(formData.entries()) as Record<
@@ -103,6 +119,7 @@ export function LiveAuthForm({
           return;
         }
 
+        setSucceeded(true);
         setMessage(
           locale === "he"
             ? "התחברת בהצלחה. מעביר אותך לחשבון..."
@@ -138,6 +155,7 @@ export function LiveAuthForm({
           return;
         }
 
+        setSucceeded(true);
         if (data.user && !data.session) {
           setMessage(
             locale === "he"
@@ -225,8 +243,8 @@ export function LiveAuthForm({
       {!passwordUpdated &&
         fields.map((field) => {
           if (
-            mode === "signup" &&
-            field.name === "password" &&
+            ((mode === "signup" && field.name === "password") ||
+              (mode === "reset" && appearanceVersion === "2")) &&
             field.type === "password"
           ) {
             return (
@@ -234,8 +252,16 @@ export function LiveAuthForm({
                 key={field.name}
                 locale={locale}
                 label={field.label}
+                name={field.name}
                 autoComplete="new-password"
                 minLength={8}
+                hint={
+                  mode === "signup" && appearanceVersion === "2"
+                    ? locale === "he"
+                      ? "8 תווים לפחות"
+                      : "At least 8 characters"
+                    : undefined
+                }
               />
             );
           }
@@ -272,6 +298,13 @@ export function LiveAuthForm({
         disabled={isSubmitting || !configured}
         aria-live="polite"
       >
+        <SubmitIcon
+          size={18}
+          className={
+            isSubmitting ? "auth-action-icon animate-spin" : "auth-action-icon"
+          }
+          aria-hidden="true"
+        />
         {isSubmitting
           ? locale === "he"
             ? "מעבד..."
@@ -285,6 +318,9 @@ export function LiveAuthForm({
 
       <p
         role="status"
+        data-feedback={
+          message === initialNotice ? "idle" : succeeded ? "success" : "error"
+        }
         dir={getDirection(locale)}
         className="rounded-lg border border-border-subtle bg-surface-muted p-3 text-sm text-muted-foreground"
       >

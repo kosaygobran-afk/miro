@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { RevealImage as Image } from "@/components/ui/reveal-image";
 import { CartSkeleton } from "./cart-skeleton";
 import { ShoppingCount } from "./shopping-count";
@@ -16,6 +17,7 @@ import {
 import { useCart } from "@/features/cart/cart-context";
 import { cartCopy } from "@/features/cart/cart-copy";
 import { ProductIdentifiers } from "@/features/catalog/product-identifiers";
+import { WishlistButton } from "@/features/wishlist/wishlist-button";
 import { withLocale } from "@/lib/i18n";
 import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { ShoppingEmptyState, ShoppingPageHeading } from "./shopping-page";
@@ -40,6 +42,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
     removeItem,
   } = useCart();
   const copy = cartCopy[locale];
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const heading = useRef<HTMLHeadingElement>(null);
   const variantDetails = useCartVariantDetails(items, hydrated);
   const lineLimitExceeded =
@@ -71,8 +74,9 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
         ) : (
           <div className="sf-cart-layout">
             <section className="sf-cart-items" aria-label={copy.cartTitle}>
-              {items.map((item) => {
+              {items.map((item, index) => {
                 const key = cartLineId(item);
+                const titleId = `cart-product-${index}`;
                 const details = item.variantId
                   ? variantDetails.get(
                       cartVariantKey(item.productId, item.variantId),
@@ -101,6 +105,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                       {isAllowedProductImageSource(item.imageUrl) ? (
                         <Image
                           src={item.imageUrl}
+                          loading={index < 3 ? "eager" : "lazy"}
                           alt=""
                           fill
                           sizes="(max-width: 520px) 72px, 104px"
@@ -114,7 +119,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                       )}
                     </Link>
                     <div className="sf-cart-item-copy">
-                      <h2>
+                      <h2 id={titleId}>
                         <Link href={productHref}>
                           <bdi>{item.name}</bdi>
                         </Link>
@@ -173,6 +178,7 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                           className="sf-cart-stepper"
                           role="group"
                           aria-label={copy.quantity}
+                          aria-describedby={titleId}
                         >
                           <button
                             type="button"
@@ -210,9 +216,18 @@ export function CartPageClient({ locale }: { locale: "he" | "en" }) {
                             <Plus size={16} aria-hidden="true" />
                           </button>
                         </div>
+                        {enhanced ? (
+                          <WishlistButton
+                            productId={item.productId}
+                            locale={locale}
+                            descriptionId={titleId}
+                            iconOnly
+                          />
+                        ) : null}
                         <button
                           type="button"
                           className="sf-cart-remove"
+                          aria-describedby={titleId}
                           onClick={removeLine}
                         >
                           <Trash2 size={16} aria-hidden="true" />

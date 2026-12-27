@@ -254,7 +254,12 @@ test("the inline guide fills seeded copy and honors CEO text, notes and image re
       "lucide-react": icons,
       "./service-guide-copy": guide,
       "./buyer-pages.module.css": { default: {} },
-      "@/lib/i18n": { getMessages: (locale) => messages[locale] },
+      "@/components/motion/motion-link": { default: "a" },
+      "./experience-sections": { DirectionArrow: () => null },
+      "@/lib/i18n": {
+        getMessages: (locale) => messages[locale],
+        withLocale: (locale, path) => `/${locale}/${path}`,
+      },
     },
   );
   for (const locale of ["he", "en"]) {
@@ -301,6 +306,14 @@ test("the inline guide fills seeded copy and honors CEO text, notes and image re
     assert.ok(!edited.includes(guide.serviceGuide(service).guide[locale][0]));
     assert.match(edited, /Review the floor plan/);
     assert.match(edited, /The panel model/);
-    assert.doesNotMatch(edited, /<a\b|<img\b/);
+    // Notes remain readable inline. The separate action opens the published service.
+    assert.doesNotMatch(edited, /<img\b/);
+    assert.doesNotMatch(
+      edited.match(/<details\b.*?<\/details>/s)?.[0] ?? "",
+      /<a\b/,
+    );
+    assert.equal((edited.match(/<a\b/g) ?? []).length, 1);
+    assert.ok(edited.includes(`href="/${locale}/services/${seed.id}"`));
+    assert.ok(edited.includes(`· ${service[`name_${locale}`]}`));
   }
 });

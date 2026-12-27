@@ -1,6 +1,8 @@
 import Image from "next/image";
 import { ChevronDown } from "lucide-react";
-import { getMessages, type Locale } from "@/lib/i18n";
+import { getMessages, withLocale, type Locale } from "@/lib/i18n";
+import Link from "@/components/motion/motion-link";
+import { DirectionArrow } from "./experience-sections";
 import type { PublishedService } from "@/lib/public-services";
 import { serviceGuide } from "./service-guide-copy";
 import styles from "./buyer-pages.module.css";
@@ -70,52 +72,68 @@ export function ServiceDirectory({
             </div>
             {summary && <p>{summary}</p>}
             {description && description !== summary && <p>{description}</p>}
-            {hasNotes && (
-              <details className={styles.notes}>
-                <summary aria-label={`${notesLabel} · ${name}`}>
-                  {notesLabel}
-                  <ChevronDown size={17} aria-hidden="true" />
-                </summary>
-                <div>
-                  {preparation && <p>{preparation}</p>}
-                  {features.length > 0 && (
-                    <ul>
-                      {features.map((feature, i) => (
-                        <li key={i}>{feature}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {steps.length > 0 && (
-                    <ol>
-                      {steps.map((step, i) => (
-                        <li key={i}>
-                          <strong>{step[`title_${locale}`]}</strong>{" "}
-                          {step[`text_${locale}`]}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                  {questions.map((faq, i) => (
-                    <div key={i}>
-                      <h4>{faq[`question_${locale}`]}</h4>
-                      <p>{faq[`answer_${locale}`]}</p>
-                    </div>
-                  ))}
-                  {photo && (
-                    <Image
-                      src={photo}
-                      width={480}
-                      height={280}
-                      alt=""
-                      sizes="(max-width: 700px) 90vw, 30vw"
-                      unoptimized={/^https:/i.test(photo)}
-                      referrerPolicy="no-referrer"
-                      className={styles.servicePhoto}
-                    />
-                  )}
-                </div>
-              </details>
-            )}
+            <div className={styles.serviceLinks}>
+              {hasNotes && (
+                <details className={styles.notes}>
+                  <summary aria-label={`${notesLabel} · ${name}`}>
+                    {notesLabel}
+                    <ChevronDown size={17} aria-hidden="true" />
+                  </summary>
+                  <div>
+                    {preparation && <p>{preparation}</p>}
+                    {features.length > 0 && (
+                      <ul>
+                        {features.map((feature, i) => (
+                          <li key={i}>{feature}</li>
+                        ))}
+                      </ul>
+                    )}
+                    {steps.length > 0 && (
+                      <ol>
+                        {steps.map((step, i) => (
+                          <li key={i}>
+                            <strong>{step[`title_${locale}`]}</strong>{" "}
+                            {step[`text_${locale}`]}
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    {questions.map((faq, i) => (
+                      <div key={i}>
+                        <h4>{faq[`question_${locale}`]}</h4>
+                        <p>{faq[`answer_${locale}`]}</p>
+                      </div>
+                    ))}
+                    {photo && (
+                      <Image
+                        src={photo}
+                        width={480}
+                        height={280}
+                        alt=""
+                        sizes="(max-width: 700px) 90vw, 30vw"
+                        unoptimized={/^https:/i.test(photo)}
+                        referrerPolicy="no-referrer"
+                        className={styles.servicePhoto}
+                      />
+                    )}
+                  </div>
+                </details>
+              )}
+              <Link
+                className={styles.textLink}
+                data-buyer-web
+                href={withLocale(
+                  locale,
+                  `services/${encodeURIComponent(service.slug)}`,
+                )}
+                aria-label={
+                  he ? `פרטי שירות · ${name}` : `View service · ${name}`
+                }
+              >
+                {he ? "פרטי שירות" : "View service"}
+                <DirectionArrow locale={locale} />
+              </Link>
+            </div>
           </article>
         );
       })}

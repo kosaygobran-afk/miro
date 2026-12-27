@@ -8,6 +8,8 @@ import styles from "./password-field.module.css";
 interface PasswordFieldProps {
   locale: Locale;
   label: string;
+  name?: string;
+  hint?: string;
   autoComplete: "current-password" | "new-password";
   autoFocus?: boolean;
   disabled?: boolean;
@@ -17,12 +19,15 @@ interface PasswordFieldProps {
 export function PasswordField({
   locale,
   label,
+  name = "password",
+  hint,
   autoComplete,
   autoFocus,
   disabled,
   minLength,
 }: PasswordFieldProps) {
   const id = useId();
+  const helpId = useId();
   const [revealed, setRevealed] = useState(false);
   const Icon = revealed ? EyeOff : Eye;
   const toggleLabel = revealed
@@ -34,16 +39,22 @@ export function PasswordField({
       : "Show password";
 
   return (
-    <div>
+    <div className="auth-password">
       <label htmlFor={id} className="mb-2 block font-bold text-foreground">
         {label}
       </label>
+      {hint && (
+        <span className="auth-password-hint" id={helpId}>
+          {hint}
+        </span>
+      )}
       <div className={styles.control}>
         <input
           id={id}
           className={`miro-input ${styles.input}`}
           type={revealed ? "text" : "password"}
-          name="password"
+          name={name}
+          aria-describedby={hint ? helpId : undefined}
           autoComplete={autoComplete}
           autoCapitalize="none"
           autoCorrect="off"
@@ -56,7 +67,17 @@ export function PasswordField({
         <button
           type="button"
           className={styles.toggle}
-          aria-label={toggleLabel}
+          aria-label={
+            name === "confirmPassword"
+              ? revealed
+                ? locale === "he"
+                  ? "הסתרת אישור הסיסמה"
+                  : "Hide password confirmation"
+                : locale === "he"
+                  ? "הצגת אישור הסיסמה"
+                  : "Show password confirmation"
+              : toggleLabel
+          }
           aria-controls={id}
           disabled={disabled}
           onClick={() => setRevealed((current) => !current)}

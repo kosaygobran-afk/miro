@@ -3,6 +3,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   ClipboardPlus,
   LoaderCircle,
+  Save,
+  Send,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
@@ -21,6 +23,9 @@ export function AccountForms({
   phone: string;
 }) {
   const he = locale === "he";
+  const [length, setLength] = useState(0);
+  const requestHelp = useId();
+  const requestLength = useId();
   return (
     <section
       className="account-forms grid gap-6 lg:grid-cols-2"
@@ -49,7 +54,12 @@ export function AccountForms({
           />
         </label>
         <label className="block">
-          {he ? "טלפון" : "Phone"}
+          <span>
+            {he ? "טלפון" : "Phone"}{" "}
+            <span className="account-web-hint">
+              {he ? "(לא חובה)" : "(optional)"}
+            </span>
+          </span>
           <input
             className="miro-input"
             name="phone"
@@ -68,14 +78,28 @@ export function AccountForms({
         title={he ? "פניית שירות חדשה" : "New service request"}
         icon={ClipboardPlus}
         submitLabel={he ? "שליחת פנייה" : "Submit request"}
+        onReset={() => setLength(0)}
       >
-        <p className="text-sm text-muted-foreground">
+        <p id={requestHelp} className="text-sm text-muted-foreground">
           {he
             ? "הפנייה תישמר בחשבון ותהיה זמינה לצוות השירות. אין להזין סיסמאות או קודי אבטחה."
             : "Your request is saved to your account for the service team. Do not include passwords or security codes."}
         </p>
         <label className="block">
-          {he ? "איך נוכל לעזור?" : "How can we help?"}
+          <span className="account-request-label">
+            {he ? "איך נוכל לעזור?" : "How can we help?"}
+            <span id={requestLength} className="account-web-hint">
+              {length < 10 ? (
+                he ? (
+                  "לפחות 10 תווים"
+                ) : (
+                  "10 characters minimum"
+                )
+              ) : (
+                <bdi dir="ltr">{length.toLocaleString(locale)} / 4,000</bdi>
+              )}
+            </span>
+          </span>
           <textarea
             className="miro-input"
             name="message"
@@ -84,6 +108,8 @@ export function AccountForms({
             maxLength={4000}
             rows={4}
             dir="auto"
+            aria-describedby={`${requestHelp} ${requestLength}`}
+            onChange={(event) => setLength(event.currentTarget.value.length)}
           />
         </label>
       </SubmissionForm>
@@ -99,6 +125,7 @@ function SubmissionForm({
   icon: Icon,
   submitLabel,
   children,
+  onReset,
 }: {
   owner: string;
   locale: "he" | "en";
@@ -107,12 +134,15 @@ function SubmissionForm({
   icon: LucideIcon;
   submitLabel: string;
   children: ReactNode;
+  onReset?: () => void;
 }) {
   const he = locale === "he";
   const router = useRouter();
   const statusId = useId();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const ActionIcon = action === "profile" ? Save : Send;
   const pending = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -129,6 +159,7 @@ function SubmissionForm({
     pending.current = controller;
     setBusy(true);
     setMessage("");
+    setSaved(false);
     try {
       const response = await fetch("/api/account", {
         method: "POST",
@@ -154,6 +185,7 @@ function SubmissionForm({
       if (!response.ok || (await response.json())?.ok !== true)
         throw new Error();
       if (pending.current !== controller) return;
+      setSaved(true);
       setMessage(he ? "נשמר בהצלחה." : "Saved successfully.");
       if (action === "request") form.reset();
       else invalidateAccountSession("profile");
@@ -180,11 +212,16 @@ function SubmissionForm({
   return (
     <form
       onSubmit={save}
+      onReset={onReset}
       className="miro-card account-form space-y-4 p-6"
       aria-busy={busy}
       aria-describedby={statusId}
+      aria-labelledby={`account-${action}-title`}
     >
-      <h2 className="text-xl font-black account-panel-title">
+      <h2
+        id={`account-${action}-title`}
+        className="text-xl font-black account-panel-title"
+      >
         <Icon size={22} aria-hidden="true" />
         {title}
       </h2>
@@ -200,11 +237,19 @@ function SubmissionForm({
         {busy && (
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
         )}
+        {!busy && (
+          <ActionIcon
+            size={17}
+            aria-hidden="true"
+            className="account-action-icon"
+          />
+        )}
         {busy ? (he ? "שומר…" : "Saving…") : submitLabel}
       </button>
       <p
         id={statusId}
         role="status"
+        data-saved={saved}
         className="account-form-status text-sm text-muted-foreground"
       >
         {message}

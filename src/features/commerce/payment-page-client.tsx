@@ -1,6 +1,13 @@
 "use client";
 
-import { CreditCard, LockKeyhole, Smartphone } from "lucide-react";
+import {
+  CreditCard,
+  LockKeyhole,
+  MessageSquareText,
+  RefreshCw,
+  Smartphone,
+  Store,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -9,6 +16,7 @@ import {
   useState,
 } from "react";
 import Link from "@/components/motion/motion-link";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { formatAgorot, MAX_AGOROT } from "@/lib/commerce/money";
 import type { PaymentMethod } from "@/lib/commerce/payments";
 import type {
@@ -244,6 +252,7 @@ export function PaymentPageClient({
   intentId: string;
 }) {
   const he = locale === "he";
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const localeRef = useRef(he);
   useLayoutEffect(() => {
     localeRef.current = he;
@@ -731,7 +740,10 @@ export function PaymentPageClient({
             </span>
           </p>
         ) : null}
-        <h1>{he ? "תשלום מאובטח" : "Secure payment"}</h1>
+        <h1>
+          {enhanced ? <LockKeyhole size={22} aria-hidden="true" /> : null}
+          {he ? "תשלום מאובטח" : "Secure payment"}
+        </h1>
         <div
           role="status"
           className={fallback || submitting ? styles.announcement : undefined}
@@ -896,20 +908,26 @@ export function PaymentPageClient({
                   onClick={() => void load()}
                   disabled={submitting}
                 >
+                  {enhanced ? <RefreshCw size={16} aria-hidden="true" /> : null}
                   {he ? "בדיקת מצב" : "Check status"}
                 </button>
               ) : null}
               <Link href={`/${locale}/contact`}>
+                {enhanced ? (
+                  <MessageSquareText size={16} aria-hidden="true" />
+                ) : null}
                 {he ? "יצירת קשר עם מירו" : "Contact MIRO"}
               </Link>
               {currentStatus?.resume_pos_url === "/admin/pos" ? (
                 <Link href={`/${locale}/admin/pos?resume=1`}>
+                  {enhanced ? <Store size={16} aria-hidden="true" /> : null}
                   {he
                     ? "חזרה לקופה ובדיקת המכירה"
                     : "Return to POS and check sale"}
                 </Link>
               ) : (
                 <Link href={`/${locale}/store`}>
+                  {enhanced ? <Store size={16} aria-hidden="true" /> : null}
                   {he ? "חזרה לחנות" : "Back to store"}
                 </Link>
               )}

@@ -1,16 +1,28 @@
 "use client";
 
 import { FormEvent, useEffect, useId, useRef, useState } from "react";
+import { useAnimationSettings } from "@/components/motion/animation-provider";
 import Link from "@/components/motion/motion-link";
+import { RevealImage as Image } from "@/components/ui/reveal-image";
 import {
+  ArrowRight,
+  Check,
   CheckCircle2,
   ChevronDown,
+  Copy,
   LockKeyhole,
+  Pencil,
+  ReceiptText,
+  Send,
   ShoppingBag,
+  Store,
+  Truck,
+  UserRound,
 } from "lucide-react";
 import { useCart } from "@/features/cart/cart-context";
 import { cartCopy } from "@/features/cart/cart-copy";
 import { withLocale } from "@/lib/i18n";
+import { isAllowedProductImageSource } from "@/lib/catalog/product-image-source";
 import { CartSkeleton } from "./cart-skeleton";
 import {
   cartLineId,
@@ -42,6 +54,59 @@ const initialFields: CheckoutFields = {
   notes: "",
   company: "",
 };
+
+function RequestReference({
+  reference,
+  he,
+}: {
+  reference: string;
+  he: boolean;
+}) {
+  const [feedback, setFeedback] = useState<"copied" | "manual" | null>(null);
+  async function copyReference() {
+    try {
+      await navigator.clipboard.writeText(reference);
+      setFeedback("copied");
+    } catch {
+      setFeedback("manual");
+    }
+  }
+  return (
+    <div className="sf-request-reference">
+      <p>
+        {he ? "מספר פנייה" : "Request reference"}
+        <bdi dir="ltr">{reference}</bdi>
+      </p>
+      <button
+        type="button"
+        className="miro-button miro-button-secondary"
+        onClick={copyReference}
+      >
+        {feedback === "copied" ? (
+          <Check size={16} aria-hidden="true" />
+        ) : (
+          <Copy size={16} aria-hidden="true" />
+        )}
+        <span role="status">
+          {feedback === "copied"
+            ? he
+              ? "הועתק"
+              : "Copied"
+            : he
+              ? "העתקת המספר"
+              : "Copy reference"}
+        </span>
+      </button>
+      {feedback === "manual" ? (
+        <p role="status">
+          {he
+            ? "בחרו את מספר הפנייה והעתיקו אותו ידנית."
+            : "Select the reference and copy it manually."}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 type OnlineSelection = {
   key: string;
@@ -86,6 +151,8 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
   const { items, subtotal, hydrated, clearCart, account, saving, syncIssue } =
     useCart();
   const copy = cartCopy[locale];
+  const he = locale === "he";
+  const enhanced = useAnimationSettings().appearanceVersion === "2";
   const formId = useId();
   const owner = account?.id ?? null;
   const [draft, setDraft] = useState<{
@@ -128,6 +195,19 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
     owner: string | null;
   } | null>(null);
   const statusRef = useRef<HTMLDivElement>(null);
+  const MethodIcon = fulfillment === "delivery" ? Truck : Store;
+  const SubmitIcon = onlineItems ? LockKeyhole : Send;
+  const emailValid = /^\S+@\S+\.\S+$/.test(fields.email.trim());
+
+  function validationProps(name: keyof CheckoutFields) {
+    if (!enhanced) return {};
+    const invalid =
+      (error === copy.requiredError && !fields[name].trim()) ||
+      (error === copy.emailError && name === "email" && !emailValid);
+    return invalid
+      ? { "aria-invalid": true, "aria-describedby": `${formId}-error` }
+      : {};
+  }
 
   useEffect(() => {
     if (
@@ -183,7 +263,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
       requestAnimationFrame(() => statusRef.current?.focus());
       return;
     }
-    if (!/^\S+@\S+\.\S+$/.test(fields.email.trim())) {
+    if (!emailValid) {
       setError(copy.emailError);
       requestAnimationFrame(() => statusRef.current?.focus());
       return;
@@ -345,17 +425,26 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           <CheckCircle2 size={44} aria-hidden="true" />
           <h1>{copy.successTitle}</h1>
           <p>{copy.successText}</p>
-          {receipt.requestId ? (
+          {receipt.requestId && enhanced ? (
+            <RequestReference reference={receipt.requestId} he={he} />
+          ) : receipt.requestId ? (
             <p className="break-all">
               {locale === "he" ? "מספר פנייה" : "Request reference"}{" "}
               <bdi>{receipt.requestId}</bdi>
             </p>
           ) : null}
           <Link
-            href={withLocale(locale)}
+            href={withLocale(locale, enhanced ? "store" : "")}
             className="miro-button miro-button-primary"
           >
             {copy.backToStore}
+            {enhanced ? (
+              <ArrowRight
+                className="sf-shopping-arrow"
+                size={17}
+                aria-hidden="true"
+              />
+            ) : null}
           </Link>
         </div>
       </div>
@@ -370,15 +459,34 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           <h1>{copy.emptyTitle}</h1>
           <p>{copy.emptyText}</p>
           <Link
-            href={withLocale(locale)}
+            href={withLocale(locale, enhanced ? "store" : "")}
             className="miro-button miro-button-primary"
           >
             {copy.browse}
+            {enhanced ? (
+              <ArrowRight
+                className="sf-shopping-arrow"
+                size={17}
+                aria-hidden="true"
+              />
+            ) : null}
           </Link>
         </div>
       </div>
     );
   }
+
+  const guestNote = !account ? (
+    <p className="sf-checkout-guest">
+      {he ? "אפשר להמשיך כאורחים או " : "You can continue as a guest or "}
+      <Link
+        href={withLocale(locale, "login?next=checkout")}
+        className="miro-inline-link"
+      >
+        {he ? "להתחבר ולהמשיך בקופה" : "sign in and return to checkout"}
+      </Link>
+    </p>
+  ) : null;
 
   return (
     <div className="sf-checkout-page">
@@ -399,22 +507,16 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                   : "Checkout"
                 : copy.checkoutTitle}
             </h1>
-            {!onlineItems ? <p>{copy.checkoutIntro}</p> : null}
-            {!account ? (
+            {!onlineItems ? (
               <p>
-                {locale === "he"
-                  ? "אפשר להמשיך כאורחים או "
-                  : "You can continue as a guest or "}
-                <Link
-                  href={withLocale(locale, "login?next=checkout")}
-                  className="miro-inline-link"
-                >
-                  {locale === "he"
-                    ? "להתחבר ולהמשיך בקופה"
-                    : "sign in and return to checkout"}
-                </Link>
+                {enhanced
+                  ? he
+                    ? "נבדוק את המלאי בשליחה וניצור איתכם קשר לאישור הזמינות והמחיר הסופי."
+                    : "We’ll check stock when you submit and contact you to confirm availability and the final price."
+                  : copy.checkoutIntro}
               </p>
             ) : null}
+            {!enhanced ? guestNote : null}
             {onlineItems ? (
               <p>
                 {locale === "he"
@@ -423,6 +525,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
               </p>
             ) : null}
           </div>
+          {enhanced ? guestNote : null}
         </header>
 
         {lineLimitExceeded ? (
@@ -442,6 +545,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
               <div
                 ref={statusRef}
                 tabIndex={-1}
+                id={`${formId}-error`}
                 className="sf-checkout-error"
                 role="alert"
               >
@@ -450,13 +554,17 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
             ) : null}
 
             <fieldset disabled={submitting}>
-              <legend>{copy.contact}</legend>
+              <legend>
+                {enhanced ? <UserRound size={18} aria-hidden="true" /> : null}
+                {copy.contact}
+              </legend>
               <div className="sf-checkout-fields">
                 <label>
                   <span>{copy.name}</span>
                   <input
                     className="miro-input"
                     autoComplete="name"
+                    {...validationProps("name")}
                     maxLength={120}
                     required
                     value={fields.name}
@@ -469,6 +577,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                     className="miro-input"
                     type="email"
                     autoComplete="email"
+                    {...validationProps("email")}
                     maxLength={254}
                     required
                     value={fields.email}
@@ -481,6 +590,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                     className="miro-input"
                     type="tel"
                     autoComplete="tel"
+                    {...validationProps("phone")}
                     maxLength={30}
                     required
                     value={fields.phone}
@@ -491,9 +601,12 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
             </fieldset>
 
             <fieldset className="sf-checkout-fulfillment" disabled={submitting}>
-              <legend>{copy.fulfillment}</legend>
+              <legend>
+                {enhanced ? <MethodIcon size={18} aria-hidden="true" /> : null}
+                {copy.fulfillment}
+              </legend>
               <div className="sf-checkout-fields">
-                <label className="sf-checkout-wide">
+                <label className="sf-checkout-wide sf-checkout-delivery-choice">
                   <span>{copy.fulfillmentMethod}</span>
                   <span className="sf-checkout-method">
                     <select
@@ -515,11 +628,12 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                 </label>
                 {fulfillment === "delivery" ? (
                   <>
-                    <label className="sf-checkout-wide">
+                    <label className="sf-checkout-wide sf-checkout-street">
                       <span>{copy.address}</span>
                       <input
                         className="miro-input"
                         autoComplete="street-address"
+                        {...validationProps("address")}
                         maxLength={240}
                         required
                         value={fields.address}
@@ -533,6 +647,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                       <input
                         className="miro-input"
                         autoComplete="address-level2"
+                        {...validationProps("city")}
                         maxLength={120}
                         required
                         value={fields.city}
@@ -542,7 +657,14 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                       />
                     </label>
                     <label>
-                      <span>{copy.postalCode}</span>
+                      <span>
+                        {copy.postalCode}
+                        {enhanced ? (
+                          <span className="sf-checkout-optional">
+                            {he ? " (לא חובה)" : " (optional)"}
+                          </span>
+                        ) : null}
+                      </span>
                       <input
                         className="miro-input"
                         autoComplete="postal-code"
@@ -587,13 +709,47 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
           </form>
 
           <aside className="sf-checkout-summary">
-            <h2>{copy.summary}</h2>
+            {enhanced ? (
+              <div className="sf-checkout-review-heading">
+                <h2>
+                  <ReceiptText size={19} aria-hidden="true" />
+                  {copy.summary}
+                </h2>
+                <Link href={withLocale(locale, "cart")}>
+                  <Pencil size={15} aria-hidden="true" />
+                  {he ? "עריכת הסל" : "Edit cart"}
+                </Link>
+              </div>
+            ) : (
+              <h2>{copy.summary}</h2>
+            )}
             <ul>
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <li key={cartLineId(item)}>
+                  {enhanced ? (
+                    <span className="sf-checkout-thumbnail" aria-hidden="true">
+                      {isAllowedProductImageSource(item.imageUrl) ? (
+                        <Image
+                          src={item.imageUrl}
+                          loading={index < 3 ? "eager" : "lazy"}
+                          alt=""
+                          fill
+                          sizes="44px"
+                          className="sf-cart-item-image"
+                          unoptimized={item.imageUrl
+                            .toLowerCase()
+                            .includes(".svg")}
+                        />
+                      ) : (
+                        <ShoppingBag size={20} />
+                      )}
+                    </span>
+                  ) : null}
                   <span>
                     <bdi>{item.name}</bdi>{" "}
-                    <bdi dir="ltr">× {item.quantity}</bdi>
+                    <bdi dir="ltr" className="sf-checkout-quantity">
+                      × {item.quantity}
+                    </bdi>
                     {item.optionalOffers?.map((offer) => (
                       <small className="sf-checkout-option" key={offer.id}>
                         + {offer.label || offer.name}:{" "}
@@ -620,7 +776,18 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
                 <bdi>{formatPrice(subtotal, locale, "—")}</bdi>
               </strong>
             </div>
-            <p>{copy.estimateNote}</p>
+            {enhanced ? (
+              <p className="sf-checkout-fulfillment-note">
+                <MethodIcon size={17} aria-hidden="true" />
+                {fulfillment === "pickup"
+                  ? copy.pickupNote
+                  : he
+                    ? "דמי משלוח, אם יחולו, ייכללו במחיר הסופי שיאושר."
+                    : "The confirmed total will include any delivery charges."}
+              </p>
+            ) : (
+              <p>{copy.estimateNote}</p>
+            )}
           </aside>
           <div className="sf-checkout-actions">
             <button
@@ -629,6 +796,7 @@ export function CheckoutPageClient({ locale }: { locale: "he" | "en" }) {
               className="miro-button miro-button-primary sf-checkout-submit"
               disabled={submitting || saving || lineLimitExceeded}
             >
+              {enhanced ? <SubmitIcon size={17} aria-hidden="true" /> : null}
               {submitting
                 ? copy.submitting
                 : onlineItems

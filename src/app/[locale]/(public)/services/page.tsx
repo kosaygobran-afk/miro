@@ -15,6 +15,7 @@ import {
 import { ServicesUnavailable } from "@/components/public/services-unavailable";
 import { BuyerHero } from "@/components/public/buyer-hero";
 import { ServiceDirectory } from "@/components/public/service-directory";
+import { SolutionNavigation } from "@/components/public/solution-navigation";
 import { DirectionArrow } from "@/components/public/experience-sections";
 import styles from "@/components/public/buyer-pages.module.css";
 import type { WebsiteImages } from "@/lib/website-images";
@@ -68,12 +69,15 @@ export default async function ServicesPage({
         <section
           id="expertise"
           tabIndex={-1}
-          className={styles.section}
+          className={`${styles.section} buyer-services`}
           aria-labelledby="service-guide-heading"
         >
-          <h2 id="service-guide-heading">
-            {he ? "מדריך השירותים" : "Service guide"}
-          </h2>
+          <div className="buyer-guide-heading">
+            <h2 id="service-guide-heading">
+              {he ? "מדריך השירותים" : "Service guide"}
+            </h2>
+            <SolutionNavigation locale={locale} current="services" />
+          </div>
           <Suspense
             fallback={
               <ServiceGridSkeleton

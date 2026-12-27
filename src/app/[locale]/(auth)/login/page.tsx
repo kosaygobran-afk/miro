@@ -1,4 +1,6 @@
 import Link from "@/components/motion/motion-link";
+import { AuthIntro } from "@/components/auth/auth-intro";
+import { KeyRound, UserRoundPlus } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { isLocale, withLocale, type Locale } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
@@ -45,11 +47,21 @@ export default async function LoginPage({
     <section className="miro-section miro-auth-page">
       <div className="miro-container">
         <div className="miro-auth-panel miro-card p-6">
-          <p className="mb-3 text-sm font-black uppercase tracking-[0.24em] text-accent-text">
-            {noticeTitle}
-          </p>
-          <h1 className="text-3xl font-black">{loginTitle}</h1>
-          <p className="mb-6 mt-2 text-muted-foreground">{loginSubtitle}</p>
+          <AuthIntro
+            mode="login"
+            eyebrow={noticeTitle}
+            title={loginTitle}
+            subtitle={loginSubtitle}
+            guidance={
+              next === "checkout"
+                ? locale === "he"
+                  ? "היכנסו לחשבון כדי לחזור לסיום ההזמנה."
+                  : "Sign in to return to checkout."
+                : locale === "he"
+                  ? "כאן תוכלו לעקוב אחרי הזמנות ופניות שירות ולחזור למוצרים ששמרתם."
+                  : "Track orders and service requests, or pick up where you left off with saved items."
+            }
+          />
           <LoginClient
             locale={locale}
             prefilledEmail={email}
@@ -58,17 +70,27 @@ export default async function LoginPage({
             passwordLabel={passwordLabel}
             submitLabel={submitLabel}
           />
-          <div className="mt-4 flex justify-between gap-3 text-sm">
+          <div className="auth-links mt-4 flex justify-between gap-3 text-sm">
             <Link
               className="text-accent-text hover:underline"
               href={withLocale(locale, "forgot-password")}
             >
+              <KeyRound
+                size={17}
+                className="auth-action-icon"
+                aria-hidden="true"
+              />
               {forgotPasswordLabel}
             </Link>
             <Link
               className="text-accent-text hover:underline"
               href={withLocale(locale, "signup")}
             >
+              <UserRoundPlus
+                size={17}
+                className="auth-action-icon"
+                aria-hidden="true"
+              />
               {signupTitle}
             </Link>
           </div>

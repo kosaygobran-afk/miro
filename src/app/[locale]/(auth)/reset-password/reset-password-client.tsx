@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import Link from "@/components/motion/motion-link";
+import { AuthIntro } from "@/components/auth/auth-intro";
 import { createClient } from "@/lib/supabase/client";
 import { LiveAuthForm } from "@/components/auth/live-auth-form";
 import { type Locale } from "@/lib/i18n";
@@ -109,13 +110,19 @@ export function ResetPasswordClient({
     <section className="miro-section miro-auth-page">
       <div className="miro-container">
         <div className="miro-auth-panel miro-card p-6">
-          <p className="mb-3 text-sm font-black uppercase tracking-[0.24em] text-accent-text">
-            {noticeTitle}
-          </p>
-          <h1 className="text-3xl font-black">{resetPasswordTitle}</h1>
-          <p className="mb-6 mt-2 text-muted-foreground">
-            {resetPasswordSubtitle}
-          </p>
+          <AuthIntro
+            mode="reset"
+            eyebrow={noticeTitle}
+            title={resetPasswordTitle}
+            subtitle={resetPasswordSubtitle}
+            guidance={
+              validSession
+                ? locale === "he"
+                  ? "בחרו סיסמה חדשה של 8 תווים לפחות והקלידו אותה שוב לאישור."
+                  : "Choose a new password with at least 8 characters and enter it again to confirm."
+                : ""
+            }
+          />
           {validSession ? (
             <LiveAuthForm
               locale={locale}

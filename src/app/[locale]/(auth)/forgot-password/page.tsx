@@ -1,4 +1,6 @@
 import Link from "@/components/motion/motion-link";
+import { AuthIntro } from "@/components/auth/auth-intro";
+import { ArrowLeft } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { LiveAuthForm } from "@/components/auth/live-auth-form";
 import { isLocale, withLocale, type Locale } from "@/lib/i18n";
@@ -36,13 +38,17 @@ export default async function ForgotPasswordPage({
     <section className="miro-section miro-auth-page">
       <div className="miro-container">
         <div className="miro-auth-panel miro-card p-6">
-          <p className="mb-3 text-sm font-black uppercase tracking-[0.24em] text-accent-text">
-            {t("noticeTitle")}
-          </p>
-          <h1 className="text-3xl font-black">{t("forgot-password.title")}</h1>
-          <p className="mb-6 mt-2 text-muted-foreground">
-            {t("forgot-password.subtitle")}
-          </p>
+          <AuthIntro
+            mode="forgot"
+            eyebrow={t("noticeTitle")}
+            title={t("forgot-password.title")}
+            subtitle={t("forgot-password.subtitle")}
+            guidance={
+              locale === "he"
+                ? "אם קיים חשבון בכתובת הדוא״ל שתזינו, נשלח אליה קישור לאיפוס הסיסמה."
+                : "Enter your email. If it matches an account, we’ll send a link to reset your password."
+            }
+          />
           <LiveAuthForm
             locale={locale}
             mode="forgot"
@@ -64,6 +70,11 @@ export default async function ForgotPasswordPage({
             className="mt-4 block text-sm text-accent-text hover:underline"
             href={withLocale(locale, "login")}
           >
+            <ArrowLeft
+              size={16}
+              className="auth-action-icon rtl:rotate-180"
+              aria-hidden="true"
+            />
             {t("login.title")}
           </Link>
         </div>

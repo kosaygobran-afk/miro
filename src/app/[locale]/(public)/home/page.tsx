@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Cctv, DoorOpen, Wifi } from "lucide-react";
 import Link from "@/components/motion/motion-link";
 import { getTranslations } from "next-intl/server";
 import { BuyerHero } from "@/components/public/buyer-hero";
@@ -31,6 +32,7 @@ export async function generateMetadata({ params }: Props) {
 const equipment = [
   {
     key: "cameras",
+    Icon: Cctv,
     image: "security",
     en: [
       "Cameras & recording",
@@ -43,6 +45,7 @@ const equipment = [
   },
   {
     key: "access-control-intercom",
+    Icon: DoorOpen,
     image: "access",
     en: [
       "Intercom & entry",
@@ -55,6 +58,7 @@ const equipment = [
   },
   {
     key: "switches-networking",
+    Icon: Wifi,
     image: "network",
     en: [
       "Networks & Wi-Fi",
@@ -86,7 +90,7 @@ export default async function HomePage({ params }: Props) {
     <>
       <StoreLiveRefresh reconcilePromotions={false} />
       <section
-        className="sf-storefront sf-hero"
+        className="sf-storefront sf-hero buyer-collection"
         aria-labelledby="home-collection-title"
       >
         <StoreHeroBackdrop locale={locale} />
@@ -127,12 +131,25 @@ export default async function HomePage({ params }: Props) {
         </div>
       </section>
       <div className="miro-container">
-        <section className={styles.section} aria-labelledby="equipment-heading">
-          <h2 id="equipment-heading">
-            {he
-              ? "איזה ציוד מתאים למרחב שלכם?"
-              : "Which equipment fits your space?"}
-          </h2>
+        <section
+          className={`${styles.section} buyer-equipment`}
+          aria-labelledby="equipment-heading"
+        >
+          <div className="buyer-guide-heading">
+            <h2 id="equipment-heading">
+              {he
+                ? "איזה ציוד מתאים למרחב שלכם?"
+                : "Which equipment fits your space?"}
+            </h2>
+            <Link
+              className="buyer-inline-action"
+              data-buyer-web
+              href={catalogHref}
+            >
+              {he ? "כל המוצרים" : "All products"}{" "}
+              <DirectionArrow locale={locale} />
+            </Link>
+          </div>
           <div className={styles.equipmentGrid}>
             {equipment.map((item) => {
               const [title, description] = item[locale];
@@ -148,7 +165,10 @@ export default async function HomePage({ params }: Props) {
                       sizes="(max-width: 700px) 95vw, 32vw"
                     />
                   </div>
-                  <h3>{title}</h3>
+                  <h3>
+                    <item.Icon size={20} aria-hidden="true" data-buyer-web />
+                    {title}
+                  </h3>
                   <p>{description}</p>
                   {category && (
                     <Link
@@ -159,6 +179,16 @@ export default async function HomePage({ params }: Props) {
                       )}
                     >
                       {he ? "לקטגוריית" : "Browse"} {category.label}{" "}
+                      <DirectionArrow locale={locale} />
+                    </Link>
+                  )}
+                  {!category && (
+                    <Link
+                      className={styles.textLink}
+                      data-buyer-web
+                      href={`${withLocale(locale, "services")}#expertise`}
+                    >
+                      {he ? "למדריך השירותים" : "See service guide"}{" "}
                       <DirectionArrow locale={locale} />
                     </Link>
                   )}

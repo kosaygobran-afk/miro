@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CircleAlert, RefreshCw } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CircleAlert,
+  RefreshCw,
+  Search,
+  X,
+} from "lucide-react";
 import { useAnimationSettings } from "@/components/motion/animation-provider";
 import { useCart } from "@/features/cart/cart-context";
 import {
@@ -13,6 +20,128 @@ import type { Product } from "@/features/catalog/product-data";
 import type { Locale } from "@/lib/i18n";
 
 const PAGE_SIZE = 24;
+
+function WishlistCards({
+  locale,
+  products,
+  enhanced,
+  paged,
+  onRemove,
+}: {
+  locale: Locale;
+  products: Product[];
+  enhanced: boolean;
+  paged: boolean;
+  onRemove: () => void;
+}) {
+  const he = locale === "he";
+  const [query, setQuery] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const canFilter = enhanced && products.length > 1;
+  const needle = canFilter ? query.trim().toLowerCase() : "";
+  const visible = needle
+    ? products.filter((product) =>
+        [
+          product.name,
+          product.alternateName,
+          product.modelNumber,
+          ...product.variants.map((variant) => variant.sku),
+        ].some((text) => text?.toLowerCase().includes(needle)),
+      )
+    : products;
+  const searchLabel = paged
+    ? he
+      ? "חיפוש בעמוד זה"
+      : "Search this page"
+    : he
+      ? "חיפוש ברשימת המשאלות"
+      : "Search wishlist";
+  const clearSearch = () => {
+    setQuery("");
+    search.current?.focus();
+  };
+  return (
+    <section
+      className="sf-wishlist-cards"
+      aria-labelledby="wishlist-products-title"
+    >
+      <div className={canFilter ? "sf-wishlist-toolbar" : "sr-only"}>
+        <h2 id="wishlist-products-title">
+          {he ? "מוצרים שמורים" : "Saved products"}
+        </h2>
+        {canFilter ? (
+          <>
+            <span role="status" className="sf-wishlist-matches">
+              {needle
+                ? he
+                  ? `${visible.length} מתוך ${products.length}`
+                  : `${visible.length} of ${products.length}`
+                : null}
+            </span>
+            <div className="sf-wishlist-search">
+              <Search size={17} aria-hidden="true" />
+              <input
+                ref={search}
+                type="search"
+                aria-label={searchLabel}
+                placeholder={
+                  paged
+                    ? searchLabel
+                    : he
+                      ? "חיפוש לפי שם, דגם או מק״ט"
+                      : "Search by name, model or SKU"
+                }
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && query) clearSearch();
+                }}
+              />
+              {query ? (
+                <button
+                  type="button"
+                  aria-label={he ? "ניקוי החיפוש" : "Clear wishlist search"}
+                  onClick={clearSearch}
+                >
+                  <X size={17} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </div>
+      {visible.length ? (
+        <div className="sf-catalog-grid">
+          {visible.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              locale={locale}
+              isSaved
+              mediaSizes={
+                enhanced
+                  ? "(min-width: 29rem) 12rem, calc(100vw - 2rem)"
+                  : undefined
+              }
+              onWishlistRemove={onRemove}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="sf-wishlist-status">
+          <p>{he ? "לא נמצאו מוצרים מתאימים." : "No matching products."}</p>
+          <button
+            type="button"
+            className="miro-button miro-button-secondary"
+            onClick={clearSearch}
+          >
+            {he ? "הצגת כל המוצרים השמורים" : "Show all saved products"}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
 
 export function WishlistPageClient({ locale }: { locale: Locale }) {
   const { wishlist, hydrated, syncIssue, account } = useCart();
@@ -135,33 +264,15 @@ export function WishlistPageClient({ locale }: { locale: Locale }) {
               </p>
             ) : null}
             {products.length > 0 ? (
-              <section
-                className="sf-wishlist-cards"
-                aria-labelledby="wishlist-products-title"
-              >
-                <h2 id="wishlist-products-title" className="sr-only">
-                  {he ? "מוצרים שמורים" : "Saved products"}
-                </h2>
-                <div className="sf-catalog-grid">
-                  {ids.map((id) => {
-                    const product = products.find((item) => item.id === id);
-                    return product ? (
-                      <ProductCard
-                        key={id}
-                        product={product}
-                        locale={locale}
-                        isSaved
-                        mediaSizes={
-                          enhanced
-                            ? "(min-width: 29rem) 12rem, calc(100vw - 2rem)"
-                            : undefined
-                        }
-                        onWishlistRemove={() => heading.current?.focus()}
-                      />
-                    ) : null;
-                  })}
-                </div>
-              </section>
+              <WishlistCards
+                locale={locale}
+                products={ids.flatMap(
+                  (id) => products.find((item) => item.id === id) ?? [],
+                )}
+                enhanced={enhanced}
+                paged={pageCount > 1}
+                onRemove={() => heading.current?.focus()}
+              />
             ) : null}
           </>
         )}

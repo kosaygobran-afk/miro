@@ -1,5 +1,5 @@
 import Link from "@/components/motion/motion-link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, MessageCircle, Package } from "lucide-react";
 import Image from "next/image";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -86,7 +86,14 @@ export default async function CategoryPage({
               {copy.back}
             </Link>
             <p className="sf-eyebrow">{copy.catalogLabel}</p>
-            <h1>{selected.label}</h1>
+            <div className="sf-category-title">
+              <h1>{selected.label}</h1>
+              <span className="sf-category-total">
+                <Package size={16} aria-hidden="true" />
+                {products.length}{" "}
+                {products.length === 1 ? copy.singleResult : copy.results}
+              </span>
+            </div>
             <p>{copy.categoryIntro}</p>
           </div>
           <ProductVisual
@@ -161,6 +168,11 @@ export default async function CategoryPage({
             className="miro-button miro-button-primary"
             href={`/${locale}/contact`}
           >
+            <MessageCircle
+              className="sf-category-consult-icon"
+              size={18}
+              aria-hidden="true"
+            />
             {copy.consult}
           </Link>
         </div>

@@ -49,7 +49,6 @@ export function CompanyRail({ locale }: { locale: "he" | "en" }) {
   return (
     <section
       className="sf-company-rail"
-      aria-labelledby="company-rail-title"
       data-dark-logo-background={brands.darkLogoBackground ?? "theme"}
     >
       <div className="miro-container">

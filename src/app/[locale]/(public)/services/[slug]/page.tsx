@@ -1,6 +1,8 @@
 import Link from "@/components/motion/motion-link";
 import { notFound } from "next/navigation";
 import Image from "next/image";
+import { ChevronDown } from "lucide-react";
+import { serviceGuide } from "@/components/public/service-guide-copy";
 import { getPublicWebsiteImages } from "@/lib/website-images-server";
 import { isLocale, withLocale, type Locale } from "@/lib/i18n";
 import { pageMetadata } from "@/lib/seo";
@@ -90,34 +92,41 @@ export default async function ServiceDetailPage({
 
   if (!service) notFound();
 
-  const Icon = serviceIcons[service.slug];
+  const { guide, Icon: GuideIcon } = serviceGuide(service);
+  const Icon = serviceIcons[service.slug] ?? GuideIcon;
   const override = (await websiteImages).overrides[`service-${service.id}`];
   const serviceImage = override ?? service.image_url;
 
-  // Extract considerations from service content (process_steps or features)
-  const considerations =
-    service.content?.process_steps?.map((step) =>
-      locale === "he" ? step.title_he : step.title_en,
-    ) ??
-    service.content?.features?.map((feature) =>
-      locale === "he" ? feature.text_he : feature.text_en,
-    ) ??
-    [];
+  const description = service[`description_${locale}`]?.trim();
+  const summary =
+    service[`short_description_${locale}`]?.trim() ||
+    description ||
+    guide?.[locale][0];
+  const features = service.content.features
+    ?.map((item) => item[`text_${locale}`].trim())
+    .filter(Boolean);
+  const steps = service.content.process_steps?.filter(
+    (item) => item[`title_${locale}`].trim() || item[`text_${locale}`].trim(),
+  );
+  const questions = service.content.faq?.filter(
+    (item) =>
+      item[`question_${locale}`].trim() && item[`answer_${locale}`].trim(),
+  );
 
   return (
     <>
-      <section className="miro-container experience-reading">
+      <section className="miro-container experience-reading buyer-service-detail">
         <nav
           className="experience-breadcrumb"
           aria-label={he ? "פירורי לחם" : "Breadcrumb"}
         >
-          <Link href={withLocale(locale)}>{he ? "בית" : "Home"}</Link>
+          <Link href={withLocale(locale, "home")}>{he ? "בית" : "Home"}</Link>
           <span>/</span>
           <Link href={withLocale(locale, "services")}>
-            {he ? "פתרונות" : "Solutions"}
+            {he ? "שירותים" : "Services"}
           </Link>
           <span>/</span>
-          <span>{locale === "he" ? service.name_he : service.name_en}</span>
+          <span aria-current="page">{service[`name_${locale}`]}</span>
         </nav>
         <div className="experience-detail-layout">
           <div className="experience-reading-heading">
@@ -127,26 +136,51 @@ export default async function ServiceDetailPage({
                 : "A SOLUTION THAT STARTS WITH UNDERSTANDING"}
             </p>
             <h1>{locale === "he" ? service.name_he : service.name_en}</h1>
-            <p className="experience-description">
-              {locale === "he"
-                ? (service.short_description_he ?? service.description_he ?? "")
-                : (service.short_description_en ??
-                  service.description_en ??
-                  "")}
-            </p>
-            <div className="experience-contact-prep">
-              <h2>{he ? "מה מביאים בחשבון?" : "What goes into the plan?"}</h2>
-              <ul className="experience-checks">
-                {considerations.map((point, index) => (
-                  <FeatureCheck key={`${point}-${index}`}>{point}</FeatureCheck>
+            {summary && <p className="experience-description">{summary}</p>}
+            {description && description !== summary && (
+              <p className="buyer-service-copy">{description}</p>
+            )}
+            {!!features?.length && (
+              <div className="experience-contact-prep">
+                <h2>{he ? "מה מביאים בחשבון?" : "What goes into the plan?"}</h2>
+                <ul className="experience-checks">
+                  {features.map((point, index) => (
+                    <FeatureCheck key={`${point}-${index}`}>
+                      {point}
+                    </FeatureCheck>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {!!steps?.length && (
+              <section className="buyer-service-steps">
+                <h2>{he ? "שלבי העבודה" : "How it works"}</h2>
+                <ol>
+                  {steps.map((step, index) => (
+                    <li key={index}>
+                      <strong>{step[`title_${locale}`]}</strong>
+                      {step[`text_${locale}`] && (
+                        <p>{step[`text_${locale}`]}</p>
+                      )}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            )}
+            {!!questions?.length && (
+              <section className="buyer-service-faq">
+                <h2>{he ? "שאלות ותשובות" : "Questions and answers"}</h2>
+                {questions.map((item, index) => (
+                  <details key={index}>
+                    <summary>
+                      {item[`question_${locale}`]}{" "}
+                      <ChevronDown size={18} aria-hidden="true" />
+                    </summary>
+                    <p>{item[`answer_${locale}`]}</p>
+                  </details>
                 ))}
-                {service.content?.faq?.map((faq, index) => (
-                  <FeatureCheck key={`faq-${index}`}>
-                    {locale === "he" ? faq.question_he : faq.question_en}
-                  </FeatureCheck>
-                ))}
-              </ul>
-            </div>
+              </section>
+            )}
             {service.content?.cta && (
               <Link
                 href={withLocale(locale, service.content.cta.href)}

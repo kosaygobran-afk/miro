@@ -9,6 +9,7 @@ import {
   useCallback,
 } from "react";
 import {
+  Check,
   ChevronDown,
   LayoutGrid,
   List,
@@ -16,6 +17,7 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
+import Link from "@/components/motion/motion-link";
 import { ProductGrid } from "@/components/products/ProductGrid";
 import { SubcategoryBar } from "@/components/products/subcategory-bar";
 import { HeadlineRail } from "@/components/products/headline-rail";
@@ -63,6 +65,8 @@ export function ProductsClient({
   const [query, setQuery] = useState(initialQuery);
   const [category, setCategory] = useState(fixedCategory ?? "all");
   const [sort, setSort] = useState("featured");
+  const [stockOnly, setStockOnly] = useState(false);
+  const filterByStock = enhanced && stockOnly;
   const [view, setView] = useState<"grid" | "list">("grid");
   const mediaSizes = enhanced
     ? view === "list"
@@ -75,6 +79,7 @@ export function ProductsClient({
   const loadMoreHoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pressedWhileLoading = useRef(false);
   const catalogRef = useRef<HTMLDivElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const loadMoreButtonRef = useRef<HTMLButtonElement>(null);
   const focusNewProducts = useRef(false);
   const cancelLoadMoreHover = useCallback(() => {
@@ -138,6 +143,13 @@ export function ProductsClient({
         .filter((product) => {
           if (shouldHideFromPublic(product.outOfStockPolicy, product.stockQty))
             return false;
+          if (
+            filterByStock &&
+            (product.availabilityUnconfirmed ||
+              product.stockState === "out" ||
+              product.stockQty <= 0)
+          )
+            return false;
           const matchCategory =
             category === "all" || product.category === category;
           const matchSubcategory =
@@ -184,7 +196,15 @@ export function ProductsClient({
           // featured
           return Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
         }),
-    [products, category, normalized, sort, locale, activeSubcategoryId],
+    [
+      products,
+      category,
+      normalized,
+      sort,
+      locale,
+      activeSubcategoryId,
+      filterByStock,
+    ],
   );
 
   const {
@@ -235,10 +255,15 @@ export function ProductsClient({
     setQuery("");
     setCategory(fixedCategory ?? "all");
     setSort("featured");
+    setStockOnly(false);
     resetPaging();
+    searchRef.current?.focus();
   }
   const isFiltered = Boolean(
-    query || category !== (fixedCategory ?? "all") || sort !== "featured",
+    query ||
+    category !== (fixedCategory ?? "all") ||
+    sort !== "featured" ||
+    filterByStock,
   );
   function withSearch(href: string) {
     return query.trim()
@@ -251,6 +276,7 @@ export function ProductsClient({
       <div className="sf-search">
         <Search size={19} aria-hidden="true" />
         <input
+          ref={searchRef}
           type="search"
           aria-label={copy.search}
           placeholder={copy.search}
@@ -267,6 +293,7 @@ export function ProductsClient({
             onClick={() => {
               setQuery("");
               resetPaging();
+              searchRef.current?.focus();
             }}
           >
             <X size={17} aria-hidden="true" />
@@ -297,6 +324,22 @@ export function ProductsClient({
         )}
       </label>
       {enhanced && (
+        <label className="sf-stock-filter">
+          <input
+            type="checkbox"
+            checked={stockOnly}
+            onChange={(event) => {
+              setStockOnly(event.target.checked);
+              resetPaging();
+            }}
+          />
+          <span aria-hidden="true">
+            <Check size={14} strokeWidth={3} />
+          </span>
+          {copy.stockOnly}
+        </label>
+      )}
+      {enhanced && (
         <div
           className="sf-catalog-view"
           role="group"
@@ -309,6 +352,7 @@ export function ProductsClient({
             onClick={() => setView("grid")}
           >
             <LayoutGrid size={18} aria-hidden="true" />
+            <span>{locale === "he" ? "רשת" : "Grid"}</span>
           </button>
           <button
             type="button"
@@ -317,6 +361,7 @@ export function ProductsClient({
             onClick={() => setView("list")}
           >
             <List size={18} aria-hidden="true" />
+            <span>{locale === "he" ? "רשימה" : "List"}</span>
           </button>
         </div>
       )}
@@ -372,7 +417,7 @@ export function ProductsClient({
         <strong>
           <AnimatedNumber value={filtered.length} />
         </strong>{" "}
-        {copy.results}
+        {filtered.length === 1 ? copy.singleResult : copy.results}
       </p>
       {isFiltered && (
         <button type="button" onClick={resetFilters}>
@@ -436,13 +481,28 @@ export function ProductsClient({
           <Search size={30} aria-hidden="true" />
           <h3>{copy.noResults}</h3>
           <p>{copy.noResultsText}</p>
-          <button
-            type="button"
-            className="miro-button miro-button-secondary"
-            onClick={resetFilters}
-          >
-            {copy.reset}
-          </button>
+          {enhanced && !isFiltered ? (
+            <Link
+              href={
+                activeSubcategoryId && subcategoryNavigation
+                  ? subcategoryNavigation.rootHref
+                  : fixedCategory
+                    ? `/${locale}#store-items`
+                    : `/${locale}/contact`
+              }
+              className="miro-button miro-button-secondary"
+            >
+              {fixedCategory ? copy.all : copy.consult}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="miro-button miro-button-secondary"
+              onClick={resetFilters}
+            >
+              {copy.reset}
+            </button>
+          )}
         </div>
       )}
       {filtered.length > limit && (

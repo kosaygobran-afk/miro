@@ -1,6 +1,12 @@
 "use client";
 
-import { CheckCircle, CircleAlert, MessageSquare, Tag } from "lucide-react";
+import {
+  CheckCircle,
+  CircleAlert,
+  MessageSquare,
+  Send,
+  Tag,
+} from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MIN_ENQUIRY_AGE_MS } from "@/lib/enquiry-timing";
 
@@ -351,7 +357,12 @@ export function ContactForm({
 
         <div className="block experience-contact-field-wide">
           <label className="block">
-            <span className="mb-2 block font-bold">{copy.message}</span>
+            <span className="mb-2 block font-bold buyer-message-label">
+              {copy.message}
+              <bdi aria-hidden="true" data-buyer-web dir="ltr">
+                {message.length} / 2,000
+              </bdi>
+            </span>
             <textarea
               className="miro-input resize-y"
               name="message"
@@ -381,6 +392,7 @@ export function ContactForm({
         disabled={submitting}
         aria-busy={submitting || undefined}
       >
+        <Send data-buyer-web size={17} aria-hidden="true" />
         {submitting ? copy.sending : copy.submit}
       </button>
 

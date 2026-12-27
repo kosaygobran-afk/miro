@@ -1,6 +1,7 @@
 import Link from "@/components/motion/motion-link";
 import { Children, type ReactNode } from "react";
 import {
+  ArrowDown,
   Bookmark,
   ClipboardList,
   Receipt,
@@ -80,6 +81,13 @@ export async function AccountDashboard({
   const scope = he
     ? "עד 10 רשומות בכל אזור. ברשימת המשאלות מוצגים מוצרים הזמינים כרגע בחנות."
     : "Up to 10 latest entries per section. The wishlist preview shows items currently available in the store.";
+  const initials = context.profile?.full_name
+    ?.trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0])
+    .join("")
+    .toLocaleUpperCase(locale);
   return (
     <section className="miro-section account-dashboard">
       <div className="miro-container space-y-6">
@@ -91,6 +99,11 @@ export async function AccountDashboard({
               data-headline-icon
             >
               <UserRound size={22} />
+              {initials && (
+                <span className="account-initials" dir="auto">
+                  {initials}
+                </span>
+              )}
             </span>
             <div>
               <p className="text-sm font-black uppercase tracking-[0.2em] text-accent-text">
@@ -104,31 +117,44 @@ export async function AccountDashboard({
               </p>
             </div>
           </div>
-          <LogoutButton locale={locale} label={he ? "התנתקות" : "Log out"} />
+          <div className="account-header-actions">
+            <Link
+              className="miro-button miro-button-secondary account-cart-link"
+              href={withLocale(locale, "cart")}
+            >
+              <ShoppingBag size={18} aria-hidden="true" />
+              {he ? "לעגלת הקניות" : "View cart"}
+            </Link>
+            <LogoutButton locale={locale} label={he ? "התנתקות" : "Log out"} />
+          </div>
         </div>
         <div
           className="account-summary grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
           aria-describedby="account-history-scope"
         >
           <SummaryCard
+            target="account-orders"
             title={he ? "הזמנות אחרונות" : "Recent orders"}
             value={orderError ? null : (orders?.length ?? 0)}
             icon={ShoppingBag}
             locale={locale}
           />
           <SummaryCard
+            target="account-saved"
             title={he ? "רשימת משאלות" : "Wishlist"}
             value={savedProducts?.length ?? null}
             icon={Bookmark}
             locale={locale}
           />
           <SummaryCard
+            target="account-requests"
             title={he ? "פניות אחרונות" : "Recent requests"}
             value={requestError ? null : (requests?.length ?? 0)}
             icon={ClipboardList}
             locale={locale}
           />
           <SummaryCard
+            target="account-invoices"
             title={he ? "חשבוניות אחרונות" : "Recent invoices"}
             value={invoiceError ? null : (invoices?.length ?? 0)}
             icon={Receipt}
@@ -159,8 +185,9 @@ export async function AccountDashboard({
                 : "Open workspace"}
           </Link>
         )}
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 account-history-pair">
           <HistoryPanel
+            id="account-orders"
             title={he ? "היסטוריית הזמנות" : "Order history"}
             icon={ShoppingBag}
             empty={he ? "אין הזמנות עדיין." : "No orders yet."}
@@ -187,6 +214,7 @@ export async function AccountDashboard({
             ))}
           </HistoryPanel>
           <HistoryPanel
+            id="account-requests"
             title={he ? "פניות ושירותים" : "Services and requests"}
             icon={ClipboardList}
             empty={he ? "אין פניות עדיין." : "No service requests yet."}
@@ -217,6 +245,8 @@ export async function AccountDashboard({
           </HistoryPanel>
         </div>
         <section
+          id="account-saved"
+          tabIndex={-1}
           className="miro-card account-saved-panel p-6"
           aria-labelledby="account-saved-heading"
         >
@@ -247,7 +277,7 @@ export async function AccountDashboard({
                 : "No wishlist items are available to display yet."}
             </p>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="account-saved-list grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {savedProducts.map((item) => (
                 <article
                   key={item.productId}
@@ -311,6 +341,7 @@ export async function AccountDashboard({
           )}
         </section>
         <HistoryPanel
+          id="account-invoices"
           title={he ? "חשבוניות" : "Invoices"}
           icon={Receipt}
           empty={he ? "אין חשבוניות עדיין." : "No invoices yet."}
@@ -336,7 +367,7 @@ export async function AccountDashboard({
             </li>
           ))}
         </HistoryPanel>
-        <div className="miro-card flex flex-wrap items-center justify-between gap-4 p-6">
+        <div className="miro-card account-shopping flex flex-wrap items-center justify-between gap-4 p-6">
           <div>
             <h2 className="text-xl font-black">
               {he ? "המשך קנייה" : "Continue shopping"}
@@ -360,11 +391,13 @@ export async function AccountDashboard({
 }
 
 function SummaryCard({
+  target,
   title,
   value,
   icon: Icon,
   locale,
 }: {
+  target: string;
   title: string;
   value: number | null;
   icon: LucideIcon;
@@ -385,11 +418,19 @@ function SummaryCard({
           <AnimatedNumber value={value.toLocaleString(locale)} />
         )}
       </p>
+      <a
+        href={`#${target}`}
+        className="account-summary-link"
+        aria-label={locale === "he" ? `מעבר אל ${title}` : `Go to ${title}`}
+      >
+        <ArrowDown size={16} aria-hidden="true" />
+      </a>
     </div>
   );
 }
 
 function HistoryPanel({
+  id,
   title,
   icon: Icon,
   empty,
@@ -397,6 +438,7 @@ function HistoryPanel({
   unavailable,
   children,
 }: {
+  id: string;
   title: string;
   icon: LucideIcon;
   empty: string;
@@ -405,8 +447,13 @@ function HistoryPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="miro-card account-history-panel p-6">
-      <h2 className="text-xl font-black account-panel-title">
+    <section
+      id={id}
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      className="miro-card account-history-panel p-6"
+    >
+      <h2 id={`${id}-title`} className="text-xl font-black account-panel-title">
         <Icon size={22} aria-hidden="true" />
         {title}
       </h2>

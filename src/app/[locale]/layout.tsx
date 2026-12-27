@@ -37,6 +37,10 @@ import "@/styles/category-hierarchy.css";
 import "@/styles/card-refinement.css";
 import "@/styles/cart-refinement.css";
 import "@/styles/deep-glass.css";
+import "@/styles/account-web.css";
+import "@/styles/shopping-web.css";
+import "@/styles/catalog-web.css";
+import "@/styles/buyer-web.css";
 import "@/styles/public-refinement.css";
 import {
   getDirection,
