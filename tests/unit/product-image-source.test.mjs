@@ -26,7 +26,7 @@ const legacyPaths = JSON.parse(
 const exports = {};
 runInNewContext(compiled, {
   exports,
-  require: () => ({ default: legacyPaths }),
+  require: () => legacyPaths,
   URL,
   process: {
     env: { NEXT_PUBLIC_SUPABASE_URL: "https://project.supabase.co" },

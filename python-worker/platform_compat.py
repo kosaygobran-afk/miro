@@ -1,10 +1,11 @@
 """Restore scikit-image's runtime stubs when a deployment strips type files."""
+from importlib.util import find_spec
 from pathlib import Path
 
 
 def install_runtime_stubs():
     bundled = Path(__file__).resolve().parent / "runtime_stubs"
-    if not bundled.is_dir():
+    if not bundled.is_dir() or find_spec("skimage") is None:
         return
     import lazy_loader
 

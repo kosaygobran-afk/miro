@@ -407,3 +407,11 @@ Important notes for future agents:
 - Every variant stores quantity including 0. Opening stock and later corrections use the audited ledger; corrections check expected stock and preserve reservation guards. Available product totals sum all active siblings before pagination/filtering. Never automatically retry an uncertain save.
 - Explicit variant prices precede role/base product fallbacks; promotions use the same resolver. Unpriced selected variants never borrow a sibling's override. Preserve explicit `null` product base prices through component props.
 - The linked database has catalog status/audience/revision/pricing/audit hardening absent from local migration sources (observed during rolled-back preflight). Preserve it. The new functions are additive wrappers around installed legacy RPCs; do not replace those legacy functions using older repository definitions. Engineering/owner must reconcile schema-source drift separately.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

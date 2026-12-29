@@ -361,7 +361,10 @@ async function proxyModule(origin, fetcher) {
     "../../src/proxy.ts",
     {
       "@supabase/ssr": { createServerClient },
-      "next-intl/middleware": { default: () => () => response() },
+      "next-intl/middleware": {
+        __esModule: true,
+        default: () => () => response(),
+      },
       "next/server": { NextResponse: { next: response } },
       "@/i18n/routing": { routing: {} },
       "@/lib/password-recovery": { authRequestUrl: () => {} },

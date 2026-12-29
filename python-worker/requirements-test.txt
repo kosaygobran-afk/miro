@@ -1,2 +1,4 @@
 -r requirements.txt
-httpx==0.28.1
+httpx2==2.18.4
+# Exercise the stripped-stub fallback without shipping scikit-image in production.
+scikit-image==0.26.0

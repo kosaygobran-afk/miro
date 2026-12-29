@@ -1,6 +1,6 @@
 # Product image background removal
 
-Reviewed: 2026-10-23. This document supersedes the original implementation notes.
+Reviewed 2026-12-28. This document supersedes the original implementation notes.
 
 Catalog managers upload a file or import a public HTTPS image in Product Editor → Media. New uploads/imports always save the validated original (SVG is sanitized); there is no automatic-removal checkbox. Obsolete `remove_background` upload flags are ignored. Authorization and same-origin checks remain in `withManagementAuth(..., "manageCatalog")`.
 
@@ -22,6 +22,14 @@ Migration `20261017030000_product_image_originals.sql` adds the durable source r
 - Restoration accepts only the image ID and expected current URL, never a caller-supplied source. Catalog authorization, same-origin checks and conditional current/source checks protect the write; stale views return 409. Missing/invalid retained sources return 410 without changing the image. Restoration does not call the model.
 - Transfer progress is measurable; upload saving is labeled separately from explicit removal. Bulk results and red restore controls are localized and keyboard accessible. There is no before/after comparison or guarantee that segmentation preserves every fine item detail; restore is the recovery path.
 
+## Worker dependency review — 2026-12-28
+
+The worker runs rembg 2.0.98 and ONNX Runtime 1.32.0 on Python 3.14. Keep the explicit `isnet-general-use` CPU session. The [rembg model list](https://github.com/danielgatis/rembg#models) includes other models with separate terms. The measurements below still favor ISNet for this deployment. No external image API or per-image subscription was added. Hosting, capacity and model rights still require separate review.
+
+The current rembg library uses SciPy for morphology. Production no longer needs scikit-image. `prepare_model.py` always verifies the ISNet weights and preserves the runtime stubs only when scikit-image is installed. The test environment includes scikit-image to exercise the fallback. Keep generated models, stubs and virtual environments out of Git. Use a clean worker payload when deploying.
+
+Pillow 13.0.0 is the newest stable version checked. [CVE-2026-137940](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9) concerns integer division and modulo in ImageMath. The worker and rembg do not call those operations. Pillow opens uploads with only JPEG, PNG, WebP and AVIF decoders enabled. Keep the advisory visible and update when a fixed release is available.
+
 ## Free-model and reliability review — 2026-10-23
 
 The owner requested the strongest practical free tool and reliable operation. Retained the explicitly pinned **ISNet general-use** model after testing BiRefNet Lite against it. This is a deployment decision, not a claim that any model is universally best or can remove every background perfectly.
@@ -35,7 +43,7 @@ The owner requested the strongest practical free tool and reliable operation. Re
 
 [Vercel documents 2 GB for Hobby functions](https://vercel.com/docs/functions/limitations). Do not replace the current model with a better-marketed model that exceeds the deployment budget, or describe free software as unlimited free hosting. The synthetic fixtures are limited evidence, not a representative product benchmark: ISNet also missed parts of the synthetic camera silhouette (IoU roughly 0.50–0.53), reinforcing the need for review and Restore original. Private comparison outputs/reports: `/tmp/miro-background-review-20261023/`.
 
-The worker now bounds ONNX CPU threads to at most two, uses one inter-op thread and disables the CPU allocation arena; `onnxruntime==1.31.0` pins the tested runtime. It waits at most two seconds for the single inference slot, then returns private HTTP 503 with `Retry-After: 2`. The TypeScript helper retries only that explicitly short retryable 503, at most once, with the **same total abort deadline**. This retry happens entirely before storage/database writes. Do not retry the route or any uncertain save/update automatically. A missing bearer token fails locally without making an unauthenticated worker request. False transparency skips and mismatched output dimensions are rejected, preserving the source. Original retention, restore, conditional writes and reconciliation rules above remain unchanged.
+The worker now bounds ONNX CPU threads to at most two, uses one inter-op thread and disables the CPU allocation arena; `onnxruntime==1.32.0` pins the tested runtime. It waits at most two seconds for the single inference slot, then returns private HTTP 503 with `Retry-After: 2`. The TypeScript helper retries only that explicitly short retryable 503, at most once, with the **same total abort deadline**. This retry happens entirely before storage/database writes. Do not retry the route or any uncertain save/update automatically. A missing bearer token fails locally without making an unauthenticated worker request. False transparency skips and mismatched output dimensions are rejected, preserving the source. Original retention, restore, conditional writes and reconciliation rules above remain unchanged.
 
 ### Persistent local Linux service
 
@@ -91,10 +99,10 @@ Transparency is measured from decoded RGBA alpha, including palette and PNG tRNS
 
 ## Setup and deployment
 
-Python 3.13 is tested. Dependencies are pinned at the direct-package level; `rembg[cpu]` installs ONNX Runtime and `python-multipart` enables FastAPI uploads.
+Use Python 3.14 for local, Docker and hosted builds. Dependencies are pinned at the direct-package level; `rembg[cpu]` installs ONNX Runtime and `python-multipart` enables FastAPI uploads.
 
 ```sh
-python3 -m venv /tmp/miro-bg-worker
+python3.14 -m venv /tmp/miro-bg-worker
 /tmp/miro-bg-worker/bin/pip install -r python-worker/requirements.txt
 # Supply the same private token to the worker and the Next.js server.
 BACKGROUND_REMOVAL_WORKER_TOKEN=<private-token> /tmp/miro-bg-worker/bin/python python-worker/main.py
@@ -149,7 +157,7 @@ ADMIN_BASE_URL=https://127.0.0.1:3217 IMAGE_REVIEW_BROWSER=chromium node scripts
 ADMIN_BASE_URL=http://localhost:3000 IMAGE_REVIEW_SCOPE=media node scripts/verify-product-image-review.mjs
 ```
 
-Use a local HTTPS proxy/certificate for WebKit secure-cookie authentication. The harness accepts `chromium`, `webkit` or `firefox` through `IMAGE_REVIEW_BROWSER`; results default to separate OS temporary directories. The local Firefox runtime currently fails before application startup and remains a tooling-owner check.
+Use a local HTTPS proxy/certificate for WebKit secure-cookie authentication. The harness accepts `chromium`, `webkit` or `firefox` through `IMAGE_REVIEW_BROWSER`; results default to separate OS temporary directories. Use the browser revisions installed by the current Playwright release.
 
 The browser harness covers original uploads, individual/bulk outcomes, persistent restoration, retry locks, actual red styling and bilingual/theme accessibility; it blocks catalog mutations with fixtures; it does not certify live Supabase writes or hosted worker availability. Route tests exercise storage MIME/bytes and insert-failure cleanup with storage doubles. The actual ISNet weights and local HTTP worker are verified separately with a synthetic camera image and an already-transparent second pass. Record final results in `docs/PROJECT_STATUS.md`; evidence containing private management data stays outside the repository.
 
@@ -163,9 +171,9 @@ Privacy/deployment owners approve the worker host, access and retention; images 
 
 The MIRO website and image worker are separate Vercel projects on the same team. Production previously had neither worker URL nor bearer token; local configuration could not enable the hosted site. The worker's production alias is `https://miro-image-worker.vercel.app`. The website needs its server-only URL, matching private token and `BACKGROUND_REMOVAL_TIMEOUT_MS=60000`, followed by a fresh production deployment. Never copy these into public variables or Git. A production alias is used because immutable/preview worker URLs retain Vercel authentication protection.
 
-Worker deployment uses Python 3.13/FastAPI, Fluid compute and Vercel's large-function support (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`). `prepare_model.py` downloads only the fixed ISNet upstream weights during the build, caps the download and verifies the exact checksum pinned by rembg. Generated `models/` remains ignored and ships as deployment data, not Git content. `main.py` uses those bundled weights when present, avoiding a model download in a cold request. Hosted `NUMBA_DISABLE_JIT=1` avoids optional matting compilation; actual ISNet inference and the CPU provider are unchanged. `NUMBA_CACHE_DIR` points to a temporary directory; keep runtime writes out of the read-only deployment bundle.
+The October deployment used Python 3.13/FastAPI, Fluid compute and Vercel's large-function support (`VERCEL_SUPPORT_LARGE_FUNCTIONS=1`). `prepare_model.py` downloads only the fixed ISNet upstream weights during the build, caps the download and verifies the exact checksum pinned by rembg. Generated `models/` remains ignored and ships as deployment data, not Git content. `main.py` uses those bundled weights when present, avoiding a model download in a cold request. Hosted `NUMBA_DISABLE_JIT=1` avoids optional matting compilation; actual ISNet inference and the CPU provider are unchanged. `NUMBA_CACHE_DIR` points to a temporary directory; keep runtime writes out of the read-only deployment bundle.
 
-Vercel's dependency packaging stripped scikit-image `.pyi` files, causing an actual runtime `ValueError` during `import rembg`. These are runtime inputs to `lazy_loader`, not merely editor hints. The build copies exact installed scikit-image stubs into ignored `runtime_stubs/` data files. `platform_compat.py` redirects only missing scikit-image stubs to those copies; normal installed-library behavior and unrelated packages are preserved. The real fallback regression runs disk/opening morphology functions, not a copied implementation. Docker copies the compatibility module but uses its ordinary installed stubs.
+In the October release, Vercel’s dependency packaging stripped scikit-image `.pyi` files, causing an actual runtime `ValueError` during `import rembg`. These are runtime inputs to `lazy_loader`, not merely editor hints. The build copies exact installed scikit-image stubs into ignored `runtime_stubs/` data files. `platform_compat.py` redirects only missing scikit-image stubs to those copies; normal installed-library behavior and unrelated packages are preserved. The real fallback regression runs disk/opening morphology functions, not a copied implementation. Docker still includes the compatibility module for installations that need it.
 
 The worker deployment payload is prepared from only its Python/runtime/config files, outside the Next.js repository root, and linked to the worker project. This prevents parent website build settings or unrelated dirty changes from entering the worker deployment. Keep its config isolated from the website. A source push to the website does not independently release the worker. Re-run actual authenticated hosted inference after worker changes, then verify the website API/storage flow with a disposable draft product and actor. Clean up all synthetic media as well as database/auth rows; never use an owner product as a fixture.
 

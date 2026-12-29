@@ -68,6 +68,7 @@ async function start() {
   const env = {
     ...inheritedEnv,
     BACKGROUND_REMOVAL_WORKER_TOKEN: token,
+    ORT_DISABLE_TELEMETRY: "1",
     WORKER_HOST: host,
     WORKER_PORT: String(port),
   };
@@ -76,7 +77,7 @@ async function start() {
   }
   const dependencies = spawnSync(
     python,
-    ["-c", "import fastapi, uvicorn, rembg, PIL, multipart"],
+    ["-c", "import fastapi, uvicorn, rembg, PIL, python_multipart"],
     { env, stdio: "ignore" },
   );
   if (dependencies.status !== 0) {

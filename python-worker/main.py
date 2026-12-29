@@ -17,6 +17,8 @@ from platform_compat import install_runtime_stubs
 
 install_runtime_stubs()
 
+# Set before the first rembg import, which initializes ONNX Runtime.
+os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 MODEL_NAME = "isnet-general-use"
 # Vercel has a read-only deployment bundle and a small temporary disk. Ship the
 # checksum-verified fixed weights at build time instead of downloading per cold start.
@@ -25,6 +27,7 @@ if (BUNDLED_MODELS / f"{MODEL_NAME}.onnx").is_file():
     os.environ["U2NET_HOME"] = str(BUNDLED_MODELS)
 MAX_BYTES = 5 * 1024 * 1024
 MAX_PIXELS = 16_000_000
+IMAGE_FORMATS = ("PNG", "JPEG", "WEBP", "AVIF")
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
 logger = logging.getLogger("rembg-worker")
 logging.basicConfig(level=logging.INFO)
@@ -37,8 +40,9 @@ def decode_image(input_bytes: bytes) -> Image.Image:
         raise ValueError("Image must be between 1 byte and 5 MB")
     with warnings.catch_warnings():
         warnings.simplefilter("error", Image.DecompressionBombWarning)
-        with Image.open(io.BytesIO(input_bytes)) as source:
-            if source.format not in {"PNG", "JPEG", "WEBP", "AVIF"}:
+        # Restrict the decoders before Pillow inspects untrusted image data.
+        with Image.open(io.BytesIO(input_bytes), formats=IMAGE_FORMATS) as source:
+            if source.format not in IMAGE_FORMATS:
                 raise ValueError("Unsupported image format")
             if source.width * source.height > MAX_PIXELS or getattr(source, "n_frames", 1) > 1:
                 raise ValueError("Only still images up to 16 megapixels are supported")

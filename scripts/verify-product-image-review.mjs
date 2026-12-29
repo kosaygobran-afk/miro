@@ -122,6 +122,22 @@ try {
   await context.route("**/api/management/**", async (route) => {
     const request = route.request();
     const pathname = new URL(request.url()).pathname;
+    // The CEO notification bell can start a scan when the editor opens.
+    // Keep it away from real catalog URLs during this synthetic review.
+    if (
+      pathname.endsWith("/catalog-image-health") &&
+      ["GET", "POST"].includes(request.method())
+    )
+      return route.fulfill({
+        json: {
+          issue_count: 0,
+          total_sources: 0,
+          unchecked_sources: 0,
+          last_checked_at: null,
+          checked: 0,
+          issues: [],
+        },
+      });
     if (pathname.endsWith("/product-images/restore-original")) {
       const body = request.postDataJSON();
       const existing = images.find((image) => image.id === body.id);

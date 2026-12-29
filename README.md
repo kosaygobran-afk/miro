@@ -4,15 +4,20 @@ MIRO is a Hebrew-first security and communications storefront built with Next.js
 
 ## Requirements
 
-- Node.js LTS compatible with Next.js 16
-- npm, using the committed `package-lock.json`
+- Node.js 26 LTS. The website and CI read `engines.node` in `package.json`.
+- npm 12.2.3 for development. Clean installs also work with the npm 11 version bundled with Node 26.
+- Python 3.14 for the optional [background-removal worker](docs/PRODUCT_IMAGE_BACKGROUND_REMOVAL.md).
 
 ## First Run
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
+
+After upgrading Playwright, run `npx playwright install chromium firefox webkit` to match the browser binaries to the lockfile.
+
+For maintenance, run `npm outdated` and `npm audit` before and after dependency changes. Keep Next.js, `@next/env` and `eslint-config-next` on the same release. Check the lint plugins' peer ranges before changing ESLint or TypeScript majors. The unit suite also uses the TypeScript compiler API.
 
 Open:
 

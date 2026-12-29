@@ -1,4 +1,6 @@
 .venv/
+models/
+runtime_stubs/
 __pycache__/
 *.pyc
 *.pyo

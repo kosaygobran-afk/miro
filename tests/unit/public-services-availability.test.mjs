@@ -253,8 +253,8 @@ test("the inline guide fills seeded copy and honors CEO text, notes and image re
       "react/jsx-runtime": jsx,
       "lucide-react": icons,
       "./service-guide-copy": guide,
-      "./buyer-pages.module.css": { default: {} },
-      "@/components/motion/motion-link": { default: "a" },
+      "./buyer-pages.module.css": { __esModule: true, default: {} },
+      "@/components/motion/motion-link": { __esModule: true, default: "a" },
       "./experience-sections": { DirectionArrow: () => null },
       "@/lib/i18n": {
         getMessages: (locale) => messages[locale],

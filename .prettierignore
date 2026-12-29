@@ -2,3 +2,4 @@ supabase/.temp/
 copilot-session-*.html
 copilot-session-*.md
 .kimi-code/
+python-worker/.venv/

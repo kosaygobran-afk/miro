@@ -58,6 +58,17 @@ class WorkerTests(unittest.TestCase):
         self.assertTrue(response.json()["skipped"])
         self.assertEqual(base64.b64decode(response.json()["image_base64"]), data)
 
+    def test_cpu_model_is_explicit_and_reused(self):
+        with patch.object(main, "session", None), patch("rembg.new_session") as create:
+            first = main.get_session()
+            self.assertIs(main.get_session(), first)
+            create.assert_called_once()
+            self.assertEqual(create.call_args.args, ("isnet-general-use",))
+            self.assertEqual(create.call_args.kwargs["providers"], ["CPUExecutionProvider"])
+            options = create.call_args.kwargs["sess_opts"]
+            self.assertIn(options.intra_op_num_threads, (1, 2))
+            self.assertFalse(options.enable_cpu_mem_arena)
+
     def test_opaque_calls_real_endpoint_processing_boundary(self):
         with patch.object(main, "remove_background", return_value=encoded(transparent=15)) as remove:
             response = self.post(encoded(mode="RGB", format="JPEG"))
@@ -111,6 +122,15 @@ class WorkerTests(unittest.TestCase):
         buf = io.BytesIO()
         frames[0].save(buf, format="WEBP", save_all=True, append_images=frames[1:], duration=100, loop=0)
         self.assertEqual(self.post(buf.getvalue()).status_code, 400)
+
+    def test_only_supported_decoders_are_used(self):
+        for fmt in ("PNG", "JPEG", "WEBP", "AVIF"):
+            with self.subTest(format=fmt):
+                self.assertEqual(main.decode_image(encoded("RGB", format=fmt)).size, (20, 20))
+        with patch.object(main, "remove_background", side_effect=AssertionError("must reject")):
+            for fmt in ("TIFF", "BMP", "GIF"):
+                with self.subTest(format=fmt):
+                    self.assertEqual(self.post(encoded("RGB", format=fmt)).status_code, 400)
 
     def test_exif_orientation_normalized(self):
         image = Image.new("RGB", (10, 20), "white")

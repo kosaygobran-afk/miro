@@ -103,6 +103,7 @@ function loadDashboard({ fail = [], saved = [], role = "customer" } = {}) {
       UserRound: icon,
     },
     "@/components/motion/motion-link": {
+      __esModule: true,
       default: (props) =>
         createElement("a", { href: props.href }, props.children),
     },
